@@ -201,6 +201,7 @@ pub fn install_portable(base: &Path, res: &Path, cancel: &AtomicBool, progress: 
     progress(Prog { step: "done".into(), pct: 100, msg: "Blender is ready.".into() });
     Ok(())
 }
+#[allow(dead_code)]
 pub fn remove_managed(base: &Path) -> Result<(), String> {
     crate::integ::remove_tree(base, "blender", &dir(base), &|_| {}, &|l| crate::integ::log(base, "blender", l))
 }

@@ -115,30 +115,35 @@ Players see only your messages. Nothing is installed on their device – the gua
 
   A('paywall', 'Making games', 'Paywall – sell your game or site', `# Paywall – sell your game or site
 
-Let people **pay to play your game** or **to open pages of your website**. Everything is part of the normal export, so it also rides along in the Google Play / App Store packages and in published games.
+**Vextra Studio makes no keys and handles no money.** Purchases are made and checked by the store or payment provider *you* choose, with *your* account. Plans can be **one time**, **monthly** or **yearly**.
 
-## Games: **More ▸ 💰 Paywall**
-1. **Make the signing key** (Keys ▸ *Make signing key*). A private key stays on *this computer* and a backup file is downloaded – **keep it safe**; without it you cannot make new license keys. Only the public half is put into the game.
-2. Choose **when** the game is locked: the whole game, a *free preview* (N seconds of play), or only where you place a **Paywall block** (extra levels, bonus content).
-3. Choose **how people pay**:
-   - **Payment link** – paste your checkout page (Stripe, PayPal, Gumroad, Lemon Squeezy, itch.io …). After paying, the buyer receives a **license key**.
-   - **In-app purchase** – for store builds. The packaged app must provide \`window.VXStore.purchase(productId)\`, \`restore(productId)\` and optionally \`owned(productId)\` (for example with a purchase plugin such as cordova-plugin-purchase). Apple requires in-app purchase for digital content in App Store builds.
-4. **Make license keys**: one key for a named buyer (optionally valid for N days) or a **batch of up to 1000** saved as a .txt, ready to load into your shop's "license key" delivery or to send one by one.
-5. Press **Preview the window** to see exactly what players see, then **Save**. Export as usual.
+## Games: sold in the app stores
+Open **More ▸ 💰 Paywall**.
+1. Choose **when** the game is locked: the whole game, a free preview (N seconds of play), or only where you place a **Paywall block** (extra levels, bonus content).
+2. Choose **how the purchase is made**:
+   - **The store's own purchases** – Google Play, App Store, Steam, Microsoft Store, Amazon … The packaged app provides \`window.VXStore\` = \`{ purchase(productId, plan), owned(productIds), restore(), products?() }\`, a thin wrapper over the store's billing (Google Play Billing, StoreKit, Steamworks …). \`owned\` must be true while a subscription is active.
+   - **RevenueCat** – one account for every store, handles subscriptions. The app uses the RevenueCat Capacitor plugin; enter the entitlement id and the **public** SDK keys.
+3. Turn on the plans you sell and enter the **product id** you created in the store console for each. *Fill from my Integrations accounts* copies your saved details.
+4. **Preview the window**, save, export. The paywall is part of every export, including the store packages.
 
-The player pastes the key once; it is checked in the game with the public key (WebCrypto, ECDSA P-256), remembered on that device, and the game unlocks. Keys are tied to the game, cannot be invented without your private key, and can carry an expiry date. The variable **licensed** is 1 when unlocked, so Expression / Condition blocks can use it.
+At start the game asks the store whether the player owns the game or has an active subscription, and unlocks. A recent confirmation is honoured for up to 7 days offline (one-time purchases stay unlocked). Players can **Restore purchase**. The variable **licensed** is 1 when unlocked, so Condition and Expression blocks can use it.
 
 ### The Paywall block (Game Flow)
-Input **check** sends a signal to **unlocked** or **locked**; **show** opens the purchase window. Wire \`locked → show\` in front of premium levels. In the editor's own preview everything counts as unlocked.
+**check** sends a signal to **unlocked** or **locked**; **show** opens the purchase window. Wire \`locked → show\` in front of premium levels. In the editor's own preview everything counts as unlocked.
 
-## Websites: **Site ▸ Paywall**
-Set a page's *Who can open it* to **Paid**, turn the paywall on and list your **access codes** (the *+ Make a random code* button helps). On export, every Paid page is **really encrypted** (AES-GCM; each code has its own PBKDF2-protected key slot). Without a code the browser only holds scrambled data, so unlike a hidden link this protects the content. Adding or removing codes takes effect with the next export. Works on any static host and in the exported server.
+## Websites: your own Stripe or Lemon Squeezy account
+1. In **Integrations** save your checkout links (one time / monthly / yearly) for **Stripe** (Payment Links) or **Lemon Squeezy**.
+2. In the site builder set the pages to **Paying members only** and open **Site ▸ Paywall**: choose the provider, add plans (*Fill plans from my Integrations account*).
+3. Export. The exported Node server shows members without a purchase your plans; the buy button goes to your checkout with the member's id.
+4. In your provider's dashboard add the webhook \`https://YOUR-SITE/api/pay/stripe\` (or \`/api/pay/lemonsqueezy\`) and give its **signing secret** to the server as the environment variable \`STRIPE_WEBHOOK_SECRET\` / \`LEMONSQUEEZY_WEBHOOK_SECRET\`. The server only believes webhooks with a valid signature.
+
+One-time purchases stay unlocked; monthly and yearly plans stay unlocked while the subscription runs (plus two days of grace) and lock again when it ends. HOSTING.md of every exported site contains these steps with your provider filled in. Test in the provider's test mode first.
 
 ## Be honest about the limits
-- A **game** runs on the player's device. Someone determined can edit the exported file to remove the check; the paywall stops casual sharing and makes selling possible, it is **not copy protection**. For content that must never leak, keep it on a server or in an encrypted website page.
-- Whoever has a valid key or code can share it. Use per-buyer keys with an expiry, or a new code per release, if that matters.
-- Checking keys needs a secure page (https:// or the app); plain http:// sites cannot verify them.
-- You are responsible for payment processing, taxes and refund terms with your payment provider or store.
+- A **game** runs on the player's device. Someone determined can edit an exported file to skip the check: this is a purchase flow, not copy protection. Keep content that must never leak on a server.
+- **Paid site pages** are enforced by the exported server, so they need that server (plain static hosting cannot verify payments).
+- Never put secret keys in a game, a project or the Integrations tab – only public identifiers. Webhook secrets belong in environment variables on your server.
+- Payments, taxes and refund terms are between you, your customers and your provider or store.
 `);
 
   A('tts', 'Getting started', 'Read aloud (text-to-speech)', `# Read aloud

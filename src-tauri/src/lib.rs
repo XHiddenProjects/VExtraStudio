@@ -1739,9 +1739,9 @@ async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) ->
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
             integ::clear_log(&base, "singer");
             integ::log(&base, "singer", "Install started");
-            let mut last = String::new();
+            let last = std::cell::RefCell::new(String::new());
             let r = singer::install(&base, &res, &cancel, &|p| {
-                if p.msg != last { last = p.msg.clone(); integ::log(&base, "singer", &p.msg); }
+                if *last.borrow() != p.msg { *last.borrow_mut() = p.msg.clone(); integ::log(&base, "singer", &p.msg); }
                 let _ = a2.emit("singer:progress", p);
             });
             integ::log(&base, "singer", &match &r { Ok(_) => "Finished".to_string(), Err(e) => format!("Stopped: {}", e) });
@@ -1874,9 +1874,9 @@ async fn blender_install_portable(app: AppHandle, state: tauri::State<'_, Singer
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
             integ::log(&base, "blender", "Install started");
-            let mut last = String::new();
+            let last = std::cell::RefCell::new(String::new());
             let r = blender::install_portable(&base, &res, &cancel, &|p| {
-                if p.msg != last { last = p.msg.clone(); integ::log(&base, "blender", &p.msg); }
+                if *last.borrow() != p.msg { *last.borrow_mut() = p.msg.clone(); integ::log(&base, "blender", &p.msg); }
                 let _ = a2.emit("blender:progress", p);
             });
             integ::log(&base, "blender", &match &r { Ok(_) => "Finished".to_string(), Err(e) => format!("Stopped: {}", e) });
@@ -1938,8 +1938,8 @@ async fn singer_update(app: AppHandle, state: tauri::State<'_, SingerState>) -> 
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
             integ::log(&base, "singer", "Update started");
-            let mut last = String::new();
-            let r = singer::update(&base, &res, &cancel, &|p| { if p.msg != last { last = p.msg.clone(); integ::log(&base, "singer", &p.msg); } let _ = a2.emit("singer:progress", p); });
+            let last = std::cell::RefCell::new(String::new());
+            let r = singer::update(&base, &res, &cancel, &|p| { if *last.borrow() != p.msg { *last.borrow_mut() = p.msg.clone(); integ::log(&base, "singer", &p.msg); } let _ = a2.emit("singer:progress", p); });
             integ::log(&base, "singer", &match &r { Ok(_) => "Update finished".to_string(), Err(e) => format!("Stopped: {}", e) });
             r
         }).await.map_err(err).and_then(|r| r),

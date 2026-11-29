@@ -109,7 +109,7 @@ fn walk(d: &Path, files: &mut Vec<PathBuf>, dirs: &mut Vec<PathBuf>) {
 /// Deletes a folder file by file with progress and log lines. Stops running programs first, clears read-only flags, retries,
 /// and – if something is still locked – moves the folder aside so the integration is gone right now and the rest is swept up
 /// the next time the app starts (`sweep`).
-pub fn remove_tree(base: &Path, _id: &str, d: &Path, progress: &dyn Fn(Prog), say: &dyn Fn(&str)) -> Result<(), String> {
+pub fn remove_tree(_base: &Path, _id: &str, d: &Path, progress: &dyn Fn(Prog), say: &dyn Fn(&str)) -> Result<(), String> {
     let p = |pct: u8, msg: &str| progress(Prog { step: "remove".into(), pct, msg: msg.into() });
     if !d.exists() { say("Nothing to remove."); return Ok(()); }
     p(1, "Stopping programs that use these files…");

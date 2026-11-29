@@ -152,15 +152,75 @@
     return card('blender', 'Live link with Blender and one-click .glb export. The add-on is only installed when you press the button and can be removed here.', chipEl, ...body);
   }
 
+  /* ---------------- accounts: your own payment / store details (public identifiers only) ---------------- */
+  const AKEY = 'vx-accounts';
+  const accounts = {
+    all() { try { return JSON.parse(localStorage.getItem(AKEY) || '{}') || {}; } catch { return {}; } },
+    get(id) { const v = accounts.all()[id]; return v && typeof v === 'object' ? v : null; },
+    set(id, obj) { const all = accounts.all(); all[id] = obj; try { localStorage.setItem(AKEY, JSON.stringify(all)); return true; } catch { return false; } }
+  };
+  const ext = (url) => { try { if (window.native && window.native.openExternal) window.native.openExternal(url); else window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } };
+  const httpsOk = (v) => !v || /^https:\/\/[^\s]+$/i.test(v);
+  /** the descriptions of the account-type integrations. kind 'https' fields must be https links. */
+  const ACCOUNTS = {
+    stripe: { sub: 'Take payments on your website: one-time, monthly or yearly. Your Stripe Payment Links; members unlock paid pages automatically.', color: '#635bff', link: 'https://dashboard.stripe.com/payment-links', linkText: 'Open Stripe',
+      fields: [['once', 'Payment Link – one time', 'https://buy.stripe.com/…', 'https'], ['month', 'Payment Link – monthly', 'https://buy.stripe.com/…', 'https'], ['year', 'Payment Link – yearly', 'https://buy.stripe.com/…', 'https']],
+      note: 'Site ▸ Paywall can fill its plans from these links. In Stripe add the webhook https://YOUR-SITE/api/pay/stripe and give the signing secret to your server as STRIPE_WEBHOOK_SECRET – never enter secrets here.' },
+    lemonsqueezy: { sub: 'Merchant of record that handles VAT and sales tax for you. One-time, monthly or yearly checkout links for your site.', color: '#e0b100', link: 'https://app.lemonsqueezy.com/products', linkText: 'Open Lemon Squeezy',
+      fields: [['once', 'Checkout link – one time', 'https://YOUR-STORE.lemonsqueezy.com/checkout/buy/…', 'https'], ['month', 'Checkout link – monthly', 'https://…', 'https'], ['year', 'Checkout link – yearly', 'https://…', 'https']],
+      note: 'In Lemon Squeezy add the webhook https://YOUR-SITE/api/pay/lemonsqueezy and give its signing secret to your server as LEMONSQUEEZY_WEBHOOK_SECRET – never enter secrets here.' },
+    stores: { sub: 'Google Play, App Store and Microsoft Store in-app purchases for your game. Saves your product-id prefix so the Paywall can suggest ids.', color: '#2a7de1', link: 'https://play.google.com/console', linkText: 'Play Console',
+      fields: [['prefix', 'Product id prefix (usually your package / bundle id)', 'com.yourstudio.yourgame', 'id']],
+      note: 'Create the products (one-time, monthly, yearly) in each store console with matching ids. Your packaged app talks to the store through window.VXStore (see Docs ▸ Paywall).' },
+    steam: { sub: 'Sell your game or in-game items on Steam. Saves your App ID and item ids for the game Paywall.', color: '#1b2838', link: 'https://partner.steamgames.com/', linkText: 'Steamworks',
+      fields: [['appId', 'Steam App ID', '1234567', 'id'], ['once', 'Item / DLC id – one time', '', 'id'], ['month', 'Item id – monthly', '', 'id'], ['year', 'Item id – yearly', '', 'id']],
+      note: 'A Steam build needs a wrapper that implements window.VXStore with Steamworks (for example via Greenworks / steamworks.js). Steam sells the game itself on its store page; use these ids for extra content or subscriptions.' },
+    revenuecat: { sub: 'One account for every store: subscriptions and purchases across Apple, Google and more. Use its public SDK keys in the game Paywall.', color: '#f2545b', link: 'https://app.revenuecat.com/', linkText: 'Open RevenueCat',
+      fields: [['entitlement', 'Entitlement id', 'premium', 'id'], ['keyApple', 'Public SDK key – Apple', 'appl_…', 'id'], ['keyGoogle', 'Public SDK key – Google', 'goog_…', 'id']],
+      note: 'Public SDK keys only (they start with appl_ / goog_). Never paste a secret API key – anything in a game can be read by players.' }
+  };
+  Object.assign(GLYPH, {
+    stripe: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect x="7" y="12" width="34" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M7 20h34" stroke="#fff" stroke-width="4"/><path d="M13 29h9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>',
+    lemonsqueezy: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><ellipse cx="24" cy="26" rx="14" ry="11" fill="#fff"/><path d="M34 14c2-3 5-4 7-3-1 3-3 5-6 6" fill="#fff"/></svg>',
+    stores: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M11 16h26l-2 22H13z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><path d="M18 20v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#fff" stroke-width="3.5"/></svg>',
+    steam: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="24" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 6v8M24 34v8M6 24h8M34 24h8M11 11l6 6M31 31l6 6M37 11l-6 6M17 31l-6 6" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>',
+    revenuecat: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 15v18M19 19h8a3.5 3.5 0 0 1 0 7h-6a3.5 3.5 0 0 0 0 7h9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
+  });
+  Object.assign(BRAND, { stripe: ['Stripe', '#635bff'], lemonsqueezy: ['Lemon Squeezy', '#c99a00'], stores: ['App stores', '#2a7de1'], steam: ['Steam', '#1b2838'], revenuecat: ['RevenueCat', '#f2545b'] });
+  function accountCard(id) {
+    const D = ACCOUNTS[id], cur = accounts.get(id) || {}, inputs = {};
+    const form = D.fields.map(([k, label, ph, kind]) => { const i = h('input', { type: 'text', value: cur[k] || '', placeholder: ph, spellcheck: 'false', autocomplete: 'off', style: 'width:100%;min-width:0' }); inputs[k] = [i, kind, label]; return h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, label), i); });
+    const chipEl = chip(Object.values(cur).some(Boolean) ? 'Saved' : 'Not set up', Object.values(cur).some(Boolean) ? 'ok' : '');
+    const save = btn('Save', () => {
+      const o = {}; for (const k of Object.keys(inputs)) { const [i, kind, label] = inputs[k], v = i.value.trim().slice(0, 300); if (kind === 'https' && !httpsOk(v)) return VX.ui.toast(label + ' must be an https:// link.', 'error'); if (/(^|_)(sk_|rk_|whsec_)/i.test(v) || /secret/i.test(v)) return VX.ui.toast('That looks like a secret key. Only public identifiers belong here.', 'error'); o[k] = v; }
+      VX.ui.toast(accounts.set(id, o) ? 'Saved on this computer.' : 'Could not save here.', 'ok'); chipEl.textContent = Object.values(o).some(Boolean) ? 'Saved' : 'Not set up'; chipEl.className = 'ig-chip ' + (Object.values(o).some(Boolean) ? 'ok' : '');
+    }, { primary: true });
+    return card(id, D.sub, chipEl, ...form, row(save, btn(D.linkText, () => ext(D.link))), h('div', { class: 'as-hint' }, D.note), h('div', { class: 'as-hint' }, 'Only public identifiers are stored, on this computer, outside your projects.'));
+  }
+  /** shown in the site builder under the provider choice */
+  const accountHint = (p) => { const a = accounts.get(p === 'lemonsqueezy' ? 'lemonsqueezy' : 'stripe'); return a && (a.once || a.month || a.year) ? 'Your saved links can fill the plans below (Integrations tab).' : 'Tip: save your checkout links once in the Integrations tab.'; };
+
+  /* ---------------- the page: cards grouped by category ---------------- */
+  const CATS = [
+    { id: 'ai', title: 'AI & audio', sub: 'Make music and vocals', items: [['singer', singerCard]] },
+    { id: 'art', title: '3D & art', sub: 'Create models and animation', items: [['blender', blenderCard]] },
+    { id: 'web', title: 'Payments for websites', sub: 'Earn from sites you build', items: [['stripe', async () => accountCard('stripe')], ['lemonsqueezy', async () => accountCard('lemonsqueezy')]] },
+    { id: 'game', title: 'Stores & subscriptions for games', sub: 'Earn from games you make', items: [['stores', async () => accountCard('stores')], ['steam', async () => accountCard('steam')], ['revenuecat', async () => accountCard('revenuecat')]] }
+  ];
   async function renderPage(c) {
     c.textContent = '';
-    const grid = h('div', { class: 'ig-grid' }, h('div', { class: 'as-hint' }, 'Loading…'));
-    c.append(h('div', { class: 'page ig-page' }, h('h1', {}, 'Integrations'), h('p', { class: 'lead' }, 'Optional helpers that live outside the app. Nothing here is installed with Vextra Studio – press Install on a card, and Uninstall removes it again.'), grid));
-    const draw = async () => { const kids = []; for (const f of [singerCard, blenderCard]) { try { kids.push(await f(draw)); } catch (e) { kids.push(h('div', { class: 'ig-card' }, 'Could not show this integration: ' + msgOf(e))); } } grid.textContent = ''; grid.append(...kids); };
+    let filter = 'all'; const box = h('div', {}, h('div', { class: 'as-hint' }, 'Loading…')), chips = h('div', { class: 'ig-chips', role: 'tablist' });
+    const draw = async () => {
+      chips.textContent = ''; [['all', 'All']].concat(CATS.map((k) => [k.id, k.title])).forEach(([id, t]) => chips.append(h('button', { class: 'ig-filter' + (filter === id ? ' on' : ''), role: 'tab', 'aria-selected': filter === id ? 'true' : 'false', onclick: () => { filter = id; draw(); } }, t)));
+      const secs = [];
+      for (const k of CATS) { if (filter !== 'all' && filter !== k.id) continue; const kids = []; for (const [, f] of k.items) { try { kids.push(await f(draw)); } catch (e) { kids.push(h('div', { class: 'ig-card' }, 'Could not show this integration: ' + msgOf(e))); } } secs.push(h('section', { class: 'ig-sec' }, h('h2', {}, k.title, h('small', {}, ' – ' + k.sub)), h('div', { class: 'ig-grid' }, ...kids))); }
+      box.textContent = ''; box.append(...secs);
+    };
+    c.append(h('div', { class: 'page ig-page' }, h('h1', {}, 'Integrations'), h('p', { class: 'lead' }, 'Helpers that make your games and websites better – and help them earn. Nothing here is installed with Vextra Studio: press Install on a card, and Uninstall removes it again. Payment and store cards only keep your public identifiers.'), chips, box));
     draw();
   }
   const open = () => VX.tabs.open({ kind: 'page', key: 'page:integrations', title: 'Integrations', icon: 'plugin', render: renderPage });
   /** the sidebar entry only points at the tab */
   function renderPanel(c) { c.textContent = ''; c.append(h('div', { style: 'padding:12px;display:flex;flex-direction:column;gap:10px' }, h('div', { class: 'as-hint' }, 'Integrations open in their own tab, as a grid.'), h('button', { class: 'btn primary', onclick: open }, 'Open Integrations'))); open(); }
-  VX.integrations = { renderPanel, renderPage, open, progress, showLog };
+  VX.integrations = { renderPanel, renderPage, open, progress, showLog, accounts, accountHint };
 })();

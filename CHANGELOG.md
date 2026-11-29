@@ -2,7 +2,22 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.8.0] — current
+## [4.9.0] — current
+
+### Changed – the Paywall now works through stores and payment providers (no license keys)
+- **Vextra Studio makes no keys and handles no money.** The signing keys, license keys, batch keys and encrypted-page access codes added in 4.8.0 are **removed**; purchases are made and checked by the store or provider you choose, with your own account.
+- **Plans:** one time, monthly or yearly, each with its own product id (games) or checkout link (sites).
+- **Games – sold in the app stores** (*More ▸ 💰 Paywall*): Google Play, App Store, Steam, Microsoft Store and others through the packaged app's `window.VXStore` bridge (`purchase`, `owned`, `restore`, optional `products`), or through **RevenueCat** (Capacitor plugin, public SDK keys). The game asks the store who owns it (subscriptions count while active), supports *Restore purchase*, honours a recent confirmation for up to 7 days offline, and keeps the Paywall block and the `licensed` variable.
+- **Websites – your own Stripe or Lemon Squeezy account:** pages set to *Paying members only* are enforced by the exported server. Members without a purchase see your plans; the buy button opens your checkout with the member's id; the provider's **signed webhook** (`/api/pay/stripe`, `/api/pay/lemonsqueezy`; secrets in `STRIPE_WEBHOOK_SECRET` / `LEMONSQUEEZY_WEBHOOK_SECRET`) unlocks that member for a one-time purchase or while a monthly / yearly subscription runs. HOSTING.md explains the setup with your provider filled in.
+
+### Added
+- **Integrations are organised by category** (AI & audio, 3D & art, Payments for websites, Stores & subscriptions for games) with filter chips.
+- **Five new integrations:** **Stripe**, **Lemon Squeezy**, **App stores** (Google Play / App Store / Microsoft Store product-id prefix), **Steam** (App ID and item ids) and **RevenueCat**. They keep only public identifiers on your computer (secret-looking values are refused) and fill the game Paywall and the site Paywall plans for you.
+
+### Fixed
+- **The desktop build failed on every platform** (Windows, macOS, Linux) because of a Rust compile error in the 4.8.0 integration code (a progress callback changed a variable it was only allowed to read). The app now compiles cleanly and its tests pass.
+
+## [4.8.0]
 
 ### Added
 - **Paywall for games** (*More ▸ 💰 Paywall*): sell your game. Lock the whole game, give a free preview, or lock only parts with the new **Paywall block**. Players pay through your own link (Stripe, PayPal, Gumroad, Lemon Squeezy, itch.io …) or a store in-app purchase and unlock with a **signed license key** (ECDSA P-256, checked in the game; the private key never leaves your computer). Make single keys (with optional expiry) or batches of up to 1000 as a .txt. It is part of every export, including the store packages. The variable `licensed` is 1 once unlocked.

@@ -99,8 +99,70 @@ function validate(c, input) {
 }
 
 /* ---------- API ---------- */
+/* ---------- paid pages: members pay at Stripe or Lemon Squeezy; the provider's signed webhook tells us (secrets only in environment variables) ---------- */
+const PAY = SITE.paywall && SITE.paywall.enabled ? SITE.paywall : null;
+const hasAccess = (u) => !!(u && u.paid && (u.paid.until === 0 || u.paid.until > Date.now()));
+function rawBody(req, max) {
+  return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', (c) => { n += c.length; if (n > max) { no(Object.assign(new Error('Too large'), { code: 413 })); req.destroy(); } else parts.push(c); }); req.on('end', () => ok(Buffer.concat(parts))); req.on('error', no); });
+}
+const hmacHex = (secret, data) => crypto.createHmac('sha256', secret).update(data).digest('hex');
+const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const byId = (id) => db.users.find((x) => x.id === id);
+function grant(u, paid) { if (!u) return false; u.paid = paid; save(); return true; }
+/** Stripe: Stripe-Signature "t=…,v1=…" = HMAC-SHA256(secret, t + "." + rawBody); 5 minute tolerance */
+function stripeEvent(raw, header, secret) {
+  const parts = Object.fromEntries(String(header || '').split(',').map((x) => x.split('=')).filter((x) => x.length === 2));
+  const sigs = String(header || '').split(',').filter((x) => x.startsWith('v1=')).map((x) => x.slice(3));
+  if (!parts.t || !sigs.length || Math.abs(Date.now() / 1000 - +parts.t) > 300) return null;
+  const want = hmacHex(secret, parts.t + '.' + raw.toString('utf8'));
+  return sigs.some((x) => same(x, want)) ? JSON.parse(raw.toString('utf8')) : null;
+}
+function applyStripe(ev) {
+  const o = (ev.data && ev.data.object) || {}, t = ev.type;
+  if (t === 'checkout.session.completed') { const u = byId(String(o.client_reference_id || '')); if (!u || o.payment_status === 'unpaid') return; if (o.mode === 'subscription') grant(u, { provider: 'stripe', sub: String(o.subscription || ''), until: Date.now() + 3 * 86400e3 }); else grant(u, { provider: 'stripe', until: 0 }); }
+  else if (t === 'invoice.paid' || t === 'invoice.payment_succeeded') { const sub = String(o.subscription || ''), u = sub && db.users.find((x) => x.paid && x.paid.sub === sub); const end = o.lines && o.lines.data && o.lines.data[0] && o.lines.data[0].period && o.lines.data[0].period.end; if (u && end) grant(u, { provider: 'stripe', sub, until: end * 1000 + 2 * 86400e3 }); }
+  else if (t === 'customer.subscription.deleted' || (t === 'customer.subscription.updated' && ['canceled', 'unpaid', 'incomplete_expired'].includes(o.status))) { const sub = String(o.id || ''), u = db.users.find((x) => x.paid && x.paid.sub === sub); if (u) grant(u, { provider: 'stripe', sub, until: Date.now() }); }
+}
+/** Lemon Squeezy: X-Signature = hex HMAC-SHA256(secret, rawBody); our checkout link carries custom data { member, plan } */
+function applyLemon(ev) {
+  const meta = ev.meta || {}, name = meta.event_name, cd = meta.custom_data || {}, d = ev.data || {}, a = d.attributes || {};
+  if (name === 'order_created') { const u = byId(String(cd.member || '')); if (u && cd.plan === 'once' && a.status === 'paid') grant(u, { provider: 'lemonsqueezy', until: 0 }); return; }
+  if (!String(name || '').startsWith('subscription_')) return;
+  const u = byId(String(cd.member || '')) || db.users.find((x) => x.paid && x.paid.sub === String(d.id)); if (!u) return;
+  const end = Date.parse(a.ends_at || a.renews_at || '') || 0, dead = a.status === 'expired' || name === 'subscription_expired';
+  grant(u, { provider: 'lemonsqueezy', sub: String(d.id), until: dead ? Date.now() : (end ? end + 2 * 86400e3 : Date.now() + 3 * 86400e3) });
+}
+async function webhook(req, res, p) {
+  if (req.method !== 'POST') return json(req, res, 405, { error: 'POST only' });
+  const stripe = p === '/api/pay/stripe', secret = process.env[stripe ? 'STRIPE_WEBHOOK_SECRET' : 'LEMONSQUEEZY_WEBHOOK_SECRET'];
+  if (!PAY || PAY.provider !== (stripe ? 'stripe' : 'lemonsqueezy') || !secret) return json(req, res, 503, { error: 'Payments are not set up for this provider.' });
+  if (limited(req, 'hook', 120, 60000)) return json(req, res, 429, { error: 'Too many requests' });
+  const raw = await rawBody(req, 512 * 1024); let ev = null;
+  try { ev = stripe ? stripeEvent(raw, req.headers['stripe-signature'], secret) : (same(req.headers['x-signature'] || '', hmacHex(secret, raw)) ? JSON.parse(raw.toString('utf8')) : null); } catch { ev = null; }
+  if (!ev) return json(req, res, 400, { error: 'Bad signature' });
+  if (stripe) applyStripe(ev); else applyLemon(ev);
+  return json(req, res, 200, { received: true });
+}
+/** the page a logged-in member without access sees: the plans, each button goes to /pay/go?plan=… */
+function payPage(req, res, u) {
+  const e = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const plans = (PAY.plans || []).map((x) => `<li><a class="vx-btn" href="/pay/go?plan=${encodeURIComponent(x.id)}">${e(x.label)} – ${e(x.price)}${x.type === 'month' ? ' / month' : x.type === 'year' ? ' / year' : ' (one time)'}</a></li>`).join('');
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(PAY.title)}</title><link rel="stylesheet" href="/styles.css"></head><body><main id="main" style="max-width:520px;margin:48px auto;padding:0 16px;text-align:center"><h1>${e(PAY.title)}</h1><p>${e(PAY.message)}</p><p>Signed in as ${e(u.email)}.</p><ul style="list-style:none;padding:0;display:flex;flex-direction:column;gap:10px">${plans}</ul><p><small>After paying, this page opens by itself – it can take a minute.</small></p></main></body></html>`;
+  return send(req, res, 402, html, TYPES['.html'], { 'Cache-Control': 'no-store' });
+}
+function payGo(req, res, url) {
+  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent('/pay/go' + url.search), 'Cache-Control': 'no-store' })); return res.end(); }
+  const plan = PAY && (PAY.plans || []).find((x) => x.id === url.searchParams.get('plan')); if (!plan) return send(req, res, 404, 'Not found', 'text/plain');
+  let to; try { to = new URL(plan.url); } catch { return send(req, res, 404, 'Not found', 'text/plain'); }
+  if (to.protocol !== 'https:') return send(req, res, 404, 'Not found', 'text/plain');
+  if (PAY.provider === 'stripe') { to.searchParams.set('client_reference_id', u.id); to.searchParams.set('prefilled_email', u.email); }
+  else { to.searchParams.set('checkout[custom][member]', u.id); to.searchParams.set('checkout[custom][plan]', plan.type); to.searchParams.set('checkout[email]', u.email); }
+  res.writeHead(302, headers(req, { Location: to.href, 'Cache-Control': 'no-store' })); return res.end();
+}
+
 async function api(req, res, url) {
   const p = url.pathname, m = req.method;
+  if (p === '/api/pay/stripe' || p === '/api/pay/lemonsqueezy') return webhook(req, res, p);
   if (limited(req, 'api', SEC.rateLimit, 60000)) return json(req, res, 429, { error: 'Too many requests – please wait a minute.' });
   if (m !== 'GET' && m !== 'HEAD' && !sameOrigin(req)) return json(req, res, 403, { error: 'Cross-site request refused' });
   const max = SEC.maxBodyKB * 1024;
@@ -123,7 +185,7 @@ async function api(req, res, url) {
     const rows = (db.records[c.name] || []).slice(-lim).reverse().map((r) => ({ at: r.at, data: Object.fromEntries(Object.entries(r.data).filter(([k]) => !hide.has(k))) }));
     return json(req, res, 200, { rows });
   }
-  if (p === '/api/me' && m === 'GET') { const u = userOf(req); return json(req, res, 200, u ? { user: { name: u.name, email: u.email } } : { user: null }); }
+  if (p === '/api/me' && m === 'GET') { const u = userOf(req); return json(req, res, 200, u ? { user: { name: u.name, email: u.email, paid: hasAccess(u) } } : { user: null }); }
   if (p === '/api/signup' && m === 'POST') {
     if (!SEC.allowSignup) return json(req, res, 403, { error: 'Sign-ups are closed.' });
     if (limited(req, 'signup', 5, 600000)) return json(req, res, 429, { error: 'Too many sign-ups from this address.' });
@@ -194,6 +256,7 @@ function serveStatic(req, res, url) {
   let st; try { st = fs.statSync(file); } catch { st = null; }
   if (!st || !st.isFile()) { const nf = path.join(PUB, '404.html'); return fs.existsSync(nf) ? send(req, res, 404, fs.readFileSync(nf), TYPES['.html']) : send(req, res, 404, 'Not found', 'text/plain'); }
   const name = path.relative(PUB, file).split(path.sep).join('/'); const pg = PAGES[name];
+  if (pg && pg.access === 'paid') { const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); } if (!PAY || !hasAccess(u)) return PAY ? payPage(req, res, u) : send(req, res, 403, 'This page is not available.', 'text/plain'); }
   if (pg && pg.access === 'members' && !userOf(req)) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); }
   const ext = path.extname(file).toLowerCase(); const data = fs.readFileSync(file);
   return send(req, res, 200, data, TYPES[ext] || 'application/octet-stream', { 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600' });
@@ -203,6 +266,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (CFG.forceHttps && !isHttps(req)) { res.writeHead(301, { Location: 'https://' + String(req.headers.host || '').replace(/:\d+$/, '') + req.url }); return res.end(); }
     const url = new URL(req.url, 'http://x');
+    if (url.pathname === '/pay/go' && req.method === 'GET') return payGo(req, res, url);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/admin.js' || url.pathname === '/admin.css') return await admin(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, 'Method not allowed', 'text/plain');

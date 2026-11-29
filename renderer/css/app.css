@@ -337,3 +337,10 @@ input[type=checkbox], input[type=radio] { flex: 0 0 auto; width: 18px; height: 1
 .ig-card input[type=text], .ig-card select { max-width: 100%; min-width: 0; }
 .ig-log { margin: 8px 0 0; padding: 8px 10px; background: #0d0f14; color: #cfd6e4; border: 1px solid var(--border); border-radius: 8px; font: 11.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 240px; min-height: 120px; overflow: auto; }
 @media (max-width: 700px) { .ig-page { padding: 12px 12px 30px; } }
+.ig-sec { margin: 22px 0 8px; }
+.ig-sec h2 { font-size: 15px; margin: 0 0 10px; }
+.ig-sec h2 small { font-weight: 400; color: var(--muted); }
+.ig-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.ig-filter { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
+.ig-filter.on { background: var(--accent, #5b8cff); border-color: transparent; color: #fff; }
+.ig-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }

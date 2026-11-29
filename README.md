@@ -11,7 +11,7 @@ One workspace for **websites** and **2D / 3D games**: a code editor with live pr
 | **Build sites** | Code editor (Ace) with live preview and device frames, or the **website builder**: drag blocks, add a database and members, export a ready-to-host site. |
 | **Make games** | 2D and 3D scenes, 100+ logic blocks, a VXScript text view that stays in sync with the blocks, a music studio, sprite and model editors, play-testing on simulated devices. |
 | **Ship them** | Single HTML file, public hosting, or Steam / Google Play / App Store packages (Store Export plugin). |
-| **Sell them** | **Paywall** for games (signed license keys, store purchases) and sites (encrypted paid pages). |
+| **Sell them** | **Paywall**: games through the app stores or RevenueCat, websites through your own Stripe or Lemon Squeezy account. One time, monthly or yearly. |
 | **Extend** | Plugins and themes with in-app docs; optional **Integrations** (AI singer, Blender link). |
 | **Work together** | Accounts, collaboration and hosting through the bundled sharing server. |
 
@@ -29,14 +29,20 @@ npm test         # self-test: syntax, runtime and server checks
 
 ## Integrations (optional, never installed with the app)
 
-Open the **Integrations** tab (plug icon). Each card shows its status, size and log, and has Install, Check for updates and Uninstall.
+Open the **Integrations** tab (plug icon): cards grouped by category, each with status, log, update check and uninstall.
 
-- **AI singer** (SoulX-Singer): sung solo or choir vocals in the Music studio. Downloads about 8 GB once; runs on your computer.
-- **Blender**: live link and one-click `.glb` export; can download a portable **Blender 5.2 LTS**.
+| Category | Integrations |
+|---|---|
+| AI & audio | **SoulX-Singer** – sung solo or choir vocals in the Music studio (about 8 GB, runs on your computer) |
+| 3D & art | **Blender** – live link and one-click `.glb` export; can download a portable **Blender 5.2 LTS** |
+| Payments for websites | **Stripe**, **Lemon Squeezy** |
+| Stores & subscriptions for games | **App stores** (Google Play / App Store / Microsoft Store), **Steam**, **RevenueCat** |
+
+The payment and store cards keep only your public identifiers; no secret keys.
 
 ## Sell your game or site
 
-Games: **More ▸ 💰 Paywall** – make a signing key, set the purchase link, hand out license keys. Sites: set a page to **Paid** and add access codes under **Site ▸ Paywall**. A game runs on the player's device, so its paywall deters sharing but is not copy protection; paid site pages are genuinely encrypted. Details: Docs ▸ *Paywall*.
+Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* – plans (one time / monthly / yearly) are bought in the app store you choose, or through RevenueCat. **Sites:** set pages to *Paying members only* and add your Stripe or Lemon Squeezy checkout links under *Site ▸ Paywall*; the provider's signed webhook unlocks the member on the exported server. A game's paywall is a purchase flow, not copy protection. Details: Docs ▸ *Paywall*.
 
 ## Share, collaborate, host
 

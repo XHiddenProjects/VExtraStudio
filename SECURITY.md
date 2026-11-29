@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 4.8.x   | ✅ security fixes (current) |
+| 4.9.x   | ✅ security fixes (current) |
+| 4.8.x   | ✅ security fixes (upgrade to 4.9.x) |
 | 4.7.x   | ✅ security fixes (upgrade to 4.8.x) |
 | 4.4.x   | ✅ security fixes (upgrade to 4.8.x) |
 | 4.3.x   | ✅ security fixes (upgrade to 4.4.x) |
@@ -15,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.8.0** (see `VERSION`). This policy was last reviewed for 4.8.0.
+Current version: **4.9.0** (see `VERSION`). This policy was last reviewed for 4.9.0.
 
 ## Reporting a vulnerability
 
@@ -52,6 +53,12 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.0 notes
+- **No license keys, no signing keys.** The 4.8.0 key and encrypted-page code is gone, so there is no private key to protect or lose. Games rely on the store's (or RevenueCat's) purchase records; the game only calls `window.VXStore` / the RevenueCat plugin if the packaged app provides them. *Limit:* a game runs on the player's device, so a determined person can edit an exported file to skip the check – it is a purchase flow, not copy protection.
+- **Payment webhooks (exported site server).** `/api/pay/stripe` verifies `Stripe-Signature` (HMAC-SHA-256 over `timestamp.body`, constant-time compare, 5-minute tolerance against replays); `/api/pay/lemonsqueezy` verifies `X-Signature` (HMAC-SHA-256 over the raw body). Secrets come only from the environment (`STRIPE_WEBHOOK_SECRET`, `LEMONSQUEEZY_WEBHOOK_SECRET`) – never from site files or the editor. Without a secret the endpoints answer 503; bodies are limited to 512 KB and the endpoints are rate limited. Only the member id carried by *your own* checkout link is trusted after a valid signature.
+- **Paid pages** are checked on the server on every request (login first, then purchase status); members without a purchase get the plans page (HTTP 402). Checkout links must be `https://`; the redirect only goes to the plan URL stored in `site.json`.
+- **Integration accounts** store public identifiers only, in the app's local storage and never inside projects or exports; values that look like secret keys (`sk_`, `rk_`, `whsec_`, “secret”) are refused. RevenueCat SDK keys in a game are the public kind and can be read by players.
 
 ## v4.8.0 notes
 - **Paywall – license keys (games).** A license key is `VXL1.<payload>.<signature>`: the payload names the game, an optional buyer label and expiry; the signature is ECDSA P-256 / SHA-256. The game holds only the **public** key (in its settings). The **private** key is created in the editor with WebCrypto, kept in the app's local storage on the seller's computer and offered as a backup download; it is never written into the project file or an export. Keys for another game, signed by another key, altered or expired are refused. *Limit:* a game runs on the player's device, so the check can be removed from an exported file by a determined person, and a valid key can be shared – this is deterrence and a purchase flow, not copy protection. Purchase links must be `http(s)://` and open with `noopener,noreferrer`; the store hook only calls `window.VXStore` if the packaged app provides it.

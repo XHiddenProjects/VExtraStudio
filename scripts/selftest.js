@@ -207,21 +207,48 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ss.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   }
   const R2 = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-  /* ---- paywall: signed license keys + encrypted site pages ---- */
+  /* ---- paywall: store purchases in games, Stripe / Lemon Squeezy webhooks for paid site pages (no keys are made) ---- */
   {
-    const vm = require('vm'); const c = { console, TextEncoder, TextDecoder, atob, btoa, URL, setInterval, clearInterval, Date, crypto: require('crypto').webcrypto, localStorage: { getItem() { return null; }, setItem() {} } }; c.window = c; vm.createContext(c);
-    vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-paywall.js'), 'utf8'), c); const W = c.VXRT.paywall;
-    const pair = await W.makePair(), other = await W.makePair(), key = await W.sign(pair.privateKey, { g: 'g1', n: 'buyer', t: 1 });
-    ok((await W.verify(key, pair.publicKey, 'g1')).ok, 'paywall: a signed license key verifies');
-    ok(!(await W.verify(key, other.publicKey, 'g1')).ok && !(await W.verify(key, pair.publicKey, 'g2')).ok && !(await W.verify(key.slice(0, -4) + 'AAAA', pair.publicKey, 'g1')).ok, 'paywall: wrong signer, wrong game and tampered keys are refused');
-    ok(!(await W.verify(await W.sign(pair.privateKey, { g: 'g1', e: Date.now() - 1000 }), pair.publicKey, 'g1')).ok, 'paywall: expired keys are refused');
-    ok(!JSON.stringify(pair.publicKey).includes('"d"'), 'paywall: the public key holds no private part');
+    const vm = require('vm'), crypto2 = require('crypto'); const c = { console, URL, setInterval, clearInterval, Date, localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} } }; c.window = c; vm.createContext(c);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-paywall.js'), 'utf8'), c); const B = c.VXRT.paywall.bridge;
+    const cfg = { provider: 'store', plans: [{ type: 'once', productId: 'p.full', on: true }, { type: 'month', productId: 'p.month', on: true }, { type: 'year', productId: 'p.year', on: false }] };
+    ok(B.kind(cfg) === '', 'paywall: with no store bridge nothing can be bought');
+    let seen = null; c.VXStore = { purchase: async (id, plan) => { seen = [id, plan]; return true; }, owned: async (ids) => { seen = ids; return ids.includes('p.month'); }, restore: async () => true };
+    ok(B.kind(cfg) === 'store' && await B.buy(cfg, cfg.plans[1]) && seen[0] === 'p.month' && seen[1] === 'month', 'paywall: a monthly plan is bought through the store bridge with its product id');
+    ok(await B.owned(cfg) && seen.length === 2 && !seen.includes('p.year'), 'paywall: ownership asks the store about the turned-on plans only');
+    ok(!/generateKey|subtle|VXL1/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-paywall.js'), 'utf8')), 'paywall: the game runtime makes and checks no license keys');
     ok(/paywall/.test(R2('renderer/js/game/blocks-flow.js')) && /rt-paywall/.test(R2('renderer/js/game/editor/export.js')) && /initPaywall/.test(R2('renderer/js/game/rt-core.js')) && /paywallUI/.test(R2('renderer/js/game/editor/editor.js')), 'paywall: block, export and editor entry are wired');
     const S2 = require(path.join(ROOT, 'renderer/js/web/sitegen.js')), base = S2.normalize(S2.blank('Shop'));
-    const site2 = S2.normalize({ ...base, pages: [...base.pages, { id: 'p9', title: 'Bonus', slug: 'bonus', access: 'paid', inNav: true, blocks: [{ id: 'b1', type: 'heading', p: { text: 'Secret Bonus Level', level: 1 } }] }], paywall: { enabled: true, buyUrl: 'https://example.com/buy', codes: ['ALPHA-1234'] } });
-    const f2 = await S2.generate(site2, { serverSource: R2('renderer/js/web/site-server.tpl.js'), adminPasswordHash: await S2.hashAdminPassword('x') });
-    const bonus = f2.find((f) => f.path === 'public/bonus.html').data;
-    ok(!bonus.includes('Secret Bonus') && bonus.includes('vx-locked') && f2.some((f) => f.path === 'public/vxlock.js'), 'paywall: a paid page is encrypted in the export (no plain text)');
+    const mkSite = (prov) => S2.normalize({ ...base, pages: [...base.pages, { id: 'p9', title: 'Bonus', slug: 'bonus', access: 'paid', inNav: true, blocks: [{ id: 'b1', type: 'heading', p: { text: 'Secret Bonus Level', level: 1 } }] }], paywall: { enabled: true, provider: prov, plans: [{ label: 'Monthly', type: 'month', price: '$5', url: 'https://buy.example.com/abc' }, { label: 'Bad', type: 'once', url: 'javascript:alert(1)' }] } });
+    ok(mkSite('stripe').paywall.plans.length === 1, 'paywall: plans without an https checkout link are dropped');
+    for (const prov of ['stripe', 'lemonsqueezy']) {
+      const f2 = await S2.generate(mkSite(prov), { serverSource: R2('renderer/js/web/site-server.tpl.js'), adminPasswordHash: await S2.hashAdminPassword('x') });
+      const sd2 = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-pay-')); for (const f of f2) { const q = path.join(sd2, f.path); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, f.data); }
+      const pp = 20000 + Math.floor(Math.random() * 900), SECRET = 'whsec_test_' + prov, envn = prov === 'stripe' ? 'STRIPE_WEBHOOK_SECRET' : 'LEMONSQUEEZY_WEBHOOK_SECRET';
+      const sv = cp.spawn(process.execPath, ['server.js'], { cwd: sd2, env: Object.assign({}, process.env, { PORT: String(pp), DATA_DIR: path.join(sd2, 'data'), [envn]: SECRET }), stdio: 'ignore' });
+      const call = (m, p2, b, hd, raw) => new Promise((res) => { const d = raw !== undefined ? raw : b ? JSON.stringify(b) : null; const r = http.request({ host: '127.0.0.1', port: pp, path: p2, method: m, headers: Object.assign({}, d ? { 'Content-Type': 'application/json' } : {}, hd) }, (x) => { let t = ''; x.on('data', (q) => (t += q)); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: t })); }); r.on('error', () => res({ status: 0, headers: {}, text: '' })); if (d) r.write(d); r.end(); });
+      try {
+        for (let i = 0; i < 30; i++) { if ((await call('GET', '/')).status === 200) break; await new Promise((r) => setTimeout(r, 150)); }
+        const page = await call('GET', '/bonus.html'); ok(page.status === 302 && /login\.html/.test(page.headers.location || ''), 'paywall (' + prov + '): a paid page sends visitors to log in first');
+        const su = await call('POST', '/api/signup', { name: 'Pat', email: 'pat@x.co', password: 'a-long-password-1' }); const ck = String((su.headers['set-cookie'] || [''])[0]).split(';')[0];
+        const locked = await call('GET', '/bonus.html', null, { Cookie: ck }); ok(locked.status === 402 && /Monthly/.test(locked.text) && !/Secret Bonus/.test(locked.text), 'paywall (' + prov + '): a member without a purchase sees the plans, not the page');
+        const go = await call('GET', '/pay/go?plan=plan1', null, { Cookie: ck }); const loc = String(go.headers.location || '');
+        ok(go.status === 302 && loc.startsWith('https://buy.example.com/abc') && /client_reference_id=|checkout%5Bcustom%5D%5Bmember%5D/.test(loc), 'paywall (' + prov + '): the buy button goes to your checkout carrying the member id');
+        const uid = prov === 'stripe' ? new URL(loc).searchParams.get('client_reference_id') : new URL(loc).searchParams.get('checkout[custom][member]');
+        const ev = prov === 'stripe' ? { type: 'checkout.session.completed', data: { object: { client_reference_id: uid, mode: 'payment', payment_status: 'paid' } } } : { meta: { event_name: 'order_created', custom_data: { member: uid, plan: 'once' } }, data: { attributes: { status: 'paid' } } };
+        const raw = JSON.stringify(ev); const t = Math.floor(Date.now() / 1000);
+        const sign = prov === 'stripe' ? { 'Stripe-Signature': 't=' + t + ',v1=' + crypto2.createHmac('sha256', SECRET).update(t + '.' + raw).digest('hex') } : { 'X-Signature': crypto2.createHmac('sha256', SECRET).update(raw).digest('hex') };
+        const hook = '/api/pay/' + prov;
+        ok((await call('POST', hook, null, { 'Content-Type': 'application/json', 'Stripe-Signature': 't=' + t + ',v1=00', 'X-Signature': '00' }, raw)).status === 400, 'paywall (' + prov + '): a webhook with a wrong signature is refused');
+        ok((await call('GET', '/bonus.html', null, { Cookie: ck })).status === 402, 'paywall (' + prov + '): a refused webhook unlocks nothing');
+        if (prov === 'stripe') ok((await call('POST', hook, null, Object.assign({ 'Content-Type': 'application/json' }, { 'Stripe-Signature': 't=1,v1=' + crypto2.createHmac('sha256', SECRET).update('1.' + raw).digest('hex') }), raw)).status === 400, 'paywall (stripe): an old (replayed) webhook is refused');
+        ok((await call('POST', hook, null, Object.assign({ 'Content-Type': 'application/json' }, sign), raw)).status === 200, 'paywall (' + prov + '): a correctly signed webhook is accepted');
+        const open2 = await call('GET', '/bonus.html', null, { Cookie: ck }); ok(open2.status === 200 && /Secret Bonus/.test(open2.text), 'paywall (' + prov + '): after the payment the page opens for that member');
+        const other = await call('POST', '/api/signup', { name: 'Sam', email: 'sam@x.co', password: 'a-long-password-2' }); const ck2 = String((other.headers['set-cookie'] || [''])[0]).split(';')[0];
+        ok((await call('GET', '/bonus.html', null, { Cookie: ck2 })).status === 402, 'paywall (' + prov + '): other members stay locked');
+      } catch (e) { ok(false, 'paywall (' + prov + ') server test crashed: ' + e.message); }
+      sv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd2, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
+    }
   }
   { const qr = require(path.join(ROOT, 'renderer/js/core/qr.js')); const m = qr.matrix('otpauth://totp/Vextra:alice?secret=JBSWY3DPEHPK3PXP&issuer=Vextra'); const fin = (r, c) => [0, 1, 2, 3, 4, 5, 6].every((i) => m[r][c + i] === 1 && m[r + 6][c + i] === 1 && m[r + i][c] === 1 && m[r + i][c + 6] === 1) && m[r + 3][c + 3] === 1 && m[r + 1][c + 1] === 0;
     ok(m.length >= 21 && fin(0, 0) && fin(0, m.length - 7) && fin(m.length - 7, 0) && /<svg/.test(qr.svg('hi')), 'QR code: finder patterns and SVG output'); let long = false; try { qr.matrix('x'.repeat(400)); } catch { long = true; } ok(long, 'QR code: too-long text is refused'); }

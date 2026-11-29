@@ -350,6 +350,7 @@ pub fn start(base: &Path, port: u16) -> Result<Child, String> {
 }
 
 /// Deletes the whole singer folder (see integ::remove_tree: stops its programs, clears read-only files, retries, reports progress).
+#[allow(dead_code)]
 pub fn remove(base: &Path) -> Result<(), String> {
     crate::integ::remove_tree(base, "singer", &dir(base), &|_| {}, &|l| crate::integ::log(base, "singer", l))
 }
