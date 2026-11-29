@@ -620,13 +620,75 @@ struct HttpRes {
     body: String,
 }
 
-/// Open the project's GitHub page in the default browser. Only the Vextra Studio repository is allowed.
+/// Browsers a link can be opened with: (id, shown name, macOS app name, Windows exe candidates, Linux commands)
+const BROWSERS: &[(&str, &str, &str, &[&str], &[&str])] = &[
+    ("chrome", "Google Chrome", "Google Chrome", &[r"%ProgramFiles%\Google\Chrome\Application\chrome.exe", r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe", r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"], &["google-chrome", "google-chrome-stable", "chromium", "chromium-browser"]),
+    ("edge", "Microsoft Edge", "Microsoft Edge", &[r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe", r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"], &["microsoft-edge", "microsoft-edge-stable"]),
+    ("brave", "Brave", "Brave Browser", &[r"%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe", r"%ProgramFiles(x86)%\BraveSoftware\Brave-Browser\Application\brave.exe", r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe"], &["brave-browser", "brave"]),
+    ("firefox", "Firefox", "Firefox", &[r"%ProgramFiles%\Mozilla Firefox\firefox.exe", r"%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe"], &["firefox"]),
+    ("opera", "Opera", "Opera", &[r"%LOCALAPPDATA%\Programs\Opera\opera.exe", r"%ProgramFiles%\Opera\opera.exe"], &["opera"]),
+    ("vivaldi", "Vivaldi", "Vivaldi", &[r"%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe", r"%ProgramFiles%\Vivaldi\Application\vivaldi.exe"], &["vivaldi", "vivaldi-stable"]),
+    ("safari", "Safari", "Safari", &[], &[]),
+];
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn expand_env(p: &str) -> String {
+    let mut out = String::new();
+    let mut rest = p;
+    while let Some(i) = rest.find('%') {
+        out.push_str(&rest[..i]);
+        match rest[i + 1..].find('%') {
+            Some(j) => { out.push_str(&std::env::var(&rest[i + 1..i + 1 + j]).unwrap_or_default()); rest = &rest[i + j + 2..]; }
+            None => { out.push_str(&rest[i..]); rest = ""; }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+fn path_of(cmd: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).map(|d| d.join(cmd)).find(|p| p.is_file())
+}
+/// the program (and its leading arguments) that starts this browser on this computer, None when it is not installed
+fn browser_cmd(id: &str) -> Option<(PathBuf, Vec<String>)> {
+    let (_, _, mac, win, lin) = BROWSERS.iter().find(|b| b.0 == id)?;
+    #[cfg(target_os = "macos")]
+    { let _ = (win, lin); let app = format!("/Applications/{}.app", mac); if Path::new(&app).exists() || dirs_home().map(|h| h.join("Applications").join(format!("{}.app", mac)).exists()).unwrap_or(false) { return Some((PathBuf::from("open"), vec!["-a".into(), mac.to_string()])); } return None; }
+    #[cfg(target_os = "windows")]
+    { let _ = (mac, lin); return win.iter().map(|c| PathBuf::from(expand_env(c))).find(|p| p.is_file()).map(|p| (p, vec![])); }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    { let _ = (mac, win); return lin.iter().find_map(|c| path_of(c)).map(|p| (p, vec![])); }
+}
+#[cfg(target_os = "macos")]
+fn dirs_home() -> Option<PathBuf> { std::env::var_os("HOME").map(PathBuf::from) }
+
+#[derive(Serialize)]
+struct BrowserInfo { id: String, name: String, found: bool }
+/// Which browsers are installed (the system default is always available).
 #[tauri::command]
-fn open_url(url: String) -> Res<()> {
-    const BASE: &str = "https://github.com/XHiddenProjects/VExtraStudio";
-    let ok_chars = url.chars().all(|c| c.is_ascii_alphanumeric() || "/:.-_~?=#%".contains(c));
-    if !ok_chars || !(url == BASE || url.starts_with(&format!("{}/", BASE))) {
-        return Err("blocked: only the Vextra Studio repository can be opened".into());
+fn list_browsers() -> Vec<BrowserInfo> {
+    BROWSERS.iter().map(|b| BrowserInfo { id: b.0.into(), name: b.1.into(), found: browser_cmd(b.0).is_some() }).collect()
+}
+
+/// a link we are willing to hand to a browser: http(s) only, no spaces, quotes or control characters
+fn clean_link(url: &str) -> Res<String> {
+    let u = url.trim();
+    if u.len() > 2000 || !(u.starts_with("https://") || u.starts_with("http://")) || u.chars().any(|c| c.is_control() || c.is_whitespace() || c == '"' || c == '\'' || c == '<' || c == '>' || c == '`' || c == '\\') {
+        return Err("That link cannot be opened (only plain http:// or https:// links are allowed).".into());
+    }
+    Ok(u.to_string())
+}
+
+/// Opens a link in the browser you chose in Settings (Chrome, Edge, Brave, Firefox, Opera, Vivaldi, Safari) or the system default.
+/// If the chosen browser is not installed the default browser is used. Returns the browser that was used ("default" or its id).
+#[tauri::command]
+fn open_url(url: String, browser: Option<String>) -> Res<String> {
+    let url = clean_link(&url)?;
+    if let Some(id) = browser.as_deref().filter(|b| !b.is_empty() && *b != "default") {
+        if let Some((prog, mut args)) = browser_cmd(id) {
+            args.push(url.clone());
+            if std::process::Command::new(&prog).args(&args).spawn().is_ok() { return Ok(id.to_string()); }
+        }
     }
     #[cfg(target_os = "windows")]
     let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
@@ -634,7 +696,7 @@ fn open_url(url: String) -> Res<()> {
     let r = std::process::Command::new("open").arg(&url).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
     let r = std::process::Command::new("xdg-open").arg(&url).spawn();
-    r.map(|_| ()).map_err(|e| e.to_string())
+    r.map(|_| "default".to_string()).map_err(|e| e.to_string())
 }
 
 /// All cloud/publish traffic goes through here so the webview never hits CORS or mixed-content limits.
@@ -2007,7 +2069,7 @@ pub fn run() {
             fs_open_folder, fs_open_file, fs_save_as, fs_pick_files, fs_read_dir, fs_read_file, fs_read_base64, fs_write_file,
             fs_write_base64, fs_create, fs_remove, fs_rename, fs_exists, fs_mtime, fs_reveal, fs_list_files, fs_search, ext_list, ext_save,
             ext_remove, ext_import, ext_open_dir, settings_load, settings_save, secret_get, secret_set, app_info, app_clean,
-            http_request, http_download, run_start, run_poll, run_cancel, term_start, term_write, term_shells, php_status, php_log, db_detect, db_cli, open_url, php_check, php_start, php_stop, serve_start, serve_stop, server_start, server_status, server_stop,
+            http_request, http_download, run_start, run_poll, run_cancel, term_start, term_write, term_shells, php_status, php_log, db_detect, db_cli, open_url, list_browsers, php_check, php_start, php_stop, serve_start, serve_stop, server_start, server_status, server_stop,
             updater_check, updater_install, app_restart, app_launch_files,
             singer_status, singer_install, singer_cancel, singer_start, singer_stop, singer_remove, singer_config, singer_set_config,
             blender_status, blender_install_addon, blender_remove_addon, blender_install_portable, blender_remove_portable, blender_launch, integration_log, singer_check_update, blender_check_update, singer_update

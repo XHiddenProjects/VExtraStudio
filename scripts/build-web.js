@@ -13,12 +13,14 @@ if (out === root || out === src || !out.startsWith(root)) { console.error('--out
 if (!fs.existsSync(path.join(src, 'vendor', 'three'))) { console.log('[web] renderer/vendor is missing – running scripts/vendor.js'); cp.execFileSync(process.execPath, [path.join(__dirname, 'vendor.js')], { stdio: 'inherit' }); }
 
 fs.rmSync(out, { recursive: true, force: true });
-fs.cpSync(src, out, { recursive: true });
+const app = path.join(out, 'studio');   /* the website is the main page; the Studio lives under /studio/ */
+fs.mkdirSync(out, { recursive: true });
+fs.cpSync(src, app, { recursive: true });
 
 for (const kind of ['plugins', 'themes']) {
-  const d = path.join(root, kind); fs.mkdirSync(path.join(out, '__ext'), { recursive: true });
+  const d = path.join(root, kind); fs.mkdirSync(path.join(app, '__ext'), { recursive: true });
   const list = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => !f.startsWith('.')).map((f) => ({ file: f, content: fs.readFileSync(path.join(d, f), 'utf8') })) : [];
-  fs.writeFileSync(path.join(out, '__ext', kind), JSON.stringify(list));
+  fs.writeFileSync(path.join(app, '__ext', kind), JSON.stringify(list));
 }
 
 const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
@@ -36,12 +38,23 @@ const demo = `/* Live demo bar – added by scripts/build-web.js (not part of th
   document.body.appendChild(bar);
 })();
 `;
-fs.writeFileSync(path.join(out, 'demo.js'), demo);
-const idx = path.join(out, 'index.html'); let html = fs.readFileSync(idx, 'utf8');
+fs.writeFileSync(path.join(app, 'demo.js'), demo);
+const idx = path.join(app, 'index.html'); let html = fs.readFileSync(idx, 'utf8');
 if (!html.includes('</body>')) { console.error('[web] index.html has no </body>'); process.exit(1); }
 if (!/<head[^>]*>/i.test(html)) { console.error('[web] index.html has no <head>'); process.exit(1); }
-html = html.replace(/<head[^>]*>/i, (m) => m + '\n<script>window.__VX_DEMO = true;</script>').replace('</body>', '<script src="demo.js"></script>\n</body>');
+html = html.replace(/<head[^>]*>/i, (m) => m + '\n<script>window.__VX_DEMO = true;</script>\n<script src="gate.js"></script>').replace('</body>', '<script src="demo.js"></script>\n</body>');
 fs.writeFileSync(idx, html);
+
+/* the main website (site/) + its settings. VEXTRA_SERVER_URL = the Vextra server that handles accounts and sharing (empty = no accounts). */
+fs.cpSync(path.join(root, 'site'), out, { recursive: true });
+const serverUrl = String(process.env.VEXTRA_SERVER_URL || '').trim().replace(/\/+$/, '');
+if (serverUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(serverUrl)) { console.error('[web] VEXTRA_SERVER_URL must be an http(s) address'); process.exit(1); }
+fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version }, null, 2));
+/* gate.js runs first in the Studio: it points the Studio at the server and (optionally) sends signed-out visitors to the account page */
+fs.writeFileSync(path.join(app, 'gate.js'), `(function(){try{var x=new XMLHttpRequest();x.open('GET','../site-config.json',false);x.send();if(x.status!==200)return;var c=JSON.parse(x.responseText);if(!c.serverUrl)return;
+var s={};try{s=JSON.parse(localStorage.getItem('vx-settings')||'{}')||{};}catch(e){}
+if(!s.serverUrl){s.serverUrl=c.serverUrl;try{localStorage.setItem('vx-settings',JSON.stringify(s));}catch(e){}}
+if(c.requireLogin){var k='vx-secret-cloudToken:'+String(s.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account.html?next=studio/');}}catch(e){}})();\n`);
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 const size = (p) => fs.readdirSync(p, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(path.join(p, e.name)) : fs.statSync(path.join(p, e.name)).size), 0);

@@ -35,14 +35,21 @@ jobs:
       - run: npm ci
 
       - name: build the static site
+        env:
+          # Set these under Settings → Secrets and variables → Actions → Variables to turn on accounts (see README): the address of your Vextra server.
+          VEXTRA_SERVER_URL: ${{ vars.VEXTRA_SERVER_URL }}
+          VEXTRA_REQUIRE_LOGIN: ${{ vars.VEXTRA_REQUIRE_LOGIN }}
         run: node scripts/build-web.js --out dist-web
 
       # A static site needs no base-path handling (every path is relative), so no configure-pages step – one less thing that can fail.
       - name: check the site
         run: |
           test -f dist-web/index.html
-          test -f dist-web/__ext/plugins
-          test -d dist-web/vendor/three
+          test -f dist-web/account.html
+          test -f dist-web/site-config.json
+          test -f dist-web/studio/index.html
+          test -f dist-web/studio/__ext/plugins
+          test -d dist-web/studio/vendor/three
 
       - uses: actions/upload-pages-artifact@v5
         with:

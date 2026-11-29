@@ -35,14 +35,22 @@ Open the **Integrations** tab (plug icon): cards grouped by category, each with 
 |---|---|
 | AI & audio | **SoulX-Singer** – sung solo or choir vocals in the Music studio (about 8 GB, runs on your computer) |
 | 3D & art | **Blender** – live link and one-click `.glb` export; can download a portable **Blender 5.2 LTS** |
-| Payments for websites | **Stripe**, **Lemon Squeezy** |
+| Payments for websites | **Stripe**, **Lemon Squeezy**, **PayPal** |
 | Stores & subscriptions for games | **App stores** (Google Play / App Store / Microsoft Store), **Steam**, **RevenueCat** |
+| Publish & share | **itch.io**, **GitHub Pages**, **Discord** |
+| Support from fans | **Patreon**, **Ko-fi** |
 
-The payment and store cards keep only your public identifiers; no secret keys.
+Each card opens a short *Set up* window. Cards keep only public identifiers; no secret keys.
 
 ## Sell your game or site
 
 Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* – plans (one time / monthly / yearly) are bought in the app store you choose, or through RevenueCat. **Sites:** set pages to *Paying members only* and add your Stripe or Lemon Squeezy checkout links under *Site ▸ Paywall*; the provider's signed webhook unlocks the member on the exported server. A game's paywall is a purchase flow, not copy protection. Details: Docs ▸ *Paywall*.
+
+**Store & payments:** one catalogue for games (*More ▸ 🛒 Store & payments*, **Payment** blocks) and sites (*Payments* tab): one-time products, packs like “5 gold → $12.00”, monthly/yearly tiers (yearly converted automatically) and discounts, with a customisable store window. Sites can use Stripe, Lemon Squeezy or PayPal.
+
+## Run the live website with accounts
+
+GitHub Pages only serves static files, so it cannot run a server. The live site is a **main website** (home, explore, account) with the Studio under `/studio/`. To turn on accounts and sharing, run the Vextra server somewhere (`npm run server`, the included `Dockerfile`, or `render.yaml` on Render), then set the repository variables **`VEXTRA_SERVER_URL`** (its https address) and optionally **`VEXTRA_REQUIRE_LOGIN=1`** (visitors must sign in before the Studio opens) and re-run the *Pages* workflow. Visitors register on the website, are signed in to the Studio automatically, and publish games and sites from the Cloud panel; they appear on *Explore*.
 
 ## Share, collaborate, host
 

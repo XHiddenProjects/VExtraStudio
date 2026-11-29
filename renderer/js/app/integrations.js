@@ -159,53 +159,80 @@
     get(id) { const v = accounts.all()[id]; return v && typeof v === 'object' ? v : null; },
     set(id, obj) { const all = accounts.all(); all[id] = obj; try { localStorage.setItem(AKEY, JSON.stringify(all)); return true; } catch { return false; } }
   };
-  const ext = (url) => { try { if (window.native && window.native.openExternal) window.native.openExternal(url); else window.open(url, '_blank', 'noopener,noreferrer'); } catch { /* ignore */ } };
+  const ext = async (url) => { try { if (window.native && window.native.openExternal) await window.native.openExternal(url); else window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) { VX.ui.toast(String(e && e.message ? e.message : e), 'error'); } };
   const httpsOk = (v) => !v || /^https:\/\/[^\s]+$/i.test(v);
-  /** the descriptions of the account-type integrations. kind 'https' fields must be https links. */
+  /** the account-type integrations. Short on purpose: only what the app can actually use; products and prices live in each game / site (Store & payments). */
   const ACCOUNTS = {
-    stripe: { sub: 'Take payments on your website: one-time, monthly or yearly. Your Stripe Payment Links; members unlock paid pages automatically.', color: '#635bff', link: 'https://dashboard.stripe.com/payment-links', linkText: 'Open Stripe',
-      fields: [['once', 'Payment Link – one time', 'https://buy.stripe.com/…', 'https'], ['month', 'Payment Link – monthly', 'https://buy.stripe.com/…', 'https'], ['year', 'Payment Link – yearly', 'https://buy.stripe.com/…', 'https']],
-      note: 'Site ▸ Paywall can fill its plans from these links. In Stripe add the webhook https://YOUR-SITE/api/pay/stripe and give the signing secret to your server as STRIPE_WEBHOOK_SECRET – never enter secrets here.' },
-    lemonsqueezy: { sub: 'Merchant of record that handles VAT and sales tax for you. One-time, monthly or yearly checkout links for your site.', color: '#e0b100', link: 'https://app.lemonsqueezy.com/products', linkText: 'Open Lemon Squeezy',
-      fields: [['once', 'Checkout link – one time', 'https://YOUR-STORE.lemonsqueezy.com/checkout/buy/…', 'https'], ['month', 'Checkout link – monthly', 'https://…', 'https'], ['year', 'Checkout link – yearly', 'https://…', 'https']],
-      note: 'In Lemon Squeezy add the webhook https://YOUR-SITE/api/pay/lemonsqueezy and give its signing secret to your server as LEMONSQUEEZY_WEBHOOK_SECRET – never enter secrets here.' },
-    stores: { sub: 'Google Play, App Store and Microsoft Store in-app purchases for your game. Saves your product-id prefix so the Paywall can suggest ids.', color: '#2a7de1', link: 'https://play.google.com/console', linkText: 'Play Console',
-      fields: [['prefix', 'Product id prefix (usually your package / bundle id)', 'com.yourstudio.yourgame', 'id']],
-      note: 'Create the products (one-time, monthly, yearly) in each store console with matching ids. Your packaged app talks to the store through window.VXStore (see Docs ▸ Paywall).' },
-    steam: { sub: 'Sell your game or in-game items on Steam. Saves your App ID and item ids for the game Paywall.', color: '#1b2838', link: 'https://partner.steamgames.com/', linkText: 'Steamworks',
-      fields: [['appId', 'Steam App ID', '1234567', 'id'], ['once', 'Item / DLC id – one time', '', 'id'], ['month', 'Item id – monthly', '', 'id'], ['year', 'Item id – yearly', '', 'id']],
-      note: 'A Steam build needs a wrapper that implements window.VXStore with Steamworks (for example via Greenworks / steamworks.js). Steam sells the game itself on its store page; use these ids for extra content or subscriptions.' },
-    revenuecat: { sub: 'One account for every store: subscriptions and purchases across Apple, Google and more. Use its public SDK keys in the game Paywall.', color: '#f2545b', link: 'https://app.revenuecat.com/', linkText: 'Open RevenueCat',
-      fields: [['entitlement', 'Entitlement id', 'premium', 'id'], ['keyApple', 'Public SDK key – Apple', 'appl_…', 'id'], ['keyGoogle', 'Public SDK key – Google', 'goog_…', 'id']],
-      note: 'Public SDK keys only (they start with appl_ / goog_). Never paste a secret API key – anything in a game can be read by players.' }
+    stripe: { sub: 'Take card payments on your website – one-time, monthly or yearly.', link: 'https://dashboard.stripe.com/payment-links', linkText: 'Open Stripe', fields: [],
+      steps: ['In Stripe create a Payment Link for each product.', 'Paste each link into that product (Site ▸ Payments).', 'Add the webhook https://YOUR-SITE/api/pay/stripe and give its signing secret to your server as STRIPE_WEBHOOK_SECRET.'] },
+    lemonsqueezy: { sub: 'Merchant of record: handles VAT and sales tax for you.', link: 'https://app.lemonsqueezy.com/products', linkText: 'Open Lemon Squeezy', fields: [],
+      steps: ['In Lemon Squeezy create a product and copy its checkout link.', 'Paste the link into the product (Site ▸ Payments).', 'Add the webhook https://YOUR-SITE/api/pay/lemonsqueezy and give its signing secret to your server as LEMONSQUEEZY_WEBHOOK_SECRET.'] },
+    paypal: { sub: 'PayPal checkout for one-time purchases and subscriptions – the server sets the price.', link: 'https://developer.paypal.com/dashboard/applications', linkText: 'PayPal developer dashboard', fields: [],
+      steps: ['In the PayPal developer dashboard create an app and note its Client ID and Secret.', 'Give them to your server as PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET (set PAYPAL_ENV=live when you go live) – never paste them here.', 'For subscriptions create a plan in PayPal and put its id (P-…) into the product (Site ▸ Payments).'] },
+    stores: { sub: 'Google Play, App Store and Microsoft Store purchases for your game.', link: 'https://play.google.com/console', linkText: 'Play Console', fields: [['prefix', 'Product id prefix (usually your package / bundle id)', 'com.yourstudio.yourgame', 'id']],
+      steps: ['Create each product in the store console (one-time, pack or subscription).', 'Put its id into the matching item (More ▸ 🛒 Store & payments).', 'Your packaged app talks to the store through window.VXStore (see Docs).'] },
+    steam: { sub: 'Sell extra content or items for your game on Steam.', link: 'https://partner.steamgames.com/', linkText: 'Steamworks', fields: [['appId', 'Steam App ID', '1234567', 'id']],
+      steps: ['Create the items / DLC in Steamworks.', 'Put each id into the matching item (More ▸ 🛒 Store & payments).', 'A Steam build needs a wrapper that implements window.VXStore (for example steamworks.js).'] },
+    revenuecat: { sub: 'One account for every store: subscriptions and purchases.', link: 'https://app.revenuecat.com/', linkText: 'Open RevenueCat', fields: [['entitlement', 'Entitlement id', 'premium', 'id'], ['keyApple', 'Public SDK key – Apple', 'appl_…', 'id'], ['keyGoogle', 'Public SDK key – Google', 'goog_…', 'id']],
+      steps: ['In RevenueCat add your products and one entitlement.', 'Copy the PUBLIC SDK keys (appl_ / goog_) – never a secret key.', 'Choose RevenueCat in More ▸ 💰 Paywall; these values fill in for you.'] },
+    patreon: { sub: 'Let fans support you every month. Adds a button to your sites.', link: 'https://www.patreon.com/', linkText: 'Open Patreon', fields: [['url', 'Your Patreon page', 'https://www.patreon.com/yourname', 'https']],
+      steps: ['Create your Patreon page.', 'Paste its address here.', 'In the website builder press “Add my links” to put it on a page.'] },
+    kofi: { sub: 'Tips and a shop with no monthly fee. Adds a support button to your sites.', link: 'https://ko-fi.com/', linkText: 'Open Ko-fi', fields: [['url', 'Your Ko-fi page', 'https://ko-fi.com/yourname', 'https']],
+      steps: ['Create your Ko-fi page.', 'Paste its address here.', 'In the website builder press “Add my links” to put it on a page.'] },
+    itch: { sub: 'Publish your game on itch.io and set your own price.', link: 'https://itch.io/game/new', linkText: 'New itch.io game', fields: [['url', 'Your itch.io page', 'https://yourname.itch.io/yourgame', 'https']],
+      steps: ['Export your game as HTML in Vextra Studio and zip it.', 'Upload the zip on itch.io and tick “This file will be played in the browser”.', 'Paste the page address here to link it from your sites.'] },
+    discord: { sub: 'A community server for players and customers.', link: 'https://discord.com/developers/docs/intro', linkText: 'Discord', fields: [['url', 'Invite link', 'https://discord.gg/…', 'https']],
+      steps: ['Create a server and a permanent invite link.', 'Paste the link here.', 'In the website builder press “Add my links” to put it on a page.'] },
+    github: { sub: 'Host a site for free with GitHub Pages (static pages only).', link: 'https://pages.github.com/', linkText: 'GitHub Pages', fields: [['url', 'Your GitHub Pages address', 'https://yourname.github.io/yoursite/', 'https']],
+      steps: ['Export your site and upload the public/ folder to a GitHub repository.', 'In the repository settings turn on Pages.', 'Pages is static: members, forms and payments need the exported Node server instead.'] }
   };
+  const G = (inner) => '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true">' + inner + '</svg>';
   Object.assign(GLYPH, {
-    stripe: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><rect x="7" y="12" width="34" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M7 20h34" stroke="#fff" stroke-width="4"/><path d="M13 29h9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>',
-    lemonsqueezy: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><ellipse cx="24" cy="26" rx="14" ry="11" fill="#fff"/><path d="M34 14c2-3 5-4 7-3-1 3-3 5-6 6" fill="#fff"/></svg>',
-    stores: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><path d="M11 16h26l-2 22H13z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><path d="M18 20v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#fff" stroke-width="3.5"/></svg>',
-    steam: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="24" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 6v8M24 34v8M6 24h8M34 24h8M11 11l6 6M31 31l6 6M37 11l-6 6M17 31l-6 6" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/></svg>',
-    revenuecat: '<svg viewBox="0 0 48 48" width="30" height="30" aria-hidden="true"><circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 15v18M19 19h8a3.5 3.5 0 0 1 0 7h-6a3.5 3.5 0 0 0 0 7h9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>'
+    stripe: G('<rect x="7" y="12" width="34" height="24" rx="4" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M7 20h34" stroke="#fff" stroke-width="4"/><path d="M13 29h9" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>'),
+    lemonsqueezy: G('<ellipse cx="24" cy="26" rx="14" ry="11" fill="#fff"/><path d="M34 14c2-3 5-4 7-3-1 3-3 5-6 6" fill="#fff"/>'),
+    paypal: G('<path d="M16 38l4-24h10a7 7 0 0 1 0 14h-7" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>'),
+    stores: G('<path d="M11 16h26l-2 22H13z" fill="none" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/><path d="M18 20v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#fff" stroke-width="3.5"/>'),
+    steam: G('<circle cx="24" cy="24" r="6" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 6v8M24 34v8M6 24h8M34 24h8M11 11l6 6M31 31l6 6M37 11l-6 6M17 31l-6 6" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>'),
+    revenuecat: G('<circle cx="24" cy="24" r="14" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M24 15v18M19 19h8a3.5 3.5 0 0 1 0 7h-6a3.5 3.5 0 0 0 0 7h9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>'),
+    patreon: G('<circle cx="29" cy="20" r="9" fill="#fff"/><rect x="10" y="9" width="5" height="30" fill="#fff"/>'),
+    kofi: G('<path d="M9 18h24v10a8 8 0 0 1-8 8h-8a8 8 0 0 1-8-8z" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M33 20h3a4 4 0 0 1 0 8h-3" fill="none" stroke="#fff" stroke-width="3.5"/>'),
+    itch: G('<path d="M10 14h28l3 8a5 5 0 0 1-9 2 5 5 0 0 1-8 0 5 5 0 0 1-8 0 5 5 0 0 1-9-2z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="M14 28v10h20V28" fill="none" stroke="#fff" stroke-width="3.2"/>'),
+    discord: G('<path d="M12 14c4-2 8-3 12-3s8 1 12 3c3 6 4 12 3 18-3 2-6 3-9 3l-2-3c-2 1-6 1-8 0l-2 3c-3 0-6-1-9-3-1-6 0-12 3-18z" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><circle cx="19" cy="25" r="2.5" fill="#fff"/><circle cx="29" cy="25" r="2.5" fill="#fff"/>'),
+    github: G('<path d="M24 8a16 16 0 0 0-5 31c1 .2 1.300-.4 1.300-.9v-3c-4.500 1-5.500-2-5.500-2-.8-2-1.800-2.500-1.800-2.500-1.500-1 .1-1 .1-1 1.600.1 2.500 1.700 2.500 1.700 1.500 2.500 3.800 1.800 4.700 1.400.2-1 .6-1.800 1-2.200-3.600-.4-7.300-1.800-7.300-8 0-1.800.6-3.200 1.600-4.300-.2-.4-.7-2 .2-4.300 0 0 1.300-.4 4.400 1.600a15 15 0 0 1 8 0c3-2 4.400-1.600 4.400-1.600.9 2.300.3 3.900.2 4.300 1 1.100 1.600 2.500 1.600 4.300 0 6.200-3.700 7.600-7.300 8 .6.500 1.100 1.500 1.100 3v4.400c0 .5.300 1.100 1.300.9A16 16 0 0 0 24 8z" fill="#fff"/>')
   });
-  Object.assign(BRAND, { stripe: ['Stripe', '#635bff'], lemonsqueezy: ['Lemon Squeezy', '#c99a00'], stores: ['App stores', '#2a7de1'], steam: ['Steam', '#1b2838'], revenuecat: ['RevenueCat', '#f2545b'] });
+  Object.assign(BRAND, { stripe: ['Stripe', '#635bff'], lemonsqueezy: ['Lemon Squeezy', '#c99a00'], paypal: ['PayPal', '#0070ba'], stores: ['App stores', '#2a7de1'], steam: ['Steam', '#1b2838'], revenuecat: ['RevenueCat', '#f2545b'], patreon: ['Patreon', '#f96854'], kofi: ['Ko-fi', '#29abe0'], itch: ['itch.io', '#fa5c5c'], discord: ['Discord', '#5865f2'], github: ['GitHub Pages', '#24292f'] });
+  const isSet = (cur) => !!cur && (cur.on || Object.entries(cur).some(([k, v]) => k !== 'on' && v));
   function accountCard(id) {
+    const D = ACCOUNTS[id], chipEl = chip(isSet(accounts.get(id)) ? 'Ready' : 'Not set up', isSet(accounts.get(id)) ? 'ok' : '');
+    const refresh = () => { const on = isSet(accounts.get(id)); chipEl.textContent = on ? 'Ready' : 'Not set up'; chipEl.className = 'ig-chip ' + (on ? 'ok' : ''); setBtn.textContent = on ? 'Edit' : 'Set up'; };
+    const setBtn = btn('Set up', () => setup(id, refresh), { primary: true });
+    const c = card(id, D.sub, chipEl, row(setBtn, btn(D.linkText, () => ext(D.link))));
+    refresh(); return c;
+  }
+  /** the small set-up window: the steps, and only the few values the app can use */
+  function setup(id, done) {
     const D = ACCOUNTS[id], cur = accounts.get(id) || {}, inputs = {};
     const form = D.fields.map(([k, label, ph, kind]) => { const i = h('input', { type: 'text', value: cur[k] || '', placeholder: ph, spellcheck: 'false', autocomplete: 'off', style: 'width:100%;min-width:0' }); inputs[k] = [i, kind, label]; return h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, label), i); });
-    const chipEl = chip(Object.values(cur).some(Boolean) ? 'Saved' : 'Not set up', Object.values(cur).some(Boolean) ? 'ok' : '');
-    const save = btn('Save', () => {
+    const useIt = h('input', { type: 'checkbox' }); useIt.checked = !!cur.on || (!D.fields.length && isSet(cur));
+    const body = h('div', { style: 'display:flex;flex-direction:column;gap:10px;min-width:0' }, h('p', { style: 'margin:0' }, D.sub), h('ol', { style: 'margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px' }, D.steps.map((t) => h('li', {}, t))), ...form,
+      D.fields.length ? null : h('label', { class: 'row g6' }, useIt, 'I use ' + (BRAND[id] || [id])[0] + ' (shows it as ready)'), h('div', { class: 'as-hint' }, 'Only public details are stored, on this computer. Secrets belong in your server’s environment variables – never here.'));
+    const m = VX.ui.modal({ title: (BRAND[id] || [id])[0], body, actions: [btn(D.linkText, () => ext(D.link)), btn('Cancel', () => m.close()), btn('Save', () => {
       const o = {}; for (const k of Object.keys(inputs)) { const [i, kind, label] = inputs[k], v = i.value.trim().slice(0, 300); if (kind === 'https' && !httpsOk(v)) return VX.ui.toast(label + ' must be an https:// link.', 'error'); if (/(^|_)(sk_|rk_|whsec_)/i.test(v) || /secret/i.test(v)) return VX.ui.toast('That looks like a secret key. Only public identifiers belong here.', 'error'); o[k] = v; }
-      VX.ui.toast(accounts.set(id, o) ? 'Saved on this computer.' : 'Could not save here.', 'ok'); chipEl.textContent = Object.values(o).some(Boolean) ? 'Saved' : 'Not set up'; chipEl.className = 'ig-chip ' + (Object.values(o).some(Boolean) ? 'ok' : '');
-    }, { primary: true });
-    return card(id, D.sub, chipEl, ...form, row(save, btn(D.linkText, () => ext(D.link))), h('div', { class: 'as-hint' }, D.note), h('div', { class: 'as-hint' }, 'Only public identifiers are stored, on this computer, outside your projects.'));
+      if (!D.fields.length) o.on = useIt.checked;
+      accounts.set(id, o); VX.ui.toast('Saved on this computer.', 'ok'); m.close(); done && done();
+    }, { primary: true })] });
   }
   /** shown in the site builder under the provider choice */
-  const accountHint = (p) => { const a = accounts.get(p === 'lemonsqueezy' ? 'lemonsqueezy' : 'stripe'); return a && (a.once || a.month || a.year) ? 'Your saved links can fill the plans below (Integrations tab).' : 'Tip: save your checkout links once in the Integrations tab.'; };
+  const accountHint = (p) => (isSet(accounts.get(p)) ? 'Marked as ready in Integrations.' : 'Tip: mark it as ready in the Integrations tab.');
 
   /* ---------------- the page: cards grouped by category ---------------- */
   const CATS = [
     { id: 'ai', title: 'AI & audio', sub: 'Make music and vocals', items: [['singer', singerCard]] },
     { id: 'art', title: '3D & art', sub: 'Create models and animation', items: [['blender', blenderCard]] },
-    { id: 'web', title: 'Payments for websites', sub: 'Earn from sites you build', items: [['stripe', async () => accountCard('stripe')], ['lemonsqueezy', async () => accountCard('lemonsqueezy')]] },
-    { id: 'game', title: 'Stores & subscriptions for games', sub: 'Earn from games you make', items: [['stores', async () => accountCard('stores')], ['steam', async () => accountCard('steam')], ['revenuecat', async () => accountCard('revenuecat')]] }
+    { id: 'web', title: 'Payments for websites', sub: 'Earn from sites you build', items: [['stripe', async () => accountCard('stripe')], ['lemonsqueezy', async () => accountCard('lemonsqueezy')], ['paypal', async () => accountCard('paypal')]] },
+    { id: 'game', title: 'Stores & subscriptions for games', sub: 'Earn from games you make', items: [['stores', async () => accountCard('stores')], ['steam', async () => accountCard('steam')], ['revenuecat', async () => accountCard('revenuecat')]] },
+    { id: 'share', title: 'Publish & share', sub: 'Put your work in front of people', items: [['itch', async () => accountCard('itch')], ['github', async () => accountCard('github')], ['discord', async () => accountCard('discord')]] },
+    { id: 'support', title: 'Support from fans', sub: 'Memberships and tips', items: [['patreon', async () => accountCard('patreon')], ['kofi', async () => accountCard('kofi')]] }
   ];
   async function renderPage(c) {
     c.textContent = '';
@@ -222,5 +249,5 @@
   const open = () => VX.tabs.open({ kind: 'page', key: 'page:integrations', title: 'Integrations', icon: 'plugin', render: renderPage });
   /** the sidebar entry only points at the tab */
   function renderPanel(c) { c.textContent = ''; c.append(h('div', { style: 'padding:12px;display:flex;flex-direction:column;gap:10px' }, h('div', { class: 'as-hint' }, 'Integrations open in their own tab, as a grid.'), h('button', { class: 'btn primary', onclick: open }, 'Open Integrations'))); open(); }
-  VX.integrations = { renderPanel, renderPage, open, progress, showLog, accounts, accountHint };
+  VX.integrations = { renderPanel, renderPage, open, progress, showLog, accounts, accountHint, setup };
 })();

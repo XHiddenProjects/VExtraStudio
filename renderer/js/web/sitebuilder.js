@@ -3,14 +3,17 @@
 (function () {
   const { h } = VX; const S = VXSite;
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  const GROUPS = ['Text', 'Media', 'Layout', 'Interactive', 'Content', 'Data', 'Members'];
+  const GROUPS = ['Text', 'Media', 'Layout', 'Interactive', 'Content', 'Payment', 'Data', 'Members'];
 
   function create(text, opts) {
     opts = opts || {}; let site = S.normalize(text || S.blank(opts.name)); let pageId = site.pages[0].id, sel = null, tab = 'blocks', device = 'desktop', dataIdx = 0;
     const undo = [], redo = []; let snapTimer = null, lastSnap = JSON.stringify(site);
     const root = h('div', { class: 'sb' }); const left = h('div', { class: 'sb-left' }), mid = h('div', { class: 'sb-mid' }), right = h('div', { class: 'sb-right' });
     const canvasHost = h('div', { class: 'sb-canvas', 'data-device': 'desktop' }); const shadow = canvasHost.attachShadow({ mode: 'open' });
-    mid.append(canvasHost); root.append(left, mid, right);
+    mid.append(canvasHost); root.setAttribute('data-view', 'mid');
+    const mbar = h('div', { class: 'sb-mbar', role: 'tablist' }, [['left', '➕ Add & pages'], ['mid', '👁 Page'], ['right', '✏️ Edit']].map(([v, l]) => h('button', { role: 'tab', 'data-v': v, onclick: () => setView(v) }, l)));
+    const setView = (v) => { root.setAttribute('data-view', v); mbar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); };
+    root.append(left, mid, right, mbar); setView('mid');
     const page = () => site.pages.find((p) => p.id === pageId) || site.pages[0];
     const changed = () => { opts.onChange && opts.onChange(); clearTimeout(snapTimer); snapTimer = setTimeout(snap, 400); };
     const snap = () => { const j = JSON.stringify(site); if (j !== lastSnap) { undo.push(lastSnap); if (undo.length > 100) undo.shift(); redo.length = 0; lastSnap = j; } };
@@ -47,7 +50,7 @@
 .sb-main{min-height:240px}.sb-main:empty::before{content:"This page is empty – drag a block here, or click one in the list";display:block;text-align:center;opacity:.55;padding:70px 0;font:15px system-ui}
 .vx-hp{display:none}.vx-form input,.vx-form textarea,.vx-form select,.vx-auth input,.vx-form button,.vx-auth button{pointer-events:none}</style><div class="sb-page">${nav}<main class="sb-main" data-drop="root">${body}</main>${site.nav.footer ? `<footer class="vx-foot">${S.esc(site.nav.footer)}</footer>` : ''}</div>`;
     }
-    shadow.addEventListener('click', (e) => { const pa = e.composedPath().find((n) => n.dataset && n.dataset.page); if (pa) { e.preventDefault(); pageId = pa.dataset.page; sel = null; renderAll(); return; } e.preventDefault(); const bl = e.composedPath().find((n) => n.dataset && n.dataset.id); sel = bl ? bl.dataset.id : null; renderCanvas(); renderRight(); });
+    shadow.addEventListener('click', (e) => { const pa = e.composedPath().find((n) => n.dataset && n.dataset.page); if (pa) { e.preventDefault(); pageId = pa.dataset.page; sel = null; renderAll(); return; } e.preventDefault(); const bl = e.composedPath().find((n) => n.dataset && n.dataset.id); sel = bl ? bl.dataset.id : null; if (bl) root.dataset.pick = '1'; renderCanvas(); renderRight(); });
     /* drag and drop */
     const clearMarks = () => { for (const n of shadow.querySelectorAll('.bf,.af,.over')) n.classList.remove('bf', 'af', 'over'); };
     const hit = (e) => { const path = e.composedPath(); const bl = path.find((n) => n.dataset && n.dataset.id); const dz = path.find((n) => n.dataset && n.dataset.drop); if (bl && !(dz && dz.contains && bl.contains(dz) && bl !== dz && bl.dataset.id && dz.dataset.drop.split(':')[0] === bl.dataset.id && !path.slice(0, path.indexOf(dz)).some((n) => n.dataset && n.dataset.id))) { const r = bl.getBoundingClientRect(); return { el: bl, id: bl.dataset.id, after: e.clientY > r.top + r.height / 2 }; } return dz ? { el: dz, drop: dz.dataset.drop } : null; };
@@ -77,6 +80,7 @@
 
     /* ---------- right: inspector for the selected block ---------- */
     function renderRight() {
+      if (sel && root.getAttribute('data-view') === 'mid' && window.matchMedia && matchMedia('(max-width:720px)').matches && root.dataset.pick === '1') { root.dataset.pick = ''; setView('right'); }
       right.textContent = ''; const r = sel && find(sel, page().blocks);
       if (!r) { right.append(h('div', { class: 'sb-hint' }, h('b', {}, 'Nothing selected'), h('p', {}, 'Click a block on the page to change its text, colours and links. Drag blocks to reorder them, or press Alt + ↑ / ↓.'), h('p', {}, 'Page: ', h('b', {}, page().title)))); return; }
       const b = r.b, d = S.BLOCKS[b.type]; right.append(h('h3', {}, d.label));
@@ -180,16 +184,21 @@
 
     /* ---------- left: blocks / pages / data / site ---------- */
     function renderLeft() {
-      left.textContent = ''; const tabs = h('div', { class: 'sb-tabs', role: 'tablist' }, [['blocks', 'Blocks'], ['pages', 'Pages'], ['data', 'Data'], ['site', 'Site']].map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(tab === id), class: tab === id ? 'on' : '', onclick: () => { tab = id; renderLeft(); } }, l))); left.append(tabs);
+      left.textContent = ''; const tabs = h('div', { class: 'sb-tabs', role: 'tablist' }, [['blocks', 'Add'], ['pages', 'Pages'], ['pay', 'Payments'], ['data', 'Forms'], ['results', 'Results'], ['site', 'Settings']].map(([id, l]) => h('button', { role: 'tab', 'aria-selected': String(tab === id), class: tab === id ? 'on' : '', onclick: () => { tab = id; renderLeft(); } }, l))); left.append(tabs);
       const body = h('div', { class: 'sb-lbody' }); left.append(body);
-      ({ blocks: paneBlocks, pages: panePages, data: paneData, site: paneSite })[tab](body);
+      ({ blocks: paneBlocks, pages: panePages, data: paneData, site: paneSite, pay: panePay, results: paneResults })[tab](body);
     }
     function paneBlocks(body) {
       body.append(h('p', { class: 'sb-hint' }, 'Drag a block onto the page – or click it to add it at the end.'));
       paneSections(body);
+      body.append(h('button', { class: 'btn', title: 'Adds a links block from your Integrations (Patreon, Ko-fi, itch.io, Discord, GitHub)', onclick: () => {
+        const A = VX.integrations && VX.integrations.accounts, names = { patreon: 'Support on Patreon', kofi: 'Support on Ko-fi', itch: 'Play on itch.io', discord: 'Join our Discord', github: 'GitHub' };
+        const items = Object.keys(names).map((k) => { const a = A && A.get(k); return a && a.url && /^https:\/\//i.test(a.url) ? names[k] + ' | ' + a.url : ''; }).filter(Boolean);
+        if (!items.length) return VX.ui.toast('Add your links first: Integrations ▸ Patreon, Ko-fi, itch.io, Discord or GitHub.', 'warn');
+        const b = S.newBlock('social'); b.p.items = items.join('\n'); insertAt({ drop: 'root' }, b); changed(); renderAll(); } }, '🔗 Add my links (from Integrations)'));
       for (const g of GROUPS) {
         const list = Object.entries(S.BLOCKS).filter(([, d]) => d.group === g); if (!list.length) continue;
-        body.append(h('h4', {}, g), h('div', { class: 'sb-pal' }, list.map(([type, d]) => { const it = h('button', { class: 'sb-pi', draggable: 'true', title: d.label, onclick: () => { insertAt({ drop: 'root' }, S.newBlock(type)); changed(); renderAll(); } }, h('span', { class: 'ic' }, d.icon), h('span', {}, d.label)); it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/vx-new', type); e.dataTransfer.effectAllowed = 'copy'; }); return it; })));
+        body.append(h('h4', {}, g), h('div', { class: 'sb-pal' }, list.map(([type, d]) => { const it = h('button', { class: 'sb-pi', draggable: 'true', title: d.label, onclick: () => { insertAt({ drop: 'root' }, S.newBlock(type)); changed(); renderAll(); if (matchMedia('(max-width:720px)').matches) setView('mid'); } }, h('span', { class: 'ic' }, d.icon), h('span', {}, d.label)); it.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/vx-new', type); e.dataTransfer.effectAllowed = 'copy'; }); return it; })));
       }
     }
     function paneSections(body) {
@@ -199,7 +208,7 @@
       body.append(h('div', { class: 'sb-row' }, h('select', { id: 'sb-ptpl', 'aria-label': 'Start the new page from', class: 'sb-tpl' }, S.PAGE_TEMPLATES.map((t) => h('option', { value: t.id }, t.label))), h('button', { class: 'btn primary', onclick: () => { const tpl = body.querySelector('#sb-ptpl'); const n = site.pages.length + 1; let slug = 'page-' + n; while (site.pages.some((p) => p.slug === slug)) slug += 'x'; const p = { id: S.uid(), title: 'Page ' + n, slug, desc: '', access: 'public', inNav: true, blocks: S.pageBlocks(tpl ? tpl.value : 'blank', site) }; site.pages.push(p); pageId = p.id; sel = null; changed(); renderAll(); } }, '＋ New page')));
       site.pages.forEach((p, i) => body.append(h('div', { class: 'sb-pg' + (p.id === pageId ? ' on' : '') }, h('button', { class: 'sb-pgn', onclick: () => { pageId = p.id; sel = null; renderAll(); } }, p.title, p.access === 'members' ? ' 🔒' : p.access === 'paid' ? ' 💰' : ''), h('button', { class: 'iconbtn', title: 'Move up', onclick: () => { if (i) { [site.pages[i - 1], site.pages[i]] = [site.pages[i], site.pages[i - 1]]; changed(); renderAll(); } } }, '↑'), h('button', { class: 'iconbtn', title: 'Move down', onclick: () => { if (i < site.pages.length - 1) { [site.pages[i + 1], site.pages[i]] = [site.pages[i], site.pages[i + 1]]; changed(); renderAll(); } } }, '↓'))));
       const p = page(); const set = (fn) => (v) => { fn(v); changed(); renderCanvas(); };
-      body.append(h('h4', {}, 'This page'), lab('Title', txt(p.title, (v) => { setPageTitle(p, v); changed(); renderCanvas(); const a = body.querySelector('.sb-locked'); if (a) a.value = p.slug; }, 'Page title')), lab('Address (made from the title)', lockedBox(p.slug), p.slug === 'home' ? 'The page called “home” is your front page.' : 'Shows as /' + p.slug + '.html – links to it are updated when you rename the page.'), lab('Short description (for search engines)', txt(p.desc, (v) => { p.desc = v; changed(); })), lab('Social preview picture address (optional, https://…)', txt(p.image || '', (v) => { p.image = v.trim(); changed(); })), lab('Who can open it', selIn(p.access, [['public', 'Everyone'], ['members', 'Logged-in members only'], ['paid', 'Paying members only (Site ▸ Paywall)']], (v) => { p.access = v; changed(); renderAll(); }), p.access === 'members' ? 'Enforced by the server – visitors are sent to the login page.' : p.access === 'paid' ? 'Enforced by the server: members without an active purchase see the plans instead of the page. Set them up under Site ▸ Paywall.' : ''), chk(p.inNav, set((v) => { p.inNav = v; }), 'Show in the menu'),
+      body.append(h('h4', {}, 'This page'), lab('Title', txt(p.title, (v) => { setPageTitle(p, v); changed(); renderCanvas(); const a = body.querySelector('.sb-locked'); if (a) a.value = p.slug; }, 'Page title')), lab('Address (made from the title)', lockedBox(p.slug), p.slug === 'home' ? 'The page called “home” is your front page.' : 'Shows as /' + p.slug + '.html – links to it are updated when you rename the page.'), lab('Short description (for search engines)', txt(p.desc, (v) => { p.desc = v; changed(); })), lab('Social preview picture address (optional, https://…)', txt(p.image || '', (v) => { p.image = v.trim(); changed(); })), lab('Who can open it', selIn(p.access, [['public', 'Everyone'], ['members', 'Logged-in members only'], ['paid', 'Paying members only (Payments tab)']], (v) => { p.access = v; changed(); renderAll(); }), p.access === 'members' ? 'Enforced by the server – visitors are sent to the login page.' : p.access === 'paid' ? 'Enforced by the server: members without an active purchase see the plans instead of the page. Set them up in the Payments tab.' : ''), p.access === 'paid' ? lab('What they must have bought', selIn(p.needs || '', [['', 'Anything (any product or tier)']].concat((site.payments.items || []).filter((x) => x.kind !== 'consumable').map((x) => ['item:' + x.id, 'The product “' + x.name + '”'])).concat([1, 2, 3, 4, 5].filter((n) => (site.payments.items || []).some((x) => x.kind === 'subscription' && x.level >= n)).map((n) => ['tier:' + n, 'Tier ' + n + ' or higher'])), (v) => { p.needs = v; changed(); })) : null, chk(p.inNav, set((v) => { p.inNav = v; }), 'Show in the menu'),
         h('button', { class: 'btn danger', disabled: site.pages.length < 2, onclick: async () => { if (await VX.ui.confirm('Delete the page “' + p.title + '”?', 'Delete', { danger: true })) { site.pages = site.pages.filter((x) => x !== p); pageId = site.pages[0].id; sel = null; changed(); renderAll(); } } }, 'Delete page'));
     }
     function paneData(body) {
@@ -221,19 +230,38 @@
         h('h4', {}, 'Accessibility'), chk(site.a11y.listen, (v) => { site.a11y.listen = v; changed(); }, '“Listen” button that reads the page aloud and highlights the words'), chk(site.a11y.skipLink !== false, (v) => { site.a11y.skipLink = v; changed(); }, '“Skip to the content” link'),
         h('h4', {}, 'Security'), chk(sec.allowSignup, (v) => { sec.allowSignup = v; changed(); }, 'Visitors may create member accounts'), lab('Login / sign-up popup', selIn(sec.authPopup || 'link', [['link', 'Opens from the menu’s Log in link'], ['load', 'Also opens when a page loads (for visitors not logged in)'], ['off', 'No popup – only the Log in / Sign up pages']], (v) => { sec.authPopup = v; changed(); }), 'One popup is added to every page automatically, so you never need to build a login form yourself.'), chk(sec.honeypot, (v) => { sec.honeypot = v; changed(); }, 'Hidden spam trap on forms'), chk(sec.csp !== false, (v) => { sec.csp = v; changed(); }, 'Strict Content-Security-Policy (recommended)'),
         lab('Requests per minute, per visitor', numIn(sec.rateLimit, (v) => { sec.rateLimit = v; changed(); }, 5, 1000)), lab('Biggest request (KB)', numIn(sec.maxBodyKB, (v) => { sec.maxBodyKB = v; changed(); }, 4, 1024)), lab('Shortest password', numIn(sec.passwordMin, (v) => { sec.passwordMin = v; changed(); }, 8, 64)), lab('Stay logged in (hours)', numIn(sec.sessionHours, (v) => { sec.sessionHours = v; changed(); }, 1, 2160)),
-        h('h4', {}, '💰 Paywall (sell access to pages)'), chk(!!site.paywall.enabled, (v) => { site.paywall.enabled = v; changed(); }, 'Turn the paywall on (pages set to “Paid” need a paying member)'),
-        h('div', { class: 'as-hint' }, 'You use your own Stripe or Lemon Squeezy account. Vextra Studio makes no keys and sees no money: members pay at your checkout and your provider tells the exported server (see HOSTING.md). Needs the exported Node server.'),
-        lab('Payment provider', selIn(site.paywall.provider, [['stripe', 'Stripe (Payment Links)'], ['lemonsqueezy', 'Lemon Squeezy']], (v) => { site.paywall.provider = v; changed(); }), VX.integrations && VX.integrations.accountHint ? VX.integrations.accountHint(site.paywall.provider) : ''),
-        lab('Title', txt(site.paywall.title, (v) => { site.paywall.title = v; changed(); })), lab('Message', txt(site.paywall.message, (v) => { site.paywall.message = v; changed(); })),
-        h('div', { style: 'font-weight:600;margin-top:6px' }, 'Plans (up to 6)'),
-        ...(site.paywall.plans || []).map((pl, i) => h('div', { class: 'sb-pg', style: 'display:grid;gap:4px;padding:8px' },
-          txt(pl.label, (v) => { pl.label = v; changed(); }, 'Name, e.g. Monthly'),
-          h('div', { class: 'row g6' }, selIn(pl.type, [['once', 'One time'], ['month', 'Monthly'], ['year', 'Yearly']], (v) => { pl.type = v; changed(); }), txt(pl.price, (v) => { pl.price = v; changed(); }, '$9')),
-          txt(pl.url, (v) => { pl.url = v.trim(); changed(); }, 'https:// checkout link from your provider'),
-          h('button', { class: 'btn sm danger', onclick: () => { site.paywall.plans.splice(i, 1); changed(); renderRight(); } }, 'Remove plan'))),
-        h('button', { class: 'btn sm', disabled: (site.paywall.plans || []).length >= 6, onclick: () => { site.paywall.plans = site.paywall.plans || []; site.paywall.plans.push({ id: 'plan' + (site.paywall.plans.length + 1), label: ['One time', 'Monthly', 'Yearly'][site.paywall.plans.length % 3], type: ['once', 'month', 'year'][site.paywall.plans.length % 3], price: '', url: '' }); changed(); renderRight(); } }, '+ Add a plan'),
-        h('button', { class: 'btn sm', onclick: () => { const A = VX.integrations && VX.integrations.accounts, acc = A && A.get(site.paywall.provider); if (!acc || !(acc.once || acc.month || acc.year)) return VX.ui.toast('Save your checkout links in the Integrations tab first.', 'warn'); site.paywall.plans = [['once', 'One time'], ['month', 'Monthly'], ['year', 'Yearly']].filter(([k]) => acc[k]).map(([k, l]) => ({ id: 'plan' + k, label: l, type: k, price: '', url: acc[k] })); changed(); renderRight(); VX.ui.toast('Plans filled from your account – add the prices you charge.', 'ok'); } }, 'Fill plans from my Integrations account'),
         h('h4', {}, 'Hosting (used when you export)'), lab('Public address', txt(ho.publicUrl, (v) => { ho.publicUrl = v.trim(); changed(); }, 'https://my-site.example'), 'Leave empty while testing.'), lab('Port', numIn(ho.port, (v) => { ho.port = v; changed(); }, 1, 65535)), chk(ho.forceHttps, (v) => { ho.forceHttps = v; changed(); }, 'Send visitors to https://'), chk(ho.trustProxy, (v) => { ho.trustProxy = v; changed(); }, 'A proxy / host (Caddy, nginx, Railway…) handles HTTPS in front of the site'));
+    }
+    function panePay(body) {
+      const w = site.paywall, on = !!w.enabled;
+      body.append(h('p', { class: 'sb-hint' }, 'Sell memberships, one-time products and packs. Visitors pay on your own Stripe, Lemon Squeezy or PayPal account – Vextra Studio sees no money and makes no keys. Selling needs the exported server (not plain static hosting).'),
+        chk(on, (v) => { w.enabled = v; changed(); }, 'Selling is on for this site'),
+        lab('Take payments with', selIn(w.provider, [['stripe', 'Stripe (Payment Links)'], ['lemonsqueezy', 'Lemon Squeezy'], ['paypal', 'PayPal (the server creates the payment)']], (v) => { w.provider = v; changed(); renderLeft(); }), VX.integrations && VX.integrations.accountHint ? VX.integrations.accountHint(w.provider) : ''),
+        h('div', { class: 'sb-hint' }, ({ stripe: 'Each product needs a Stripe Payment Link. Server needs STRIPE_WEBHOOK_SECRET.', lemonsqueezy: 'Each product needs a Lemon Squeezy checkout link. Server needs LEMONSQUEEZY_WEBHOOK_SECRET.', paypal: 'Subscriptions need a PayPal plan id. Server needs PAYPAL_CLIENT_ID, PAYPAL_CLIENT_SECRET (and PAYPAL_ENV=live when you are ready).' })[w.provider]),
+        lab('Title on locked pages', txt(w.title, (v) => { w.title = v; changed(); })), lab('Message on locked pages', txt(w.message, (v) => { w.message = v; changed(); })));
+      const ed = VX.storeUI.editor(site.payments, { mode: 'site', onChange: (c) => { site.payments = c; changed(); renderCanvas(); } });
+      body.append(ed.el);
+    }
+    function paneResults(body) {
+      body.append(h('p', { class: 'sb-hint' }, 'See what visitors sent through your forms. Your exported site keeps entries in data/db.json – open that file here to read, search and download them. (On the live site you can also use /admin.)'));
+      const out = h('div', {}), pick = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Choose db.json' });
+      const esc = S.esc;
+      const show = (db) => {
+        out.textContent = ''; const rec = (db && db.records) || {}, users = (db && db.users) || [];
+        out.append(h('div', { class: 'sb-hint' }, users.length + ' member(s) · ' + Object.values(rec).reduce((n, l) => n + l.length, 0) + ' entries'));
+        const names = Array.from(new Set(site.collections.map((c) => c.name).concat(Object.keys(rec))));
+        for (const name of names) {
+          const c = site.collections.find((x) => x.name === name), list = (rec[name] || []).slice().sort((a, b) => b.at - a.at), keys = c ? c.fields.map((f) => f.key) : Array.from(new Set(list.flatMap((r) => Object.keys(r.data || {}))));
+          const q = h('input', { type: 'text', placeholder: 'Search…', 'aria-label': 'Search ' + name }), tbl = h('div', { style: 'overflow:auto;max-height:360px' });
+          const draw = () => { const t = q.value.toLowerCase(), rows = list.filter((r) => !t || JSON.stringify(r.data).toLowerCase().includes(t)); tbl.innerHTML = '<table class="sb-tbl"><tr><th>When</th><th>From</th>' + keys.map((k) => '<th>' + esc((c && c.fields.find((f) => f.key === k) || {}).label || k) + '</th>').join('') + '</tr>' + rows.map((r) => '<tr><td>' + esc(new Date(r.at).toLocaleString()) + '</td><td>' + esc(r.user || '') + '</td>' + keys.map((k) => '<td>' + esc(Array.isArray((r.data || {})[k]) ? r.data[k].join(', ') : ((r.data || {})[k] == null ? '' : (r.data || {})[k])) + '</td>').join('') + '</tr>').join('') + '</table>' + (rows.length ? '' : '<p class="sb-hint">No entries.</p>'); };
+          q.oninput = draw; draw();
+          const csv = () => { const cell = (v) => { let t = String(v == null ? '' : Array.isArray(v) ? v.join('; ') : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }; const text = [['when', 'from'].concat(keys)].concat(list.map((r) => [new Date(r.at).toISOString(), r.user || ''].concat(keys.map((k) => (r.data || {})[k])))).map((r) => r.map(cell).join(',')).join('\r\n'); window.native.saveBinary(name + '.csv', btoa(unescape(encodeURIComponent('\ufeff' + text)))); };
+          out.append(h('h4', {}, (c ? c.label : name) + ' (' + list.length + ')'), h('div', { class: 'sb-row' }, q, h('button', { class: 'btn sm', onclick: csv }, 'Download CSV')), tbl);
+        }
+      };
+      pick.onchange = async () => { const f = pick.files && pick.files[0]; if (!f) return; try { show(JSON.parse(await f.text())); } catch { VX.ui.toast('That file is not a valid db.json.', 'error'); } };
+      body.append(lab('Open your site’s data file', pick), out);
+      if (opts.liveData) { opts.liveData().then((db) => db && show(db)).catch(() => {}); }
     }
     function renderAll() { renderLeft(); renderCanvas(); renderRight(); }
 
@@ -264,9 +292,9 @@
     }
     async function buildFiles(adminPw) {
       const copy = clone(site); const assets = extractAssets(copy);
-      const [serverSource, ttsSource] = await Promise.all([loadText('js/web/site-server.tpl.js'), loadText('js/game/rt-tts.js')]);
+      const [serverSource, ttsSource, paySource] = await Promise.all([loadText('js/web/site-server.tpl.js'), loadText('js/game/rt-tts.js'), loadText('js/game/rt-pay.js')]);
       if (!serverSource) throw new Error('Could not read the server template.');
-      return S.generate(copy, { serverSource, ttsSource, assets, adminPasswordHash: adminPw ? await S.hashAdminPassword(adminPw) : '' });
+      return S.generate(copy, { serverSource, ttsSource, paySource, assets, adminPasswordHash: adminPw ? await S.hashAdminPassword(adminPw) : '' });
     }
     async function exportDialog() {
       const probs = S.check(site); const errs = probs.filter((p) => p.level === 'error');

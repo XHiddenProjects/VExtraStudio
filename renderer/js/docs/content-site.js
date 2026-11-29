@@ -146,6 +146,38 @@ One-time purchases stay unlocked; monthly and yearly plans stay unlocked while t
 - Payments, taxes and refund terms are between you, your customers and your provider or store.
 `);
 
+  A('store', 'Making games', 'Store & payments (tiers, packs, discounts)', `# Store & payments
+
+One catalogue describes everything you sell – in a **game** (*More ▸ 🛒 Store & payments*) or on a **website** (the *Payments* tab of the site builder). Vextra makes no keys and handles no money: the app store or your Stripe / Lemon Squeezy / PayPal account charges the customer.
+
+## What you can sell
+- **One-time unlock** – e.g. “Full game”.
+- **Pack / currency** – e.g. *5 gold → $12.00*, *20 gold → $35.00*. In a game the amount is added to a game variable (gold); on a site it goes into the member's wallet.
+- **Subscription tier** – e.g. *Basic $15 / month*, *Advanced $30 / month*. The yearly price is **converted automatically** (monthly × 12 minus a yearly discount %) or you type your own. A tier has a level (1–9): level 2 includes everything level 1 has.
+
+## Discounts
+Per item: a percent or an amount off, a label (“Launch sale”), an end date and an optional code. The store shows the old price crossed out and the saving; an expired discount disappears by itself. On PayPal the server applies the discount itself, so the price cannot be changed in the browser.
+
+## The store window
+Choose layout (cards, list, tiers), colours, corner radius, title, subtitle, button text, a highlighted item, footer and a terms link. **Monthly / Yearly** is a switch at the top. A live preview is next to the settings.
+
+## In a game – the Payment blocks
+- **Store** opens the window (the game pauses). *bought* fires after a purchase, *closed* when it closes.
+- **Buy Item** starts one purchase without the window (a “Buy 20 gold” button).
+- **Owns Item / Tier** checks an unlock or a minimum tier. The variable \`tier\` always holds the player's level; \`owned_<id>\` is 1 for owned items.
+- The older **Paywall** block lives in the same category.
+Give each item the **product id** from the store console. How purchases are processed (store or RevenueCat) is chosen in *More ▸ 💰 Paywall*.
+
+## On a website
+Blocks in the **Payment** group: **Store** (all products), **Pricing from my products** (tier cards), **Buy button** (one product) and the classic **Pricing plans**. Pages can require *any purchase*, *one product* or *a tier or higher*. Choose Stripe, Lemon Squeezy or **PayPal**:
+- **Stripe / Lemon Squeezy:** paste the checkout link into each product; add the webhook (\`/api/pay/stripe\`, \`/api/pay/lemonsqueezy\`) and set the signing secret on the server.
+- **PayPal:** set \`PAYPAL_CLIENT_ID\` and \`PAYPAL_CLIENT_SECRET\` (and \`PAYPAL_ENV=live\`) on the server; subscriptions need a PayPal plan id per product. The server creates the order, sends the customer to PayPal and confirms the payment with PayPal before unlocking.
+Selling needs the exported Node server.
+
+## Form results
+The **Results** tab opens your site's \`data/db.json\` and shows every form as a table with search and **Download CSV**.
+`);
+
   A('tts', 'Getting started', 'Read aloud (text-to-speech)', `# Read aloud
 
 Vextra can read text aloud and **highlight each word** as it is spoken. It uses the voices of your system / browser, so nothing is sent anywhere.

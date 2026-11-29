@@ -1,0 +1,17 @@
+# One-click server for the live website on Render (https://render.com): New ▸ Blueprint ▸ pick this repository.
+# After it is live, copy its address (https://….onrender.com) into the repository variable VEXTRA_SERVER_URL (Settings ▸ Secrets and variables ▸ Actions ▸ Variables) and re-run the "Pages" workflow.
+services:
+  - type: web
+    name: vextra-server
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ALLOW_REGISTER
+        value: "1"
+      - key: PUBLIC_URL
+        sync: false   # fill in with the service address once it exists
+    disk:
+      name: vextra-data
+      mountPath: /data
+      sizeGB: 1

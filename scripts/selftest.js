@@ -220,7 +220,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/paywall/.test(R2('renderer/js/game/blocks-flow.js')) && /rt-paywall/.test(R2('renderer/js/game/editor/export.js')) && /initPaywall/.test(R2('renderer/js/game/rt-core.js')) && /paywallUI/.test(R2('renderer/js/game/editor/editor.js')), 'paywall: block, export and editor entry are wired');
     const S2 = require(path.join(ROOT, 'renderer/js/web/sitegen.js')), base = S2.normalize(S2.blank('Shop'));
     const mkSite = (prov) => S2.normalize({ ...base, pages: [...base.pages, { id: 'p9', title: 'Bonus', slug: 'bonus', access: 'paid', inNav: true, blocks: [{ id: 'b1', type: 'heading', p: { text: 'Secret Bonus Level', level: 1 } }] }], paywall: { enabled: true, provider: prov, plans: [{ label: 'Monthly', type: 'month', price: '$5', url: 'https://buy.example.com/abc' }, { label: 'Bad', type: 'once', url: 'javascript:alert(1)' }] } });
-    ok(mkSite('stripe').paywall.plans.length === 1, 'paywall: plans without an https checkout link are dropped');
+    ok(mkSite('stripe').payments.items.length === 1 && mkSite('stripe').payments.items[0].link === 'https://buy.example.com/abc', 'paywall: old plans become catalogue items; plans without an https checkout link are dropped');
     for (const prov of ['stripe', 'lemonsqueezy']) {
       const f2 = await S2.generate(mkSite(prov), { serverSource: R2('renderer/js/web/site-server.tpl.js'), adminPasswordHash: await S2.hashAdminPassword('x') });
       const sd2 = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-pay-')); for (const f of f2) { const q = path.join(sd2, f.path); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, f.data); }
@@ -232,10 +232,10 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         const page = await call('GET', '/bonus.html'); ok(page.status === 302 && /login\.html/.test(page.headers.location || ''), 'paywall (' + prov + '): a paid page sends visitors to log in first');
         const su = await call('POST', '/api/signup', { name: 'Pat', email: 'pat@x.co', password: 'a-long-password-1' }); const ck = String((su.headers['set-cookie'] || [''])[0]).split(';')[0];
         const locked = await call('GET', '/bonus.html', null, { Cookie: ck }); ok(locked.status === 402 && /Monthly/.test(locked.text) && !/Secret Bonus/.test(locked.text), 'paywall (' + prov + '): a member without a purchase sees the plans, not the page');
-        const go = await call('GET', '/pay/go?plan=plan1', null, { Cookie: ck }); const loc = String(go.headers.location || '');
-        ok(go.status === 302 && loc.startsWith('https://buy.example.com/abc') && /client_reference_id=|checkout%5Bcustom%5D%5Bmember%5D/.test(loc), 'paywall (' + prov + '): the buy button goes to your checkout carrying the member id');
-        const uid = prov === 'stripe' ? new URL(loc).searchParams.get('client_reference_id') : new URL(loc).searchParams.get('checkout[custom][member]');
-        const ev = prov === 'stripe' ? { type: 'checkout.session.completed', data: { object: { client_reference_id: uid, mode: 'payment', payment_status: 'paid' } } } : { meta: { event_name: 'order_created', custom_data: { member: uid, plan: 'once' } }, data: { attributes: { status: 'paid' } } };
+        const go = await call('GET', '/pay/go?item=item1&iv=month', null, { Cookie: ck }); const loc = String(go.headers.location || '');
+        ok(go.status === 302 && loc.startsWith('https://buy.example.com/abc') && /client_reference_id=|checkout%5Bcustom%5D%5Bref%5D/.test(loc), 'paywall (' + prov + '): the buy button goes to your checkout carrying the member id');
+        const uid = prov === 'stripe' ? new URL(loc).searchParams.get('client_reference_id') : new URL(loc).searchParams.get('checkout[custom][ref]');
+        const ev = prov === 'stripe' ? { type: 'checkout.session.completed', data: { object: { client_reference_id: uid, mode: 'subscription', subscription: 'sub_1', payment_status: 'paid' } } } : { meta: { event_name: 'subscription_created', custom_data: { ref: uid } }, data: { id: '77', attributes: { status: 'active', renews_at: new Date(Date.now() + 30 * 86400e3).toISOString() } } };
         const raw = JSON.stringify(ev); const t = Math.floor(Date.now() / 1000);
         const sign = prov === 'stripe' ? { 'Stripe-Signature': 't=' + t + ',v1=' + crypto2.createHmac('sha256', SECRET).update(t + '.' + raw).digest('hex') } : { 'X-Signature': crypto2.createHmac('sha256', SECRET).update(raw).digest('hex') };
         const hook = '/api/pay/' + prov;
@@ -248,6 +248,55 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         ok((await call('GET', '/bonus.html', null, { Cookie: ck2 })).status === 402, 'paywall (' + prov + '): other members stay locked');
       } catch (e) { ok(false, 'paywall (' + prov + ') server test crashed: ' + e.message); }
       sv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd2, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
+    }
+    /* ---- catalogue: discounts, tiers, packs, PayPal (against a pretend PayPal), per-item / per-tier page access ---- */
+    {
+      const PAYM = require(path.join(ROOT, 'renderer/js/game/rt-pay.js'));
+      const cat = PAYM.normalize({ items: [{ kind: 'consumable', name: '5 gold', price: 12, grant: { variable: 'gold', amount: 5 } }, { kind: 'consumable', name: '20 gold', price: 35, grant: { variable: 'gold', amount: 20 }, discount: { kind: 'percent', value: 10 } }, { kind: 'subscription', name: 'Basic', monthly: 15, yearlyOffPct: 17 }, { kind: 'subscription', name: 'Adv', monthly: 30, yearly: 300, discount: { kind: 'amount', value: 5, until: '2000-01-01' } }] });
+      ok(PAYM.priceOf(cat.items[1], 'once').final === 31.5 && PAYM.priceOf(cat.items[2], 'year').final === 149.4 && PAYM.priceOf(cat.items[2], 'year').perMonth === 12.45, 'payments: percent discount and automatic yearly price');
+      ok(PAYM.priceOf(cat.items[3], 'month').final === 30 && !PAYM.priceOf(cat.items[3], 'month').discounted, 'payments: an expired discount is ignored');
+      ok(PAYM.fmt(12, 'USD') === '$12.00' && !/<script|javascript:/i.test(PAYM.html(PAYM.normalize({ items: [{ name: '<script>x</script>', price: 1, link: 'javascript:alert(1)' }] }), { mode: 'site', href: () => '#' })), 'payments: money formatting and store HTML are escaped');
+      const rt = { vars: {}, settings: { id: 'g', payments: { items: [{ id: 'gold5', kind: 'consumable', name: '5 gold', price: 12, grant: { variable: 'gold', amount: 5 }, productId: 'p.gold5' }, { id: 'pro', kind: 'subscription', name: 'Pro', level: 2, monthly: 5, productId: 'p.pro' }] } }, emit() {} };
+      const vm2 = require('vm'), c2 = { console, localStorage: { s: {}, getItem(k) { return this.s[k] || null; }, setItem(k, v) { this.s[k] = v; } }, document: {}, Date, JSON }; c2.window = c2; vm2.createContext(c2);
+      for (const f of ['rt-paywall', 'rt-pay', 'rt-store']) vm2.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game', f + '.js'), 'utf8'), c2);
+      const bought = []; c2.VXStore = { purchase: async (id, iv) => { bought.push(id + ':' + iv); return true; }, owned: async () => false };
+      const St = c2.VXRT.store; await St.buy(rt, 'gold5', 'once'); await St.buy(rt, 'gold5', 'once'); await St.buy(rt, 'pro', 'month');
+      ok(rt.vars.gold === 10 && rt.vars.tier === 2 && rt.vars.owned_pro === 1 && bought.join() === 'p.gold5:once,p.gold5:once,p.pro:month', 'game store: packs add to the variable, tiers set the tier, the store is asked with the product id');
+      let msg = ''; c2.VXStore = null; try { await St.buy(rt, 'pro', 'month'); } catch (e) { msg = e.message; } ok(/installed from the store/.test(msg), 'game store: nothing is bought without a store');
+      const http2 = require('http'), seen = { orders: [], subs: [] };
+      const mock = http2.createServer((rq, rs) => { let b = ''; rq.on('data', (x) => (b += x)); rq.on('end', () => { const j = (o) => { rs.setHeader('Content-Type', 'application/json'); rs.end(JSON.stringify(o)); }; const u = rq.url;
+        if (u === '/v1/oauth2/token') return j({ access_token: 'T', expires_in: 300 });
+        if (u === '/v2/checkout/orders') { const o = JSON.parse(b); seen.orders.push(o); return j({ id: 'ORD1', links: [{ rel: 'payer-action', href: 'http://pay.mock/approve' }] }); }
+        if (u === '/v2/checkout/orders/ORD1/capture') { const pu = seen.orders[0].purchase_units[0]; return j({ status: 'COMPLETED', purchase_units: [{ custom_id: pu.custom_id, payments: { captures: [{ status: 'COMPLETED', amount: { value: pu.amount.value, currency_code: pu.amount.currency_code } }] } }] }); }
+        if (u === '/v1/billing/subscriptions') { const o = JSON.parse(b); seen.subs.push(o); return j({ id: 'I-SUB1', links: [{ rel: 'approve', href: 'http://pay.mock/sub' }] }); }
+        if (u === '/v1/billing/subscriptions/I-SUB1') return j({ id: 'I-SUB1', custom_id: seen.subs[0].custom_id, status: 'ACTIVE', billing_info: { next_billing_time: new Date(Date.now() + 30 * 86400e3).toISOString() } });
+        rs.statusCode = 404; j({}); }); });
+      await new Promise((r) => mock.listen(0, '127.0.0.1', r)); const mp = mock.address().port;
+      const siteP = S2.normalize({ ...base, pages: [...base.pages, { id: 'p7', title: 'Full', slug: 'full', access: 'paid', needs: 'item:full', blocks: [{ id: 'b7', type: 'heading', p: { text: 'FULL SECRET', level: 1 } }] }, { id: 'p8', title: 'Club', slug: 'club', access: 'paid', needs: 'tier:1', blocks: [{ id: 'b8', type: 'heading', p: { text: 'CLUB SECRET', level: 1 } }] }, { id: 'p6', title: 'Shop', slug: 'shop', access: 'public', inNav: true, blocks: [{ id: 'b6', type: 'store', p: {} }] }], paywall: { enabled: true, provider: 'paypal' }, payments: { currency: 'USD', items: [{ id: 'full', kind: 'once', name: 'Full', price: 20, discount: { kind: 'percent', value: 10 } }, { id: 'pro', kind: 'subscription', name: 'Pro', level: 1, monthly: 5, paypalPlanId: 'P-1' }, { id: 'gold5', kind: 'consumable', name: '5 gold', price: 12, grant: { variable: 'gold', amount: 5 } }] } });
+      const fP = await S2.generate(siteP, { serverSource: R2('renderer/js/web/site-server.tpl.js'), adminPasswordHash: await S2.hashAdminPassword('x') });
+      const shop = fP.find((f) => f.path === 'public/shop.html'); ok(shop && /vx-store/.test(shop.data) && /\/pay\/go\?item=full&amp;iv=once/.test(shop.data) && /\$18\.00/.test(shop.data), 'site store block: shows the products with the discounted price and a buy link');
+      const sdP = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-pp-')); for (const f of fP) { const q = path.join(sdP, f.path); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, f.data); }
+      const ppP = 21000 + Math.floor(Math.random() * 900), svP = cp.spawn(process.execPath, ['server.js'], { cwd: sdP, env: Object.assign({}, process.env, { PORT: String(ppP), DATA_DIR: path.join(sdP, 'data'), PAYPAL_CLIENT_ID: 'id', PAYPAL_CLIENT_SECRET: 'sec', PAYPAL_API_BASE: 'http://127.0.0.1:' + mp }), stdio: 'ignore' });
+      const callP = (m, p2, b, hd) => new Promise((res) => { const d = b ? JSON.stringify(b) : null; const r = http.request({ host: '127.0.0.1', port: ppP, path: p2, method: m, headers: Object.assign({}, d ? { 'Content-Type': 'application/json' } : {}, hd) }, (x) => { let t = ''; x.on('data', (q) => (t += q)); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: t })); }); r.on('error', () => res({ status: 0, headers: {}, text: '' })); if (d) r.write(d); r.end(); });
+      try {
+        for (let i = 0; i < 30; i++) { if ((await callP('GET', '/')).status === 200) break; await new Promise((r) => setTimeout(r, 150)); }
+        const su = await callP('POST', '/api/signup', { name: 'Pat', email: 'pat@x.co', password: 'a-long-password-1' }), ck = String((su.headers['set-cookie'] || [''])[0]).split(';')[0];
+        ok((await callP('GET', '/full.html', null, { Cookie: ck })).status === 402 && (await callP('GET', '/club.html', null, { Cookie: ck })).status === 402, 'paypal: item and tier pages are locked before paying');
+        const go = await callP('GET', '/pay/go?item=full&iv=once&price=0.01', null, { Cookie: ck });
+        ok(go.status === 302 && go.headers.location === 'http://pay.mock/approve' && seen.orders[0].purchase_units[0].amount.value === '18.00', 'paypal: the server sets the price itself (discount applied, a price in the link is ignored)');
+        const ref = seen.orders[0].purchase_units[0].custom_id;
+        const su2 = await callP('POST', '/api/signup', { name: 'Sam', email: 'sam@x.co', password: 'a-long-password-2' }), ck2 = String((su2.headers['set-cookie'] || [''])[0]).split(';')[0];
+        ok((await callP('GET', '/pay/paypal/return?token=ORD1&ref=' + ref, null, { Cookie: ck2 })).status === 400, 'paypal: somebody else cannot claim your payment');
+        const ret = await callP('GET', '/pay/paypal/return?token=ORD1&ref=' + ref, null, { Cookie: ck });
+        ok(ret.status === 302 && /paid=1/.test(ret.headers.location), 'paypal: a captured payment is confirmed with PayPal');
+        const full = await callP('GET', '/full.html', null, { Cookie: ck }); ok(full.status === 200 && /FULL SECRET/.test(full.text) && (await callP('GET', '/club.html', null, { Cookie: ck })).status === 402, 'paypal: buying the item opens only that item\'s page');
+        await callP('GET', '/pay/go?item=pro&iv=month', null, { Cookie: ck }); const sref = seen.subs[0].custom_id;
+        const sret = await callP('GET', '/pay/paypal/return?subscription_id=I-SUB1&ref=' + sref, null, { Cookie: ck }); ok(sret.status === 302 && /paid=1/.test(sret.headers.location), 'paypal: an active subscription is confirmed');
+        const me = JSON.parse((await callP('GET', '/api/me', null, { Cookie: ck })).text).user; ok(me.tier === 1 && me.owns.includes('full') && me.owns.includes('pro'), 'site: /api/me reports the tier and what the member owns');
+        ok((await callP('GET', '/club.html', null, { Cookie: ck })).status === 200, 'site: a subscription tier opens the pages that need that tier');
+        await callP('GET', '/pay/go?item=gold5&iv=once', null, { Cookie: ck2 }); ok(seen.orders.length === 2 && seen.orders[1].purchase_units[0].amount.value === '12.00', 'paypal: packs are charged at the catalogue price');
+      } catch (e) { ok(false, 'paypal server test crashed: ' + e.message); }
+      svP.kill(); mock.close(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sdP, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
     }
   }
   { const qr = require(path.join(ROOT, 'renderer/js/core/qr.js')); const m = qr.matrix('otpauth://totp/Vextra:alice?secret=JBSWY3DPEHPK3PXP&issuer=Vextra'); const fin = (r, c) => [0, 1, 2, 3, 4, 5, 6].every((i) => m[r][c + i] === 1 && m[r + 6][c + i] === 1 && m[r + i][c] === 1 && m[r + i][c + 6] === 1) && m[r + 3][c + 3] === 1 && m[r + 1][c + 1] === 0;

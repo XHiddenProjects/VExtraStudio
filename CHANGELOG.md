@@ -14,7 +14,18 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Integrations are organised by category** (AI & audio, 3D & art, Payments for websites, Stores & subscriptions for games) with filter chips.
 - **Five new integrations:** **Stripe**, **Lemon Squeezy**, **App stores** (Google Play / App Store / Microsoft Store product-id prefix), **Steam** (App ID and item ids) and **RevenueCat**. They keep only public identifiers on your computer (secret-looking values are refused) and fill the game Paywall and the site Paywall plans for you.
 
+### Added – store & payments, PayPal, form results, main website (still 4.9.0)
+- **One payments catalogue** (`rt-pay.js`, `VXPay`) for games and sites: one-time unlocks, packs (*5 gold → $12.00*), subscription tiers with monthly and **automatically converted yearly prices**, and **discounts** (percent / amount, label, end date, code). Monthly / Yearly is a switch in the store window.
+- **Games:** category **Payment** with the blocks **Store**, **Buy Item**, **Owns Item / Tier** (the Paywall block moved here). *More ▸ 🛒 Store & payments* edits items and the store's look (layout, colours, texts, highlight, terms) with a live preview; packs add to a game variable, tiers set `tier`.
+- **Websites:** a **Payments** tab, new **Payment** block group (Store, Pricing from my products, Buy button, Pricing plans), per-product and per-tier page access, **PayPal** (server-created orders and subscriptions, confirmed with PayPal) next to Stripe and Lemon Squeezy. Old single-plan paywalls convert automatically.
+- **Form results** tab: open `data/db.json` to read, search and download each form as CSV.
+- **Integrations simplified:** each card has a short *Set up* window (steps + only the values the app uses; per-plan link fields are gone). New: **PayPal**, **Patreon**, **Ko-fi**, **itch.io**, **Discord**, **GitHub Pages** (categories *Publish & share*, *Support from fans*); *Add my links* puts them on a site page.
+- **Open links in…** (Settings): Chrome, Edge, Brave, Firefox, Opera, Vivaldi, Safari or the default browser.
+- **Phones:** the site builder has an Add / Page / Edit switch; tabs scroll; touch-sized buttons.
+- **Main website:** the live site's root is now a website (home, explore, accounts); the Studio moved to `/studio/`. Accounts and sharing use a Vextra server (`VEXTRA_SERVER_URL`); `Dockerfile` and `render.yaml` included. Signing in on the website signs you in to the Studio.
+
 ### Fixed
+- **Links did nothing in the browser / "blocked" error:** the opener only allowed one address; any http(s) link now opens.
 - **The desktop build failed on every platform** (Windows, macOS, Linux) because of a Rust compile error in the 4.8.0 integration code (a progress callback changed a variable it was only allowed to read). The app now compiles cleanly and its tests pass.
 
 ## [4.8.0]

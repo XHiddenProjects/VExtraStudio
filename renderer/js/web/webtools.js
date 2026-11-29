@@ -67,6 +67,10 @@
     VX.bottom.show('console'); refresh(); apply(); return t;
   };
   Web.openExternal = async function (src) {
+    if (window.native && window.native.isDesktop && window.native.serve && window.native.openExternal) { /* the desktop webview cannot open blob: pages in another browser – serve the folder and hand the real address to the browser chosen in Settings */
+      try { if (!src.path) throw new Error('Save the file first, then open it in a browser.'); const norm = String(src.path).replace(/\\/g, '/'), i = norm.lastIndexOf('/'), root = src.path.slice(0, Math.max(src.path.lastIndexOf('/'), src.path.lastIndexOf('\\'))), name = norm.slice(i + 1); const base = await window.native.serve.start(root); await window.native.openExternal(base + encodeURIComponent(name)); } catch (e) { VX.ui.toast(String(e && e.message ? e.message : e), 'error'); }
+      return;
+    }
     const live = VX.tabs.list().find((x) => x.path === src.path && x.kind === 'code'); const text = live && live.doc ? VX.tabs.kinds.code.text(live) : await window.native.readFile(src.path); const r = await Web.buildHtml(text, src.path);
     const html = r.html; const url = URL.createObjectURL(new Blob([html], { type: 'text/html' })); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 60000);
   };

@@ -27,3 +27,17 @@
 .sb-style{border:1px solid var(--border);border-radius:8px;padding:6px 10px;margin:10px 0}.sb-style>summary{cursor:pointer;font-weight:600;padding:4px 0}.sb-style[open]>summary{margin-bottom:6px}
 .sb-tpl{max-width:100%;margin-right:6px}
 .sb-locked{opacity:.85;background:var(--bg-2,transparent);cursor:default}.sb-hint{display:block;color:var(--muted);margin:4px 0}.sb-addr{position:relative}.sb-sug{list-style:none;margin:2px 0 0;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--panel,#1a1f2b);max-height:220px;overflow:auto}.sb-sug li{margin:0}.sb-sug button{display:block;width:100%;text-align:left;background:transparent;border:0;color:inherit;padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}.sb-sug button:hover,.sb-sug button:focus{background:rgba(128,128,128,.2)}
+/* ---- modern look + phones ---- */
+.sb-tabs{overflow-x:auto;scrollbar-width:none}.sb-tabs button{flex:0 0 auto;padding:10px 12px;font-weight:600;white-space:nowrap}
+.sb-pi{border-radius:10px;transition:border-color .12s,transform .12s}.sb-pi:hover{transform:translateY(-1px)}
+.sb-tbl{border-collapse:collapse;font-size:12.5px;width:100%}.sb-tbl th,.sb-tbl td{border-bottom:1px solid var(--border);padding:5px 7px;text-align:left;vertical-align:top}.sb-tbl th{position:sticky;top:0;background:var(--panel)}
+.sb-mbar{display:none}
+@media (max-width:720px){
+  .sb[data-view]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .sb>.sb-left,.sb>.sb-mid,.sb>.sb-right{grid-column:1;grid-row:1;display:none;border:0;width:auto;position:static;box-shadow:none}
+  .sb[data-view=left]>.sb-left,.sb[data-view=right]>.sb-right{display:flex}
+  .sb[data-view=mid]>.sb-mid{display:block;padding:8px}
+  .sb-mbar{grid-row:2;display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--border)}
+  .sb-mbar button{flex:1;padding:10px 6px;border:0;border-radius:10px;background:var(--bg3);color:var(--text);font-weight:600}.sb-mbar button.on{background:var(--accent);color:#fff}
+  .sb-pal{grid-template-columns:1fr 1fr}.sb-pi{padding:12px 10px}
+}

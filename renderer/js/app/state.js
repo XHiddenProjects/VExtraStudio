@@ -1,7 +1,7 @@
 /* Vextra Studio – application state: settings, workspace root, recent projects. */
 (function () {
   const DEFAULTS = {
-    mode: 'advanced', theme: 'vextra-dark', fontSize: 14, fontFamily: '', tabSize: 2, wrap: false, liveSuggest: false, autosave: false, formatOnSave: false,
+    mode: 'advanced', linkBrowser: 'default', theme: 'vextra-dark', fontSize: 14, fontFamily: '', tabSize: 2, wrap: false, liveSuggest: false, autosave: false, formatOnSave: false,
     disabledPlugins: [], plugins: {}, recent: [], updateCheck: true, skipVersion: '', lastUpdateCheck: 0, serverUrl: '', autoServer: false, sidebarWidth: 270, bottomHeight: 220, previewDelay: 400, lastView: 'explorer', welcome: true, language: 'auto', motion: 'system', uiZoom: 100, bigFocus: false,
   };
   const S = { root: null, settings: Object.assign({}, DEFAULTS), tabs: [], active: null, view: 'explorer' };

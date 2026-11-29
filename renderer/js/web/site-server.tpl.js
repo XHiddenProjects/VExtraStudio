@@ -99,16 +99,39 @@ function validate(c, input) {
 }
 
 /* ---------- API ---------- */
-/* ---------- paid pages: members pay at Stripe or Lemon Squeezy; the provider's signed webhook tells us (secrets only in environment variables) ---------- */
-const PAY = SITE.paywall && SITE.paywall.enabled ? SITE.paywall : null;
-const hasAccess = (u) => !!(u && u.paid && (u.paid.until === 0 || u.paid.until > Date.now()));
+/* ---------- payments: one catalogue (items: one-time, packs, subscription tiers). Members pay at Stripe, Lemon Squeezy or PayPal; the provider's
+   signed webhook (or, for PayPal, the server's own call to PayPal) tells us. Secrets only in environment variables. ---------- */
+let VXPay = null; try { VXPay = require('./vxpay.js'); } catch { /* the catalogue is optional */ }
+const PAY = SITE.paywall && SITE.paywall.enabled && SITE.payments ? SITE.paywall : null, CAT = SITE.payments || { items: [], currency: 'USD' };
+const ITEM = (id) => (CAT.items || []).find((x) => x.id === id && x.on !== false);
+const DAY = 86400e3;
+const buysOf = (u) => (u && u.buys && typeof u.buys === 'object' ? u.buys : {});
+const live = (b) => !!b && (b.until === 0 || b.until > Date.now());
+/** what a member may open: item = a specific item, level = a subscription tier or higher, '' = any purchase */
+function hasAccess(u, need) {
+  const b = buysOf(u), ids = Object.keys(b).filter((k) => live(b[k]) && (ITEM(k) ? ITEM(k).kind !== 'consumable' : true));
+  if (!need) return ids.length > 0;
+  if (need.startsWith('item:')) return ids.includes(need.slice(5));
+  if (need.startsWith('tier:')) { const n = +need.slice(5) || 1; return ids.some((k) => ITEM(k) && ITEM(k).kind === 'subscription' && (+ITEM(k).level || 1) >= n); }
+  return ids.length > 0;
+}
+const tierOf = (u) => Object.keys(buysOf(u)).reduce((m, k) => { const it = ITEM(k); return live(buysOf(u)[k]) && it && it.kind === 'subscription' ? Math.max(m, +it.level || 1) : m; }, 0);
 function rawBody(req, max) {
   return new Promise((ok, no) => { let n = 0; const parts = []; req.on('data', (c) => { n += c.length; if (n > max) { no(Object.assign(new Error('Too large'), { code: 413 })); req.destroy(); } else parts.push(c); }); req.on('end', () => ok(Buffer.concat(parts))); req.on('error', no); });
 }
 const hmacHex = (secret, data) => crypto.createHmac('sha256', secret).update(data).digest('hex');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const byId = (id) => db.users.find((x) => x.id === id);
-function grant(u, paid) { if (!u) return false; u.paid = paid; save(); return true; }
+/** "<member>_<item>_<interval>" – carried through the provider so the webhook knows who bought what */
+const refOf = (uid, item, iv) => uid + '_' + item + '_' + iv;
+function parseRef(r) { const m = /^([0-9a-f]{16})_([a-z0-9]{1,20})_(once|month|year)$/.exec(String(r || '')); return m ? { uid: m[1], item: m[2], iv: m[3] } : null; }
+function grant(ref, rec) {
+  const r = typeof ref === 'string' ? parseRef(ref) : ref, u = r && byId(r.uid), it = r && ITEM(r.item); if (!u || !it) return false;
+  if (it.kind === 'consumable') { u.wallet = u.wallet || {}; const v = String((it.grant && it.grant.variable) || 'coins'); u.wallet[v] = (+u.wallet[v] || 0) + (+(it.grant && it.grant.amount) || 1); save(); return true; }
+  u.buys = buysOf(u); u.buys[it.id] = Object.assign({ iv: r.iv }, rec); save(); return true;
+}
+function endSub(sub, provider) { for (const u of db.users) for (const [k, b] of Object.entries(buysOf(u))) if (b.sub === sub && b.provider === provider) { b.until = Date.now(); save(); } }
+function renewSub(sub, provider, end) { for (const u of db.users) for (const b of Object.values(buysOf(u))) if (b.sub === sub && b.provider === provider && end) { b.until = end + 2 * DAY; save(); } }
 /** Stripe: Stripe-Signature "t=…,v1=…" = HMAC-SHA256(secret, t + "." + rawBody); 5 minute tolerance */
 function stripeEvent(raw, header, secret) {
   const parts = Object.fromEntries(String(header || '').split(',').map((x) => x.split('=')).filter((x) => x.length === 2));
@@ -119,23 +142,23 @@ function stripeEvent(raw, header, secret) {
 }
 function applyStripe(ev) {
   const o = (ev.data && ev.data.object) || {}, t = ev.type;
-  if (t === 'checkout.session.completed') { const u = byId(String(o.client_reference_id || '')); if (!u || o.payment_status === 'unpaid') return; if (o.mode === 'subscription') grant(u, { provider: 'stripe', sub: String(o.subscription || ''), until: Date.now() + 3 * 86400e3 }); else grant(u, { provider: 'stripe', until: 0 }); }
-  else if (t === 'invoice.paid' || t === 'invoice.payment_succeeded') { const sub = String(o.subscription || ''), u = sub && db.users.find((x) => x.paid && x.paid.sub === sub); const end = o.lines && o.lines.data && o.lines.data[0] && o.lines.data[0].period && o.lines.data[0].period.end; if (u && end) grant(u, { provider: 'stripe', sub, until: end * 1000 + 2 * 86400e3 }); }
-  else if (t === 'customer.subscription.deleted' || (t === 'customer.subscription.updated' && ['canceled', 'unpaid', 'incomplete_expired'].includes(o.status))) { const sub = String(o.id || ''), u = db.users.find((x) => x.paid && x.paid.sub === sub); if (u) grant(u, { provider: 'stripe', sub, until: Date.now() }); }
+  if (t === 'checkout.session.completed') { const r = parseRef(o.client_reference_id); if (!r || o.payment_status === 'unpaid') return; if (o.mode === 'subscription') grant(r, { provider: 'stripe', sub: String(o.subscription || ''), until: Date.now() + 3 * DAY }); else grant(r, { provider: 'stripe', until: 0 }); }
+  else if (t === 'invoice.paid' || t === 'invoice.payment_succeeded') { const end = o.lines && o.lines.data && o.lines.data[0] && o.lines.data[0].period && o.lines.data[0].period.end; renewSub(String(o.subscription || ''), 'stripe', end ? end * 1000 : 0); }
+  else if (t === 'customer.subscription.deleted' || (t === 'customer.subscription.updated' && ['canceled', 'unpaid', 'incomplete_expired'].includes(o.status))) endSub(String(o.id || ''), 'stripe');
 }
-/** Lemon Squeezy: X-Signature = hex HMAC-SHA256(secret, rawBody); our checkout link carries custom data { member, plan } */
+/** Lemon Squeezy: X-Signature = hex HMAC-SHA256(secret, rawBody); our checkout link carries custom data { ref } */
 function applyLemon(ev) {
-  const meta = ev.meta || {}, name = meta.event_name, cd = meta.custom_data || {}, d = ev.data || {}, a = d.attributes || {};
-  if (name === 'order_created') { const u = byId(String(cd.member || '')); if (u && cd.plan === 'once' && a.status === 'paid') grant(u, { provider: 'lemonsqueezy', until: 0 }); return; }
+  const meta = ev.meta || {}, name = meta.event_name, cd = meta.custom_data || {}, d = ev.data || {}, a = d.attributes || {}, r = parseRef(cd.ref);
+  if (name === 'order_created') { if (r && r.iv === 'once' && a.status === 'paid') grant(r, { provider: 'lemonsqueezy', until: 0 }); return; }
   if (!String(name || '').startsWith('subscription_')) return;
-  const u = byId(String(cd.member || '')) || db.users.find((x) => x.paid && x.paid.sub === String(d.id)); if (!u) return;
   const end = Date.parse(a.ends_at || a.renews_at || '') || 0, dead = a.status === 'expired' || name === 'subscription_expired';
-  grant(u, { provider: 'lemonsqueezy', sub: String(d.id), until: dead ? Date.now() : (end ? end + 2 * 86400e3 : Date.now() + 3 * 86400e3) });
+  if (r && !dead) grant(r, { provider: 'lemonsqueezy', sub: String(d.id), until: end ? end + 2 * DAY : Date.now() + 3 * DAY });
+  else if (dead) endSub(String(d.id), 'lemonsqueezy'); else renewSub(String(d.id), 'lemonsqueezy', end);
 }
 async function webhook(req, res, p) {
   if (req.method !== 'POST') return json(req, res, 405, { error: 'POST only' });
   const stripe = p === '/api/pay/stripe', secret = process.env[stripe ? 'STRIPE_WEBHOOK_SECRET' : 'LEMONSQUEEZY_WEBHOOK_SECRET'];
-  if (!PAY || PAY.provider !== (stripe ? 'stripe' : 'lemonsqueezy') || !secret) return json(req, res, 503, { error: 'Payments are not set up for this provider.' });
+  if (!PAY || (PAY.provider !== (stripe ? 'stripe' : 'lemonsqueezy') && !(PAY.extra || []).includes(stripe ? 'stripe' : 'lemonsqueezy')) || !secret) return json(req, res, 503, { error: 'Payments are not set up for this provider.' });
   if (limited(req, 'hook', 120, 60000)) return json(req, res, 429, { error: 'Too many requests' });
   const raw = await rawBody(req, 512 * 1024); let ev = null;
   try { ev = stripe ? stripeEvent(raw, req.headers['stripe-signature'], secret) : (same(req.headers['x-signature'] || '', hmacHex(secret, raw)) ? JSON.parse(raw.toString('utf8')) : null); } catch { ev = null; }
@@ -143,20 +166,74 @@ async function webhook(req, res, p) {
   if (stripe) applyStripe(ev); else applyLemon(ev);
   return json(req, res, 200, { received: true });
 }
-/** the page a logged-in member without access sees: the plans, each button goes to /pay/go?plan=… */
-function payPage(req, res, u) {
+
+/* ---------- PayPal: the server creates the order / subscription itself (so the price cannot be changed in the browser) and confirms it with PayPal ---------- */
+const PP_BASE = process.env.PAYPAL_API_BASE || (process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
+let ppTok = { t: '', exp: 0 };
+async function pp(pathname, opt) {
+  const id = process.env.PAYPAL_CLIENT_ID, sec = process.env.PAYPAL_CLIENT_SECRET; if (!id || !sec) throw new Error('PayPal is not set up on this server.');
+  if (ppTok.exp < Date.now() + 30000) { const r = await fetch(PP_BASE + '/v1/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(id + ':' + sec).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' }); const j = await r.json().catch(() => ({})); if (!r.ok || !j.access_token) throw new Error('PayPal sign-in failed.'); ppTok = { t: j.access_token, exp: Date.now() + (+j.expires_in || 300) * 1000 }; }
+  const r = await fetch(PP_BASE + pathname, Object.assign({ headers: { Authorization: 'Bearer ' + ppTok.t, 'Content-Type': 'application/json' } }, opt && { method: opt.method, body: opt.body ? JSON.stringify(opt.body) : undefined }));
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('PayPal said no (' + r.status + ').'); return j;
+}
+const baseUrl = (req) => (CFG.publicUrl || ((isHttps(req) ? 'https://' : 'http://') + req.headers.host)).replace(/\/$/, '');
+const priceFor = (it, iv, code) => { if (!VXPay) return null; const c = VXPay.normalize({ currency: CAT.currency, items: [it] }), x = c.items[0]; if (x.discount.code && String(code || '') !== x.discount.code) x.discount = { kind: 'none', value: 0, label: '', until: '', code: '' }; return VXPay.priceOf(x, iv); };
+async function paypalGo(req, res, u, it, iv, code) {
+  const back = baseUrl(req) + '/pay/paypal/return?ref=' + encodeURIComponent(refOf(u.id, it.id, iv)), cancel = baseUrl(req) + '/pay/cancelled';
+  let link;
+  if (it.kind === 'subscription') {
+    const plan = iv === 'year' ? it.paypalPlanIdYear : it.paypalPlanId; if (!plan) throw new Error('This plan has no PayPal plan id.');
+    const j = await pp('/v1/billing/subscriptions', { method: 'POST', body: { plan_id: plan, custom_id: refOf(u.id, it.id, iv), subscriber: { email_address: u.email }, application_context: { return_url: back, cancel_url: cancel, user_action: 'SUBSCRIBE_NOW' } } });
+    link = (j.links || []).find((l) => l.rel === 'approve');
+  } else {
+    const pr = priceFor(it, 'once', code); if (!pr) throw new Error('Payments are not available.');
+    const j = await pp('/v2/checkout/orders', { method: 'POST', body: { intent: 'CAPTURE', purchase_units: [{ custom_id: refOf(u.id, it.id, 'once'), description: String(it.name).slice(0, 120), amount: { currency_code: CAT.currency, value: pr.final.toFixed(2) } }], payment_source: { paypal: { experience_context: { return_url: back, cancel_url: cancel, user_action: 'PAY_NOW' } } } } });
+    link = (j.links || []).find((l) => l.rel === 'payer-action' || l.rel === 'approve');
+  }
+  if (!link || !/^https:\/\//i.test(link.href) && !process.env.PAYPAL_API_BASE) throw new Error('PayPal did not return a payment page.');
+  res.writeHead(302, headers(req, { Location: link.href, 'Cache-Control': 'no-store' })); return res.end();
+}
+async function paypalReturn(req, res, url) {
+  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html', 'Cache-Control': 'no-store' })); return res.end(); }
+  const r = parseRef(url.searchParams.get('ref')); if (!r || r.uid !== u.id || !ITEM(r.item)) return send(req, res, 400, 'This payment does not belong to you.', 'text/plain');
+  const it = ITEM(r.item); let ok = false;
+  try {
+    if (it.kind === 'subscription') {
+      const sid = String(url.searchParams.get('subscription_id') || '').replace(/[^A-Za-z0-9\-]/g, ''), j = sid ? await pp('/v1/billing/subscriptions/' + sid) : {};
+      if (j.id === sid && j.custom_id === refOf(u.id, it.id, r.iv) && ['ACTIVE', 'APPROVED'].includes(j.status)) { const end = Date.parse((j.billing_info && j.billing_info.next_billing_time) || '') || Date.now() + 3 * DAY; ok = grant(r, { provider: 'paypal', sub: sid, until: end + 2 * DAY }); }
+    } else {
+      const tok = String(url.searchParams.get('token') || '').replace(/[^A-Za-z0-9\-]/g, ''), j = tok ? await pp('/v2/checkout/orders/' + tok + '/capture', { method: 'POST' }) : {};
+      const pu = (j.purchase_units || [])[0] || {}, cap = ((pu.payments || {}).captures || [])[0] || {}, want = priceFor(it, 'once', url.searchParams.get('code'));
+      if (j.status === 'COMPLETED' && pu.custom_id === refOf(u.id, it.id, 'once') && cap.status === 'COMPLETED' && want && cap.amount && Math.abs(+cap.amount.value - want.final) < 0.005 && cap.amount.currency_code === CAT.currency) ok = grant(r, { provider: 'paypal', until: 0 });
+    }
+  } catch { ok = false; }
+  res.writeHead(302, headers(req, { Location: ok ? '/?paid=1' : '/pay/cancelled', 'Cache-Control': 'no-store' })); return res.end();
+}
+/** a PayPal subscription that is past its date is asked about once (cancelled / suspended ends access) */
+async function recheck(u) {
+  for (const b of Object.values(buysOf(u))) if (b.provider === 'paypal' && b.sub && b.until && b.until < Date.now() && !b.checking) {
+    b.checking = true; try { const j = await pp('/v1/billing/subscriptions/' + b.sub); if (j.status === 'ACTIVE') b.until = (Date.parse((j.billing_info || {}).next_billing_time || '') || Date.now() + DAY) + 2 * DAY; } catch { /* keep as it is */ } b.checking = false; save();
+  }
+}
+
+/** the page a logged-in member without access sees: the store, each button goes to /pay/go?item=…&iv=… */
+function payPage(req, res, u, need) {
   const e = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const plans = (PAY.plans || []).map((x) => `<li><a class="vx-btn" href="/pay/go?plan=${encodeURIComponent(x.id)}">${e(x.label)} – ${e(x.price)}${x.type === 'month' ? ' / month' : x.type === 'year' ? ' / year' : ' (one time)'}</a></li>`).join('');
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(PAY.title)}</title><link rel="stylesheet" href="/styles.css"></head><body><main id="main" style="max-width:520px;margin:48px auto;padding:0 16px;text-align:center"><h1>${e(PAY.title)}</h1><p>${e(PAY.message)}</p><p>Signed in as ${e(u.email)}.</p><ul style="list-style:none;padding:0;display:flex;flex-direction:column;gap:10px">${plans}</ul><p><small>After paying, this page opens by itself – it can take a minute.</small></p></main></body></html>`;
+  let store = '';
+  if (VXPay) { const only = need && need.startsWith('item:') ? [need.slice(5)] : null; const c = VXPay.normalize(CAT); store = '<style>' + VXPay.css(c.store) + '</style>' + VXPay.html(c, { mode: 'site', only, href: (x, iv) => '/pay/go?item=' + encodeURIComponent(x.id) + '&iv=' + iv }); }
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(PAY.title)}</title><link rel="stylesheet" href="/styles.css"></head><body><main id="main" style="max-width:1000px;margin:40px auto;padding:0 16px;text-align:center"><h1>${e(PAY.title)}</h1><p>${e(PAY.message)}</p><p>Signed in as ${e(u.email)}.</p>${store}<p><small>After paying, this page opens by itself – it can take a minute.</small></p></main></body></html>`;
   return send(req, res, 402, html, TYPES['.html'], { 'Cache-Control': 'no-store' });
 }
-function payGo(req, res, url) {
+async function payGo(req, res, url) {
   const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent('/pay/go' + url.search), 'Cache-Control': 'no-store' })); return res.end(); }
-  const plan = PAY && (PAY.plans || []).find((x) => x.id === url.searchParams.get('plan')); if (!plan) return send(req, res, 404, 'Not found', 'text/plain');
-  let to; try { to = new URL(plan.url); } catch { return send(req, res, 404, 'Not found', 'text/plain'); }
+  const it = PAY && ITEM(url.searchParams.get('item')), iv = url.searchParams.get('iv') === 'year' ? 'year' : url.searchParams.get('iv') === 'month' ? 'month' : 'once';
+  if (!it || (it.kind === 'subscription') === (iv === 'once') || (it.kind !== 'subscription' && iv !== 'once')) return send(req, res, 404, 'Not found', 'text/plain');
+  const provider = PAY.provider === 'paypal' || (!(iv === 'year' ? it.linkYear : it.link) && it.paypalPlanId) ? 'paypal' : PAY.provider;
+  if (provider === 'paypal') { try { return await paypalGo(req, res, u, it, iv, url.searchParams.get('code')); } catch (e) { return send(req, res, 502, String(e.message || 'Payment could not be started.'), 'text/plain'); } }
+  let to; try { to = new URL(iv === 'year' ? (it.linkYear || it.link) : it.link); } catch { return send(req, res, 404, 'Not found', 'text/plain'); }
   if (to.protocol !== 'https:') return send(req, res, 404, 'Not found', 'text/plain');
-  if (PAY.provider === 'stripe') { to.searchParams.set('client_reference_id', u.id); to.searchParams.set('prefilled_email', u.email); }
-  else { to.searchParams.set('checkout[custom][member]', u.id); to.searchParams.set('checkout[custom][plan]', plan.type); to.searchParams.set('checkout[email]', u.email); }
+  if (provider === 'stripe') { to.searchParams.set('client_reference_id', refOf(u.id, it.id, iv)); to.searchParams.set('prefilled_email', u.email); }
+  else { to.searchParams.set('checkout[custom][ref]', refOf(u.id, it.id, iv)); to.searchParams.set('checkout[email]', u.email); }
   res.writeHead(302, headers(req, { Location: to.href, 'Cache-Control': 'no-store' })); return res.end();
 }
 
@@ -185,7 +262,7 @@ async function api(req, res, url) {
     const rows = (db.records[c.name] || []).slice(-lim).reverse().map((r) => ({ at: r.at, data: Object.fromEntries(Object.entries(r.data).filter(([k]) => !hide.has(k))) }));
     return json(req, res, 200, { rows });
   }
-  if (p === '/api/me' && m === 'GET') { const u = userOf(req); return json(req, res, 200, u ? { user: { name: u.name, email: u.email, paid: hasAccess(u) } } : { user: null }); }
+  if (p === '/api/me' && m === 'GET') { const u = userOf(req); return json(req, res, 200, u ? { user: { name: u.name, email: u.email, paid: hasAccess(u), tier: tierOf(u), owns: Object.keys(buysOf(u)).filter((k) => live(buysOf(u)[k])), wallet: u.wallet || {} } } : { user: null }); }
   if (p === '/api/signup' && m === 'POST') {
     if (!SEC.allowSignup) return json(req, res, 403, { error: 'Sign-ups are closed.' });
     if (limited(req, 'signup', 5, 600000)) return json(req, res, 429, { error: 'Too many sign-ups from this address.' });
@@ -246,7 +323,7 @@ async function admin(req, res, url) {
 }
 
 /* ---------- static pages ---------- */
-function serveStatic(req, res, url) {
+async function serveStatic(req, res, url) {
   let rel; try { rel = decodeURIComponent(url.pathname); } catch { return send(req, res, 400, 'Bad request', 'text/plain'); }
   if (rel.includes('\0')) return send(req, res, 400, 'Bad request', 'text/plain');
   if (rel.endsWith('/')) rel += 'index.html';
@@ -256,7 +333,7 @@ function serveStatic(req, res, url) {
   let st; try { st = fs.statSync(file); } catch { st = null; }
   if (!st || !st.isFile()) { const nf = path.join(PUB, '404.html'); return fs.existsSync(nf) ? send(req, res, 404, fs.readFileSync(nf), TYPES['.html']) : send(req, res, 404, 'Not found', 'text/plain'); }
   const name = path.relative(PUB, file).split(path.sep).join('/'); const pg = PAGES[name];
-  if (pg && pg.access === 'paid') { const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); } if (!PAY || !hasAccess(u)) return PAY ? payPage(req, res, u) : send(req, res, 403, 'This page is not available.', 'text/plain'); }
+  if (pg && pg.access === 'paid') { const u = userOf(req); if (u) await recheck(u); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); } if (!PAY || !hasAccess(u, pg.needs)) return PAY ? payPage(req, res, u, pg.needs) : send(req, res, 403, 'This page is not available.', 'text/plain'); }
   if (pg && pg.access === 'members' && !userOf(req)) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); }
   const ext = path.extname(file).toLowerCase(); const data = fs.readFileSync(file);
   return send(req, res, 200, data, TYPES[ext] || 'application/octet-stream', { 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600' });
@@ -266,11 +343,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (CFG.forceHttps && !isHttps(req)) { res.writeHead(301, { Location: 'https://' + String(req.headers.host || '').replace(/:\d+$/, '') + req.url }); return res.end(); }
     const url = new URL(req.url, 'http://x');
-    if (url.pathname === '/pay/go' && req.method === 'GET') return payGo(req, res, url);
+    if (url.pathname === '/pay/go' && req.method === 'GET') return await payGo(req, res, url);
+    if (url.pathname === '/pay/paypal/return' && req.method === 'GET') return await paypalReturn(req, res, url);
+    if (url.pathname === '/pay/cancelled' && req.method === 'GET') return send(req, res, 200, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Payment</title><main style="font-family:system-ui;max-width:480px;margin:60px auto;padding:0 16px;text-align:center"><h1>Payment not completed</h1><p>Nothing was charged. <a href="/">Back to the site</a></p></main>', TYPES['.html'], { 'Cache-Control': 'no-store' });
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname === '/admin.js' || url.pathname === '/admin.css') return await admin(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(req, res, 405, 'Method not allowed', 'text/plain');
-    return serveStatic(req, res, url);
+    return await serveStatic(req, res, url);
   } catch (e) { if (!res.headersSent) { const c = e && [400, 413, 415].includes(e.code) ? e.code : 500; json(req, res, c, { error: ({ 400: 'Invalid request', 413: 'The request is too large', 415: 'Send JSON', 500: 'Something went wrong' })[c] }); } else res.end(); }
 });
 server.listen(PORT, HOST, () => console.log('Your site is running at http://localhost:' + PORT + '   (admin: /admin)'));
