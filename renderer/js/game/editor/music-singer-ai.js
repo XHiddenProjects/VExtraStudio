@@ -76,23 +76,10 @@
   /* ---------- the managed (built-in) singer: desktop app only ---------- */
   const nat = () => (window.native && window.native.isDesktop && window.native.singer) || null;
   const SIZE_NOTE = 'about 8 GB (Python, PyTorch, the SoulX-Singer code and its models)';
-  /** progress window for the one-time install; resolves true when the singer is ready */
+  /** progress window (with log) for the one-time install; resolves true when the singer is ready */
   function installWithUI() {
-    const N = nat(), h = VX.h;
-    return new Promise((resolve) => {
-      const bar = h('div', { style: 'height:10px;border-radius:6px;background:var(--border,#333);overflow:hidden;margin:10px 0' }, h('i', { style: 'display:block;height:100%;width:0;background:var(--accent,#5b8cff);transition:width .3s' }));
-      const msg = h('div', { style: 'min-height:2.6em;opacity:.85;word-break:break-word' }, 'Starting…'), note = h('div', { style: 'opacity:.65;font-size:12px;margin-top:6px' }, 'This takes a while and only happens once. You can keep using Vextra Studio; closing this window does not stop it.');
-      let m = null, off = null, fin = false;
-      const done = (v) => { if (fin) return; fin = true; try { if (off) off(); } catch { /* ignore */ } resolve(v); };
-      const cancel = h('button', { class: 'btn', onclick: () => { N.cancel(); } }, 'Cancel');
-      m = VX.ui.modal({ title: 'Installing the AI singer', body: h('div', {}, msg, bar, note), actions: [cancel], dismissable: true, onClose: () => { /* the install keeps going in the background */ } });
-      N.onProgress((p) => { if (!p) return; bar.firstChild.style.width = Math.max(1, Math.min(100, p.pct || 0)) + '%'; msg.textContent = String(p.msg || ''); }).then((u) => { off = u; });
-      N.install().then(() => { VX.ui.toast('The AI singer is ready.', 'ok'); if (m) m.close(); done(true); }, (e) => {
-        if (m) m.close(); const t = String(e && e.message ? e.message : e);
-        if (t !== 'cancelled') VX.ui.modal({ title: 'The AI singer could not be installed', body: h('div', {}, h('p', {}, t), h('p', { style: 'opacity:.7' }, 'Nothing is lost: press AI singer again to resume where it stopped. Common causes: no internet, a full disk, or a security program blocking the downloads.')) });
-        done(false);
-      });
-    });
+    const N = nat();
+    return VX.integrations.progress('Installing the AI singer', 'This takes a while and only happens once. You can keep using Vextra Studio.', () => N.install(), (cb) => N.onProgress(cb), () => N.cancel(), 'singer').then((ok) => { if (ok) VX.ui.toast('The AI singer is ready.', 'ok'); return ok; });
   }
   /** desktop: make sure the built-in singer is installed and running. Returns { ok, managed, url? }; ok:false = stop (message already shown) */
   async function ensureManaged(say) {
@@ -110,7 +97,7 @@
     catch (e) { say(e && e.message ? e.message : 'The singer could not start.', true); return { ok: false }; }
   }
   /** opens the Integrations tab, where the singer is installed, configured and removed */
-  function manage() { if (VX.sidebar && VX.sidebar.show) VX.sidebar.show('integrations'); }
+  function manage() { if (VX.integrations && VX.integrations.open) VX.integrations.open(); else if (VX.sidebar && VX.sidebar.show) VX.sidebar.show('integrations'); }
   /** the choir parts for a count (2–4) */
   const choir = (n) => PARTS.slice(0, Math.max(2, Math.min(4, n | 0)));
   VX.aiSinger = { DEFAULT_URL, LANGS, PARTS, CHOIRS, MAX, getUrl, setUrl, cleanUrl, health, sing, choir, ensureManaged, installWithUI, manage, hasManaged: () => !!nat(), harmonise, _t: { snap, degree, toRequest } };

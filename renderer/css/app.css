@@ -317,3 +317,23 @@ input[type=checkbox], input[type=radio] { flex: 0 0 auto; width: 18px; height: 1
 /* v4.7 – Integrations: buttons wrap instead of running off the side panel */
 #side-body .bl-card .btn { white-space: normal; text-align: left; max-width: 100%; height: auto; min-height: 26px; line-height: 1.25; }
 #side-body .bl-card .row { max-width: 100%; }
+
+/* Integrations tab (grid of brand cards) */
+.ig-page { padding: 18px 22px 40px; max-width: 1200px; margin: 0 auto; overflow: auto; }
+.ig-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; align-items: start; }
+.ig-card { border: 1px solid var(--border); background: var(--bg3); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ig-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ig-icon { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.ig-title { flex: 1 1 auto; min-width: 0; }
+.ig-title b { font-size: 16px; }
+.ig-title .as-hint { overflow-wrap: anywhere; }
+.ig-chip { flex: 0 0 auto; font-size: 11.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; opacity: .85; }
+.ig-chip.ok { color: var(--ok, #4caf50); border-color: currentColor; }
+.ig-chip.warn { color: #e0a030; border-color: currentColor; }
+.ig-meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.ig-path { word-break: break-all; overflow-wrap: anywhere; font-size: 11.5px; }
+.ig-card .row { max-width: 100%; }
+.ig-card .btn { white-space: normal; text-align: left; height: auto; min-height: 26px; line-height: 1.25; max-width: 100%; }
+.ig-card input[type=text], .ig-card select { max-width: 100%; min-width: 0; }
+.ig-log { margin: 8px 0 0; padding: 8px 10px; background: #0d0f14; color: #cfd6e4; border: 1px solid var(--border); border-radius: 8px; font: 11.5px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; max-height: 240px; min-height: 120px; overflow: auto; }
+@media (max-width: 700px) { .ig-page { padding: 12px 12px 30px; } }

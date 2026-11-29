@@ -196,7 +196,7 @@ def make_handler(args):
                 with tempfile.TemporaryDirectory() as d:
                     out = os.path.join(d, "out.wav")
                     if args.demo: tone_wav(req["notes"], out)
-                    else: soulx(req, out, args.soulx, args.prompt_wav, args.prompt_meta)
+                    else: soulx(req, out, args)
                     with open(out, "rb") as f: self._send(200, f.read(), "audio/wav")
             except Exception as e:
                 self._send(500, {"error": str(e)[:300]})

@@ -13,13 +13,13 @@
   B({ id: 'getField', cat: 'logic', label: 'Get Field', desc: 'Picks one value out of a signal that carries several (a joystick, a position, a colour tracker, a list…). Type the field name – x, y, dx, level, size… – or a path like pos.y or 0 (first list item). “out” gets the value; “missing” fires with the whole signal when there is no such field. Anything that carries several values also shows as readable text (x: 3, y: 4), and in labels you can write {value.x}.',
     inputs: ['in'], outputs: ['out', 'missing'], params: [P.text('path', 'Field', 'x', { hint: 'x · y · pos.y · 0' })],
     onInput(n, port, v, g) { let o = v; if (typeof o === 'string' && /^\s*[{\[]/.test(o)) { try { o = JSON.parse(o); } catch { /* plain text */ } } const r = o !== null && typeof o === 'object' ? U.path(o, String(n.p.path || '').trim()) : undefined; if (r === undefined) g.send(n, 'missing', v); else g.send(n, 'out', r); } });
-  B({ id: 'expression', cat: 'logic', label: 'Expression', desc: 'Evaluates an arithmetic expression. Variables: a, b, c, d, e, f (inputs), value (last "in"), time, dt, any global variable name, and self.x / self.y / self.speed… Functions: sin cos abs min max floor round sqrt pow clamp lerp rand… Operators: + - * / % ^ < > == && || ?:',
-    inputs: ['in', 'a', 'b', 'c', 'd', 'e', 'f'], outputs: ['out', 'error'], params: [P.text('expr', 'Expression', 'a * 2 + 1'), P.sel('trigger', 'Calculate when', [['any', 'Any input arrives'], ['in', 'Only "in" arrives']])],
+  B({ id: 'expression', cat: 'logic', label: 'Expression', desc: 'Evaluates an arithmetic expression. Variables: a, b, c, d, e, f (variables you set by sending a value to that input – they never calculate on their own), value (the signal that arrived at "eval"), time, dt, any global variable name, and self.x / self.y / self.speed… Functions: sin cos abs min max floor round sqrt pow clamp lerp rand… Operators: + - * / % ^ < > == && || ?:',
+    inputs: ['eval', 'a', 'b', 'c', 'd', 'e', 'f'], outputs: ['out', 'error'], params: [P.text('expr', 'Expression', 'a * 2 + 1')],
     init(n) { n.st.v = n.st.v || { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, value: 0 }; },
     onInput(n, port, v, g) {
       const s = n.st; s.v = s.v || { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, value: 0 }; if (s.src !== n.p.expr) { try { s.fn = VXRT.compileExpr(n.p.expr); s.src = n.p.expr; s.err = null; } catch (e) { s.err = e.message; s.src = n.p.expr; } }
-      const x = isNum(v) ? +v : v === true ? 1 : v === false ? 0 : U.num(v); if (port === 'in') { s.v.value = x; s.v.a = x; } else s.v[port] = x;
-      if (n.p.trigger === 'in' && port !== 'in') return; if (s.err) return g.send(n, 'error', s.err);
+      const x = isNum(v) ? +v : v === true ? 1 : v === false ? 0 : U.num(v); if (port === 'in') port = 'eval';
+      if (port !== 'eval') { s.v[port] = x; return; } s.v.value = x; if (s.err) return g.send(n, 'error', s.err);
       const ctx = { get: (name) => { if (name in s.v) return s.v[name]; if (name === 'time') return g.time; if (name === 'dt') return g.dt; if (name.startsWith('self.')) return U.num(g.getProp(n.owner, name.slice(5))); const gv = g.vars[name]; return gv === undefined ? 0 : U.num(gv); } };
       let r; try { r = s.fn(ctx); } catch (e) { return g.send(n, 'error', e.message); } if (Number.isNaN(r)) return g.send(n, 'error', 'NaN'); g.send(n, 'out', r); } });
 

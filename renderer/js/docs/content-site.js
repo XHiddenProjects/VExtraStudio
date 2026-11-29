@@ -113,6 +113,34 @@ Turn on *Send reports to my server* (the Vextra server that hosts the game). **R
 Players see only your messages. Nothing is installed on their device – the guard is part of the exported game.
 `);
 
+  A('paywall', 'Making games', 'Paywall – sell your game or site', `# Paywall – sell your game or site
+
+Let people **pay to play your game** or **to open pages of your website**. Everything is part of the normal export, so it also rides along in the Google Play / App Store packages and in published games.
+
+## Games: **More ▸ 💰 Paywall**
+1. **Make the signing key** (Keys ▸ *Make signing key*). A private key stays on *this computer* and a backup file is downloaded – **keep it safe**; without it you cannot make new license keys. Only the public half is put into the game.
+2. Choose **when** the game is locked: the whole game, a *free preview* (N seconds of play), or only where you place a **Paywall block** (extra levels, bonus content).
+3. Choose **how people pay**:
+   - **Payment link** – paste your checkout page (Stripe, PayPal, Gumroad, Lemon Squeezy, itch.io …). After paying, the buyer receives a **license key**.
+   - **In-app purchase** – for store builds. The packaged app must provide \`window.VXStore.purchase(productId)\`, \`restore(productId)\` and optionally \`owned(productId)\` (for example with a purchase plugin such as cordova-plugin-purchase). Apple requires in-app purchase for digital content in App Store builds.
+4. **Make license keys**: one key for a named buyer (optionally valid for N days) or a **batch of up to 1000** saved as a .txt, ready to load into your shop's "license key" delivery or to send one by one.
+5. Press **Preview the window** to see exactly what players see, then **Save**. Export as usual.
+
+The player pastes the key once; it is checked in the game with the public key (WebCrypto, ECDSA P-256), remembered on that device, and the game unlocks. Keys are tied to the game, cannot be invented without your private key, and can carry an expiry date. The variable **licensed** is 1 when unlocked, so Expression / Condition blocks can use it.
+
+### The Paywall block (Game Flow)
+Input **check** sends a signal to **unlocked** or **locked**; **show** opens the purchase window. Wire \`locked → show\` in front of premium levels. In the editor's own preview everything counts as unlocked.
+
+## Websites: **Site ▸ Paywall**
+Set a page's *Who can open it* to **Paid**, turn the paywall on and list your **access codes** (the *+ Make a random code* button helps). On export, every Paid page is **really encrypted** (AES-GCM; each code has its own PBKDF2-protected key slot). Without a code the browser only holds scrambled data, so unlike a hidden link this protects the content. Adding or removing codes takes effect with the next export. Works on any static host and in the exported server.
+
+## Be honest about the limits
+- A **game** runs on the player's device. Someone determined can edit the exported file to remove the check; the paywall stops casual sharing and makes selling possible, it is **not copy protection**. For content that must never leak, keep it on a server or in an encrypted website page.
+- Whoever has a valid key or code can share it. Use per-buyer keys with an expiry, or a new code per release, if that matters.
+- Checking keys needs a secure page (https:// or the app); plain http:// sites cannot verify them.
+- You are responsible for payment processing, taxes and refund terms with your payment provider or store.
+`);
+
   A('tts', 'Getting started', 'Read aloud (text-to-speech)', `# Read aloud
 
 Vextra can read text aloud and **highlight each word** as it is spoken. It uses the voices of your system / browser, so nothing is sent anywhere.

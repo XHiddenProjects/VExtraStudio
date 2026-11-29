@@ -42,6 +42,7 @@ pub struct Status {
     pub note: String,
     pub device: String,
     pub port: u16,
+    pub src_rev: String,
 }
 
 pub fn dir(base: &Path) -> PathBuf {
@@ -122,6 +123,7 @@ pub fn status(base: &Path) -> Status {
         s.size_mb = dir_size(&d) / 1_048_576;
         let meta = fs::read_to_string(d.join("installed.json")).unwrap_or_default();
         s.installed = done(&d, "bridge") && env_python(&d).is_file() && d.join("src").join("pretrained_models").is_dir();
+        s.src_rev = meta_get(&d, "src_sha").chars().take(7).collect();
         s.partial = !s.installed && steps_dir(&d).is_dir();
         s.outdated = s.installed && !meta.contains(&format!("\"engine_rev\":\"{}\"", ENGINE_REV));
     }
@@ -167,7 +169,7 @@ pub(crate) fn download(url: &str, to: &Path, cancel: &AtomicBool, progress: &dyn
         got += n as u64;
         if last.elapsed() > Duration::from_millis(400) {
             last = Instant::now();
-            progress(Prog { step: step.into(), pct, msg: format!("{}: {} / {} MB", label, got / 1_048_576, if total > 0 { (total / 1_048_576).to_string() } else { "?".into() }) });
+            progress(Prog { step: step.into(), pct, msg: format!("{}: {} / {}", label, crate::integ::fmt_bytes(got), if total > 0 { crate::integ::fmt_bytes(total) } else { "?".into() }) });
         }
     }
     Ok(())
@@ -274,6 +276,7 @@ pub fn install(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &d
     }
     if !done(&d, "src") {
         p("src", 40, "Downloading the SoulX-Singer code…");
+        let _ = fs::write(d.join("src_sha.tmp"), latest_rev());
         let arc = d.join("soulx.zip");
         download(SRC_ZIP, &arc, cancel, progress, "src", 40, "SoulX-Singer code")?;
         let tmp = d.join("src_tmp");
@@ -282,6 +285,7 @@ pub fn install(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &d
         let top = fs::read_dir(&tmp).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).find(|p| p.is_dir()).ok_or("the SoulX-Singer download was empty")?;
         let _ = fs::remove_dir_all(d.join("src"));
         fs::rename(&top, d.join("src")).map_err(|e| e.to_string())?;
+        if d.join("pretrained_keep").is_dir() { let _ = fs::remove_dir_all(d.join("src").join("pretrained_models")); fs::rename(d.join("pretrained_keep"), d.join("src").join("pretrained_models")).map_err(|e| e.to_string())?; }
         let _ = fs::remove_dir_all(&tmp);
         let _ = fs::remove_file(&arc);
         mark(&d, "src")?;
@@ -313,7 +317,9 @@ pub fn install(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &d
     fs::create_dir_all(d.join("bridge")).map_err(|e| e.to_string())?;
     fs::create_dir_all(d.join("voices")).map_err(|e| e.to_string())?;
     fs::copy(bridge_src.join("bridge.py"), d.join("bridge").join("bridge.py")).map_err(|e| format!("bridge.py missing: {}", e))?;
-    fs::write(d.join("installed.json"), format!("{{\"engine_rev\":\"{}\",\"gpu\":{},\"source\":\"{}\"}}", ENGINE_REV, gpu, SRC_ZIP)).map_err(|e| e.to_string())?;
+    let sha = fs::read_to_string(d.join("src_sha.tmp")).unwrap_or_else(|_| meta_get(&d, "src_sha"));
+    write_meta(&d, gpu, sha.trim());
+    let _ = fs::remove_file(d.join("src_sha.tmp"));
     mark(&d, "bridge")?;
     p("done", 100, "The AI singer is ready.");
     Ok(())
@@ -324,7 +330,7 @@ pub fn refresh_bridge(base: &Path, bridge_src: &Path) -> bool {
     let d = dir(base);
     if !done(&d, "bridge") { return false; }
     let ok = fs::copy(bridge_src.join("bridge.py"), d.join("bridge").join("bridge.py")).is_ok();
-    if ok { let _ = fs::write(d.join("installed.json"), format!("{{\"engine_rev\":\"{}\",\"gpu\":{},\"source\":\"{}\"}}", ENGINE_REV, has_gpu(), SRC_ZIP)); }
+    if ok { let sha = meta_get(&d, "src_sha"); write_meta(&d, has_gpu(), &sha); }
     ok
 }
 
@@ -343,15 +349,54 @@ pub fn start(base: &Path, port: u16) -> Result<Child, String> {
     c.spawn().map_err(|e| format!("could not start the singer: {}", e))
 }
 
-/// Deletes the whole singer folder (retries: Windows may still hold files for a moment).
+/// Deletes the whole singer folder (see integ::remove_tree: stops its programs, clears read-only files, retries, reports progress).
 pub fn remove(base: &Path) -> Result<(), String> {
+    crate::integ::remove_tree(base, "singer", &dir(base), &|_| {}, &|l| crate::integ::log(base, "singer", l))
+}
+
+/// the newest upstream commit of SoulX-Singer ("" when offline)
+pub fn latest_rev() -> String {
+    crate::integ::http_text("https://api.github.com/repos/Soul-AILab/SoulX-Singer/commits/main")
+        .and_then(|t| t.split("\"sha\":\"").nth(1).map(|x| x.chars().take_while(|c| c.is_ascii_hexdigit()).collect::<String>()))
+        .unwrap_or_default()
+}
+fn meta_get(d: &Path, key: &str) -> String {
+    let t = fs::read_to_string(d.join("installed.json")).unwrap_or_default();
+    t.split(&format!("\"{}\":\"", key)).nth(1).map(|x| x.chars().take_while(|c| *c != '"').collect()).unwrap_or_default()
+}
+fn write_meta(d: &Path, gpu: bool, sha: &str) {
+    let _ = fs::write(d.join("installed.json"), format!("{{\"engine_rev\":\"{}\",\"gpu\":{},\"source\":\"{}\",\"src_sha\":\"{}\"}}", ENGINE_REV, gpu, SRC_ZIP, sha));
+}
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Update {
+    pub current: String,
+    pub latest: String,
+    pub available: bool,
+    pub note: String,
+}
+/// Is there a newer SoulX-Singer code base than the one installed?
+pub fn check_update(base: &Path) -> Update {
     let d = dir(base);
-    if !d.exists() { return Ok(()); }
-    let mut last = String::new();
-    for _ in 0..8 {
-        match fs::remove_dir_all(&d) { Ok(_) => return Ok(()), Err(e) => { last = e.to_string(); std::thread::sleep(Duration::from_millis(500)); } }
-    }
-    if d.exists() { Err(format!("could not delete {}: {}", d.display(), last)) } else { Ok(()) }
+    let cur = meta_get(&d, "src_sha");
+    let latest = latest_rev();
+    let short = |x: &str| x.chars().take(7).collect::<String>();
+    let mut u = Update { current: short(&cur), latest: short(&latest), ..Default::default() };
+    if latest.is_empty() { u.note = "Could not reach GitHub to look for a newer version.".into(); }
+    else if cur.is_empty() { u.note = "The installed version was not recorded; Update refreshes the code (models are kept) and records it.".into(); u.available = true; }
+    else if cur != latest { u.available = true; u.note = "A newer SoulX-Singer is available. Updating keeps your models and voices.".into(); }
+    else { u.note = "Up to date.".into(); }
+    u
+}
+/// Updates the SoulX-Singer code and libraries in place; the downloaded models (several GB) are kept.
+pub fn update(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &dyn Fn(Prog)) -> Result<(), String> {
+    let d = dir(base);
+    if !done(&d, "bridge") { return Err("The AI singer is not installed.".into()); }
+    let keep = d.join("pretrained_keep");
+    let models = d.join("src").join("pretrained_models");
+    if models.is_dir() { let _ = fs::remove_dir_all(&keep); fs::rename(&models, &keep).map_err(|e| format!("could not set the models aside: {}", e))?; }
+    let _ = fs::remove_dir_all(d.join("src"));
+    for m in ["src", "deps", "bridge"] { let _ = fs::remove_file(steps_dir(&d).join(m)); }
+    install(base, bridge_src, cancel, progress)
 }
 
 #[cfg(test)]

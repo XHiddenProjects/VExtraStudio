@@ -2,7 +2,31 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.7.0] — current
+## [4.8.0] — current
+
+### Added
+- **Paywall for games** (*More ▸ 💰 Paywall*): sell your game. Lock the whole game, give a free preview, or lock only parts with the new **Paywall block**. Players pay through your own link (Stripe, PayPal, Gumroad, Lemon Squeezy, itch.io …) or a store in-app purchase and unlock with a **signed license key** (ECDSA P-256, checked in the game; the private key never leaves your computer). Make single keys (with optional expiry) or batches of up to 1000 as a .txt. It is part of every export, including the store packages. The variable `licensed` is 1 once unlocked.
+- **Paywall for websites** (*Site ▸ Paywall*, page setting *Paid*): paid pages are **really encrypted** in the export (AES-GCM, one PBKDF2-protected key slot per access code) and open with a code; includes a random-code button and a validation warning.
+- **Integrations is now a tab** with a grid of cards: brand icon and name, status chip, size, **Show log** (live install / update / uninstall log), **Check for updates → Update**, **Uninstall** with a progress bar. Opening it from the sidebar or from *AI singer ▸ Manage* opens the tab.
+- **Integration updates:** the AI singer compares its SoulX-Singer code with the newest upstream version and can update it in place (models and voices are kept); the downloaded Blender checks for the newest release of the LTS series and can update itself. A system-installed Blender is never changed.
+- **Side code view is editable:** the VXScript text next to the blocks can be typed into – the blocks update as you type (errors name the line and the blocks keep their last good state), and block edits rewrite the text.
+
+### Changed
+- **Blender 5.2 LTS** is downloaded instead of 4.2 LTS (4.2 has reached end of life). The newest 5.2.x is looked up on download.blender.org when you install or update, so security fixes keep arriving until July 2028; 5.2.0 is the fallback.
+- **Expression block:** the calculating input is now **eval** (was *in*). **a – f only set variables** and never calculate; the "Calculate when" option is gone. Old projects keep working (wires to *in* go to *eval*).
+- Sizes in install messages are shown in **GB** from 1 GB up (for example *15.5 GB*), MB below.
+- The live view on blocks now says *sent N×* (how often the block fired) so it is not mistaken for the value; the value is shown next to each port.
+- *Repair* on the AI singer no longer deletes anything first; updating is its own button.
+
+### Removed
+- The **📜 import button** on the behaviours list, the **Edit as VXScript** popup (and its right-click entry) and the read-only code view: VXScript is the only text language and lives in the side code view.
+
+### Fixed
+- **AI singer:** *'Namespace' object has no attribute 'prompt_wav'* when making a vocal (a stale call in the singing bridge).
+- **Uninstalling an integration failed with "access denied"** on Windows: the app now stops programs that still use the files, clears read-only flags, retries, handles very long paths, and – if something is still locked – moves the folder aside and deletes it at the next start.
+- Long folder paths in the Integrations cards were cut off; they now wrap.
+
+## [4.7.0]
 
 ### Added
 - **Shortcut Keyboard add-on** (plugin 1.1.0, on by default on touch devices): a floating, draggable **on-screen keyboard that works like a real one** – full QWERTY layout with number row, Tab, **Caps**, **Shift** (letters and symbols on the keys change), Ctrl, Alt, Space, Enter, ⌫, Del, arrows, optional F-keys, plus compact *Shortcuts* layouts (Ctrl+Z / Ctrl+S / Ctrl+C / Ctrl+V …). Ctrl, Shift and Alt are sticky (tap once for the next key, twice to hold). Customizable: add your own buttons (any key + modifiers), new rows, reorder/remove keys, presets, key size, transparency, when to show it. It keeps the text focus, sends real key events (so the code editor's own shortcuts work) and falls back to the browser's editing actions for plain text boxes. **Dialogs move clear of it** instead of being covered.

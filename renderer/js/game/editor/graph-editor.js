@@ -98,7 +98,7 @@
       if (!this._live) return; for (const el of this.world.querySelectorAll('.ge-node')) {
         const o = this._live[el.dataset.id]; let box = el.querySelector(':scope > .ge-live'); if (!o) { if (box) box.remove(); continue; }
         if (!box) { box = h('div', { class: 'ge-live' }); el.append(box); }
-        box.textContent = ''; box.append(h('span', { class: 'n' }, '×' + o.n)); for (const k of Object.keys(o.ports).slice(-4)) box.append(h('div', {}, h('b', {}, k + ' '), o.ports[k]));
+        box.textContent = ''; box.append(h('span', { class: 'n', title: 'times this block has sent a signal' }, 'sent ' + o.n + '×')); for (const k of Object.keys(o.ports).slice(-4)) box.append(h('div', {}, h('b', {}, k + ' '), o.ports[k]));
         if (o.flash) { o.flash = false; el.classList.add('live-hit'); clearTimeout(el._lt); el._lt = setTimeout(() => el.classList.remove('live-hit'), 220); }
       }
     }

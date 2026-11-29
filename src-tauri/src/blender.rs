@@ -10,7 +10,10 @@ use std::{
     sync::atomic::AtomicBool,
 };
 
-pub const PORTABLE_VERSION: &str = "4.2.3";
+/// The Long-Term-Support series that is downloaded (security fixes arrive as 5.2.x until July 2028). The newest 5.2.x is looked up
+/// on download.blender.org when installing; FALLBACK_VERSION is used when that listing cannot be read.
+pub const LTS_SERIES: &str = "5.2";
+pub const FALLBACK_VERSION: &str = "5.2.0";
 pub const ADDON_FILE: &str = "vextra_tools.py";
 
 #[derive(Serialize, Clone, Debug)]
@@ -27,6 +30,7 @@ pub struct Status {
     pub managed_supported: bool,
     pub managed_size_mb: u64,
     pub dir: String,
+    pub managed_version: String,
 }
 
 pub fn dir(base: &Path) -> PathBuf {
@@ -94,13 +98,14 @@ pub fn status(base: &Path) -> Status {
     let mut list: Vec<Found> = Vec::new();
     if managed_exe(base).is_file() {
         s.managed_installed = true;
-        list.push(Found { path: managed_exe(base).to_string_lossy().to_string(), version: version_from(PORTABLE_VERSION).unwrap_or_default(), kind: "managed".into(), addon: false });
+        list.push(Found { path: managed_exe(base).to_string_lossy().to_string(), version: managed_version(base), kind: "managed".into(), addon: false });
     }
     for p in system_candidates() {
         if let Some(v) = exe_version(&p) { list.push(Found { path: p.to_string_lossy().to_string(), version: v, kind: "system".into(), addon: false }); }
     }
     for f in list.iter_mut() { f.addon = addons_for(base, f).map(|d| d.join(ADDON_FILE).is_file()).unwrap_or(false); }
     s.managed_size_mb = dir_size(&dir(base)) / 1_048_576;
+    s.managed_version = managed_version(base);
     s.found = list;
     s
 }
@@ -124,8 +129,46 @@ pub fn remove_addon(base: &Path, path: &str) -> Result<(), String> {
     Ok(())
 }
 
-fn portable_url() -> Result<(String, &'static str), String> {
-    let v = PORTABLE_VERSION;
+fn managed_version(base: &Path) -> String {
+    let t = fs::read_to_string(dir(base).join("version.txt")).unwrap_or_default();
+    let t = t.trim();
+    if t.is_empty() { FALLBACK_VERSION.into() } else { t.into() }
+}
+fn parse_ver(v: &str) -> Vec<u32> { v.split('.').map(|x| x.parse().unwrap_or(0)).collect() }
+/// newest "5.2.N" in a download.blender.org directory listing
+pub fn newest_in_listing(html: &str, series: &str) -> Option<String> {
+    let key = format!("blender-{}.", series);
+    let mut best: Option<String> = None;
+    for part in html.split(&key).skip(1) {
+        let n: String = part.chars().take_while(|c| c.is_ascii_digit()).collect();
+        if n.is_empty() || !part[n.len()..].starts_with('-') { continue; }
+        let v = format!("{}.{}", series, n);
+        if best.as_ref().map(|b| parse_ver(&v) > parse_ver(b)).unwrap_or(true) { best = Some(v); }
+    }
+    best
+}
+/// the newest Blender in the LTS series ("" when offline)
+pub fn latest_version() -> String {
+    crate::integ::http_text(&format!("https://download.blender.org/release/Blender{}/", LTS_SERIES)).and_then(|h| newest_in_listing(&h, LTS_SERIES)).unwrap_or_default()
+}
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Update {
+    pub current: String,
+    pub latest: String,
+    pub available: bool,
+    pub note: String,
+}
+pub fn check_update(base: &Path) -> Update {
+    let latest = latest_version();
+    let cur = if managed_exe(base).is_file() { managed_version(base) } else { String::new() };
+    let mut u = Update { current: cur.clone(), latest: latest.clone(), ..Default::default() };
+    if latest.is_empty() { u.note = "Could not reach download.blender.org to look for a newer version.".into(); }
+    else if cur.is_empty() { u.note = format!("Latest {} LTS: Blender {}.", LTS_SERIES, latest); }
+    else if parse_ver(&latest) > parse_ver(&cur) { u.available = true; u.note = format!("Blender {} is available (you have {}). Updates in the LTS series carry security fixes.", latest, cur); }
+    else { u.note = "Up to date.".into(); }
+    u
+}
+fn portable_url(v: &str) -> Result<(String, &'static str), String> {
     let mm = version_from(v).unwrap_or_default();
     if cfg!(all(windows, target_arch = "x86_64")) { Ok((format!("https://download.blender.org/release/Blender{}/blender-{}-windows-x64.zip", mm, v), "zip")) }
     else if cfg!(all(windows, target_arch = "aarch64")) { Ok((format!("https://download.blender.org/release/Blender{}/blender-{}-windows-arm64.zip", mm, v), "zip")) }
@@ -134,7 +177,10 @@ fn portable_url() -> Result<(String, &'static str), String> {
 }
 /// Downloads a portable Blender into the app's folder (about 350 MB).
 pub fn install_portable(base: &Path, res: &Path, cancel: &AtomicBool, progress: &dyn Fn(Prog)) -> Result<(), String> {
-    let (url, ext) = portable_url()?;
+    let mut ver = latest_version();
+    if ver.is_empty() { ver = FALLBACK_VERSION.into(); }
+    let (url, ext) = portable_url(&ver)?;
+    crate::integ::log(base, "blender", &format!("Blender {} LTS: {}", ver, url));
     let d = dir(base);
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let arc = d.join(format!("blender.{}", ext));
@@ -145,23 +191,18 @@ pub fn install_portable(base: &Path, res: &Path, cancel: &AtomicBool, progress: 
     extract(&arc, &tmp)?;
     let exe = find_file(&tmp, if cfg!(windows) { "blender.exe" } else { "blender" }).ok_or("Blender was not in the download")?;
     let top = exe.parent().ok_or("unexpected folder layout")?.to_path_buf();
-    let _ = fs::remove_dir_all(d.join("app"));
+    let _ = crate::integ::remove_tree(base, "blender", &d.join("app"), &|_| {}, &|_| {});
     fs::rename(&top, d.join("app")).map_err(|e| e.to_string())?;
     let _ = fs::remove_dir_all(&tmp);
     let _ = fs::remove_file(&arc);
     fs::create_dir_all(managed_scripts(base).join("addons")).map_err(|e| e.to_string())?;
     fs::copy(res.join(ADDON_FILE), managed_scripts(base).join("addons").join(ADDON_FILE)).map_err(|e| e.to_string())?;
+    let _ = fs::write(d.join("version.txt"), &ver);
     progress(Prog { step: "done".into(), pct: 100, msg: "Blender is ready.".into() });
     Ok(())
 }
 pub fn remove_managed(base: &Path) -> Result<(), String> {
-    let d = dir(base);
-    if !d.exists() { return Ok(()); }
-    let mut last = String::new();
-    for _ in 0..8 {
-        match fs::remove_dir_all(&d) { Ok(_) => return Ok(()), Err(e) => { last = e.to_string(); std::thread::sleep(std::time::Duration::from_millis(500)); } }
-    }
-    if d.exists() { Err(format!("could not delete {}: {}", d.display(), last)) } else { Ok(()) }
+    crate::integ::remove_tree(base, "blender", &dir(base), &|_| {}, &|l| crate::integ::log(base, "blender", l))
 }
 /// Starts Blender with the Vextra add-on switched on (and, for the downloaded one, its own add-on folder).
 pub fn launch(base: &Path, path: &str) -> Result<(), String> {

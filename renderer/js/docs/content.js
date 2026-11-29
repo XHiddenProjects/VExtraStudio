@@ -146,7 +146,7 @@ when block keyboard key="space":
     block impulse y=-420
 \`\`\`
 
-- The **Code** view shows the behaviour as VXScript (read only). Press **Edit as VXScript** to change it as text; Apply rebuilds the blocks.
+- The **Code** view shows the behaviour as VXScript and is editable: type there and the blocks update as you type (errors are shown with their line and the blocks keep their last good state). VXScript is the only text language.
 - Older projects that stored a JavaScript script keep working and are marked *legacy script*; **Apply code to blocks** moves them to blocks.
 
 ## Split view
@@ -242,7 +242,7 @@ Then use the model in 3D scenes with the **Model** object type.
 ## Block ports: object outputs and optional ports
 
 - **One output per key.** Blocks that report several values at once send them as an object – **Calendar** (year, month, day, hour…), **Clock** (hours, minutes, seconds), Joystick, Accelerometer, Microphone and more. Each key is its own output, so you can wire \`year\` straight to a Text or Expression block. The block's main **out** still carries the whole object.
-- **Optional ports.** Big blocks only show the ports you normally need (for example **Expression** shows *in, a, b*). Select the block and tick the extra inputs / outputs under **Ports** in its settings – *c, d, e, f* and *error* for Expression, *get / reset / changed* for variables, and so on. A port with a wire is always shown, and hidden ports keep working exactly as wired.
+- **Optional ports.** Big blocks only show the ports you normally need (for example **Expression** shows *eval, a, b* (send a value to a–f to set that variable, send anything to *eval* to calculate)). Select the block and tick the extra inputs / outputs under **Ports** in its settings – *c, d, e, f* and *error* for Expression, *get / reset / changed* for variables, and so on. A port with a wire is always shown, and hidden ports keep working exactly as wired.
 - **Triggers send real values.** *Once* sends the game time it fired at, *Controller* sends the press strength (or hold time on release) and can listen to any button (index −1).
 
 ## Music: more instruments and the AI voice
@@ -307,7 +307,7 @@ Choose *VR / AR* in the form to override the detection. A plain **⬇ Export HTM
 
 The Blender add-on (v1.1) can talk to Vextra directly, so you never export and import by hand:
 
-1. In the desktop app open the **Integrations** tab (plug icon) and press **Install add-on** (it finds Blender for you, or can download a portable one; **Open Blender** starts it with the add-on on). Or install \`tools/blender-addon/vextra_tools.py\` by hand in Blender, press **N** over the 3D view → **Vextra** tab → **Start link**. The panel shows a *key*.
+1. In the desktop app open the **Integrations** tab (plug icon; it opens as a grid of cards – each card shows its status, size, a **Show log** button, **Check for updates** and **Uninstall** with a progress bar) and press **Install add-on** (it finds Blender for you, or can download a portable **Blender 5.2 LTS** (the newest 5.2.x, which keeps receiving security fixes); **Open Blender** starts it with the add-on on). Or install \`tools/blender-addon/vextra_tools.py\` by hand in Blender, press **N** over the 3D view → **Vextra** tab → **Start link**. The panel shows a *key*.
 2. In Vextra open *Assets → 3D Models → 🟠 Blender*, paste the key and press **Connect**.
 3. **From Blender into the game:** pick *Selected objects*, *The whole scene* or a *Collection* and press **Pull model**. Skeletons, animations and materials come along (rigs of selected meshes are included automatically).
 4. **Linked models:** a pulled model stays linked. With **Auto-sync** on, every change you make in Blender (shape, material, pose, animation) shows up in the game a moment after you stop editing. *Update now* does it by hand; *Unlink* cuts the link.
@@ -924,7 +924,7 @@ You can also clean app data from **Settings → About & maintenance**.`);
 
   A('vxscript', 'Making games', 'Project packs & Night Shift', `# Project packs & the Night Shift game
 
-> Right-click a behaviour in the Logic list → **Edit as VXScript…** shows its blocks as text; change it and press Apply. Anything VXScript cannot say exactly is listed before you apply.
+> Open the Code view beside the blocks and edit the VXScript text; the blocks follow as you type.
 
 > VXScript has its own page: **Scripting → VXScript language reference**.
 
@@ -1054,7 +1054,7 @@ ${code(`when key space pressed:
                 block bundleOutput name=done
         on done:
             score += 1`)}
-Bundles can sit inside bundles. **Edit as VXScript** writes every bundle this way and reads it back exactly, so nothing inside a bundle is lost. A bundle that starts its own flow (it has a trigger inside) is written as \`when block bundle name="Auto":\` with an \`inside:\` section.
+Bundles can sit inside bundles. VXScript writes every bundle this way and reads it back exactly, so nothing inside a bundle is lost. A bundle that starts its own flow (it has a trigger inside) is written as \`when block bundle name="Auto":\` with an \`inside:\` section.
 
 ### As a trigger: \`when block\`
 ${code(`when block timer interval=3 repeat=false:

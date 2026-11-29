@@ -4,7 +4,9 @@
 
 | Version | Supported |
 | ------- | --------- |
-| 4.4.x   | ✅ security fixes (current) |
+| 4.8.x   | ✅ security fixes (current) |
+| 4.7.x   | ✅ security fixes (upgrade to 4.8.x) |
+| 4.4.x   | ✅ security fixes (upgrade to 4.8.x) |
 | 4.3.x   | ✅ security fixes (upgrade to 4.4.x) |
 | 4.2.x   | ✅ security fixes (upgrade to 4.4.x) |
 | 4.1.x   | ✅ security fixes (upgrade to 4.4.x) |
@@ -13,7 +15,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.7.0** (see `VERSION`). This policy was last reviewed for 4.7.0.
+Current version: **4.8.0** (see `VERSION`). This policy was last reviewed for 4.8.0.
 
 ## Reporting a vulnerability
 
@@ -50,6 +52,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.8.0 notes
+- **Paywall – license keys (games).** A license key is `VXL1.<payload>.<signature>`: the payload names the game, an optional buyer label and expiry; the signature is ECDSA P-256 / SHA-256. The game holds only the **public** key (in its settings). The **private** key is created in the editor with WebCrypto, kept in the app's local storage on the seller's computer and offered as a backup download; it is never written into the project file or an export. Keys for another game, signed by another key, altered or expired are refused. *Limit:* a game runs on the player's device, so the check can be removed from an exported file by a determined person, and a valid key can be shared – this is deterrence and a purchase flow, not copy protection. Purchase links must be `http(s)://` and open with `noopener,noreferrer`; the store hook only calls `window.VXStore` if the packaged app provides it.
+- **Paywall – encrypted pages (websites).** Paid pages are encrypted at export with AES-256-GCM using a random content key; each access code wraps that key in its own slot (PBKDF2-SHA-256, 150 000 rounds). The page contains only ciphertext; unlocking happens in the browser (`vxlock.js`, no inline script, so the server's CSP is unchanged) and the code is remembered per site in `localStorage`. Choose long random codes: anyone holding the file can try codes offline, and the slot count and size are visible. Removing a code needs a new export, and anything already decrypted by someone stays decrypted.
+- **Safer uninstall.** The deletion helper only works inside the integration's own folder (`singer` / `blender` under the app's local data folder), never follows symlinks into other folders, and the "stop programs" step only ends processes whose executable lives inside that folder. It writes a log to `logs/<name>.log` (kept outside the removed folder, ≤ 400 KB).
+- **Update checks** only make read-only requests: the GitHub commits API for SoulX-Singer (a commit id) and the public `download.blender.org/release/Blender5.2/` listing. Nothing is installed without a button press. Blender is downloaded over HTTPS from blender.org; **Blender 4.2 LTS (end of life) is no longer offered** – 5.2 LTS receives security fixes until July 2028.
+- **Editable VXScript pane.** Text typed into the pane goes through the same VXScript compiler as before (a closed grammar, no code evaluation); a failing compile leaves the blocks unchanged.
 
 ## v4.7.0 notes
 - **AI singer (managed install, desktop app).** Only when you press *Install* on the **Integrations** tab and confirm (the dialog states the size, about 8 GB), the app downloads into its own folder `%LOCALAPPDATA%\studio.vextra.app\singer` (macOS/Linux: the app's local data directory): the `uv` tool from `github.com/astral-sh/uv` (releases), a Python 3.10 build via uv, PyTorch from `download.pytorch.org` and the Python packages in SoulX-Singer's `requirements.txt` from PyPI (`gradio`, `wandb` and `sageattention` are left out), the SoulX-Singer source from `github.com/Soul-AILab/SoulX-Singer` (`main` branch, **not pinned to a commit and not signature-checked**), NLTK language data and the two model repositories from Hugging Face. Treat it like installing any open-source Python project: it runs third-party code with your user's rights. Nothing from your projects is uploaded. Every step logs to `install.log`; an interrupted install resumes; **uninstalling the app always deletes the folder** (NSIS and MSI; an update never does) and *Uninstall* on the Integrations tab deletes it on demand.

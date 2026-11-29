@@ -272,6 +272,7 @@
     if (!site.pages.some((p) => p.slug === 'home')) out.push({ level: 'error', text: 'There is no page with the address “home” – it becomes the front page.' });
     for (const c of site.collections || []) { if (names.has(c.name)) out.push({ level: 'error', text: `Two collections are called “${c.name}”.` }); names.add(c.name); if (!c.fields.length) out.push({ level: 'warn', text: `Collection “${c.label || c.name}” has no fields.` }); }
     const walk = (list, pg) => { for (const b of list || []) { const d = BLOCKS[b.type]; if (d && d.needs === 'collection' && !(site.collections || []).some((c) => c.name === b.p.collection)) out.push({ level: 'error', text: `A ${d.label.toLowerCase()} on “${pg}” has no collection.` }); if (b.type === 'image' && b.p.src && !b.p.alt) out.push({ level: 'warn', text: `An image on “${pg}” has no description (screen readers need one).` }); (b.cols || []).forEach((c) => walk(c, pg)); } };
+    if (site.pages.some((p) => p.access === 'paid')) { const w = site.paywall || {}; if (!w.enabled) out.push({ level: 'warn', text: 'Some pages are set to Paid but the paywall is off (Site ▸ Paywall) – they will be public.' }); else if (!(w.codes || []).length) out.push({ level: 'warn', text: 'The paywall has no access codes yet – paid pages stay open until you add one.' }); }
     for (const p of site.pages) walk(p.blocks, p.title);
     { let vis = false, vid = 0; const w2 = (list) => { for (const b of list || []) { if (b.s && b.s.vis) vis = true; if (b.type === 'video' && !videoInfo(b.p.url)) vid++; if (b.type === 'gallery' && !lines(b.p.items).length) out.push({ level: 'warn', text: 'A gallery has no pictures yet.' }); (b.cols || []).forEach(w2); } }; for (const p of site.pages) w2(p.blocks);
       if (vis) out.push({ level: 'warn', text: 'Blocks set to “members” or “guests” are only hidden on the page. Anyone can still read them in the page source – put private content on a “Members only” page.' });
@@ -337,7 +338,8 @@
     const BR = { rounded: 'var(--r)', pill: '999px', square: '0' }[t.buttons] || 'var(--r)'; const DK = '--bg:#12141a;--tx:#e8ebf2';
     const dark = t.dark === 'dark' ? `:root{${DK};color-scheme:dark}` : t.dark === 'auto' ? `@media(prefers-color-scheme:dark){:root{${DK};color-scheme:dark}}` : '';
     const hf = t.headFont && t.headFont !== 'same' && FONTS[t.headFont] ? `h1,h2,h3,h4{font-family:${FONTS[t.headFont]}}` : '';
-    return `:root{--p:${color(t.primary, '#2457d6')};--bg:${color(t.bg, '#fff')};--tx:${color(t.text, '#1b2333')};--r:${r}px;--br:${BR};--w:${num(t.width, 600, 1600, 1000)}px}
+    const lockCss = '.vx-lockbox{max-width:480px;margin:48px auto;padding:24px;border:1px solid rgba(128,128,128,.35);border-radius:14px;text-align:center}.vx-lockbox form{display:flex;flex-direction:column;gap:8px;margin-top:14px;text-align:left}.vx-lockbox input{padding:10px;border:1px solid rgba(128,128,128,.5);border-radius:8px;font:inherit}.vx-lockbox button{padding:10px;border:0;border-radius:var(--br);background:var(--p);color:#fff;font:inherit;cursor:pointer}.vx-price{display:inline-block;padding:2px 12px;border-radius:999px;background:rgba(128,128,128,.18)}#vx-lockerr{color:#b3261e;min-height:1.2em}';
+    return `${lockCss}:root{--p:${color(t.primary, '#2457d6')};--bg:${color(t.bg, '#fff')};--tx:${color(t.text, '#1b2333')};--r:${r}px;--br:${BR};--w:${num(t.width, 600, 1600, 1000)}px}
 ${dark}${hf}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 ${FONTS[t.font] || FONTS.system}}
 img{max-width:100%;height:auto}a{color:var(--p)}main{max-width:var(--w);margin:0 auto;padding:24px 16px 48px}h1,h2,h3,h4{line-height:1.25;margin:1.2em 0 .5em}
@@ -458,7 +460,7 @@ const lb=$('#vx-listen');if(lb&&window.VXTTS&&VXTTS.supported()){lb.hidden=false
     const nav = site.nav || {}; const pages = site.pages; const auth = usesAuth(site);
     const ownLogin = pages.some((p) => (p.slug === 'login' || (p.blocks || []).some((b) => b.type === 'login')) && p.inNav && p.access !== 'admin'); /* a Log in page the author put in the menu is the login link – no second one is added */
     const links = pages.filter((p) => p.inNav && p.access !== 'admin').map((p) => `<a${auth && p.slug === 'login' ? ' id="vx-authlink"' : ''} href="${p.slug === 'home' ? '/' : '/' + esc(p.slug) + '.html'}"${p.id === page.id ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`).join('');
-    let body = (page.blocks || []).map((b) => blockHtml(b, ctx)).join('\n');
+    let body = (page.blocks || []).map((b) => blockHtml(b, ctx)).join('\n'); if (ctx.lockShell) body = ctx.lockShell;
     /* a page called login / signup always shows its form, even when the author only typed a heading */
     for (const m of ['login', 'signup']) if (auth && page.slug === m && !ctx.editing && !hasType(page.blocks, m)) body += '\n' + authForm(m, site, {});
     const listen = site.a11y && site.a11y.listen && ctx.tts;
@@ -473,7 +475,7 @@ ${body}
 ${popup ? authDialog(site) : ''}
 ${nav.footer ? `<footer class="vx-foot">${esc(nav.footer)}</footer>` : ''}
 ${listen ? '<button id="vx-listen" class="vx-listen" type="button" hidden aria-label="Read this page aloud">🔊 Listen</button><script src="/vxtts.js"></script>' : ''}
-<script src="/site.js"></script></body></html>`;
+${ctx.lockShell ? '<script src="/vxlock.js"></script>' : '<script src="/site.js"></script>'}</body></html>`;
   }
 
   /** embed hosts the pages really use (video / map) – the exported server only allows these in frame-src */
@@ -483,6 +485,34 @@ ${listen ? '<button id="vx-listen" class="vx-listen" type="button" hidden aria-l
   }
 
   /** the whole site as files: [{path, data}] – public/…, server.js, site.json, config.json, Dockerfile, start scripts, HOSTING.md */
+  /* ---- paid pages: the page body is REALLY encrypted (AES-GCM). A random content key encrypts it; every access code gets its own slot that
+     wraps that key (PBKDF2-SHA256 → AES-GCM). Without a code the browser only has ciphertext. New codes need a new export. ---- */
+  const b64 = (buf) => { const a = new Uint8Array(buf); let t = ''; for (let i = 0; i < a.length; i++) t += String.fromCharCode(a[i]); return btoa(t); };
+  const PBKDF_ROUNDS = 150000;
+  async function lockBox(inner, pw, title) {
+    const sub = root.crypto && root.crypto.subtle; if (!sub) throw new Error('This system cannot encrypt paid pages.');
+    const te = new TextEncoder(), rnd = (n) => root.crypto.getRandomValues(new Uint8Array(n));
+    const ck = await sub.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']), raw = await sub.exportKey('raw', ck), iv = rnd(12);
+    const ct = await sub.encrypt({ name: 'AES-GCM', iv }, ck, te.encode(inner));
+    const slots = [];
+    for (const code of pw.codes) {
+      const salt = rnd(16), siv = rnd(12), base = await sub.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveKey']);
+      const kek = await sub.deriveKey({ name: 'PBKDF2', salt, iterations: PBKDF_ROUNDS, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+      slots.push({ s: b64(salt), i: b64(siv), k: b64(await sub.encrypt({ name: 'AES-GCM', iv: siv }, kek, raw)) });
+    }
+    const data = JSON.stringify({ v: 1, r: PBKDF_ROUNDS, i: b64(iv), c: b64(ct), k: slots }).replace(/</g, '\\u003c');
+    const buy = pw.buyUrl ? `<p><a class="vx-btn" href="${esc(pw.buyUrl)}" target="_blank" rel="noopener noreferrer">${esc(pw.buyText)}</a></p>` : '';
+    return `<section class="vx-lockbox" aria-labelledby="vx-lt"><h1 id="vx-lt">${esc(pw.title || title)}</h1>${pw.price ? `<p class="vx-price">${esc(pw.price)}</p>` : ''}<p>${esc(pw.message)}</p>${buy}<form id="vx-lockform" autocomplete="off"><label for="vx-code">Access code</label><input id="vx-code" type="text" spellcheck="false" autocomplete="off" required><button type="submit">Unlock</button></form><p id="vx-lockerr" role="alert"></p><noscript><p>This page needs JavaScript to unlock.</p></noscript></section><script type="application/json" id="vx-locked">${data}</script>`;
+  }
+  const LOCK_JS = String.raw`(()=>{'use strict';const $=(s)=>document.querySelector(s);const box=$('#vx-locked');if(!box)return;let d;try{d=JSON.parse(box.textContent)}catch(e){return}
+const u8=(t)=>Uint8Array.from(atob(t),(c)=>c.charCodeAt(0)),KEY='vx-code:'+location.hostname,s=crypto&&crypto.subtle,err=$('#vx-lockerr');
+async function open(code){if(!s)throw new Error('Unlocking needs a secure page (https://).');const te=new TextEncoder(),base=await s.importKey('raw',te.encode(code),'PBKDF2',false,['deriveKey']);
+for(const k of d.k){try{const kek=await s.deriveKey({name:'PBKDF2',salt:u8(k.s),iterations:d.r,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);const raw=await s.decrypt({name:'AES-GCM',iv:u8(k.i)},kek,u8(k.k));
+const ck=await s.importKey('raw',raw,'AES-GCM',false,['decrypt']);const html=new TextDecoder().decode(await s.decrypt({name:'AES-GCM',iv:u8(d.i)},ck,u8(d.c)));return html}catch(e){}}return null}
+function show(html){const m=$('#main');m.innerHTML=html;const sc=document.createElement('script');sc.src='/site.js';document.body.append(sc);m.querySelector('h1,h2,h3')&&m.setAttribute('tabindex','-1');m.focus&&m.focus({preventScroll:true})}
+(async()=>{let saved='';try{saved=localStorage.getItem(KEY)||''}catch(e){}if(saved){try{const h=await open(saved);if(h!==null)return show(h)}catch(e){}try{localStorage.removeItem(KEY)}catch(e){}}
+const f=$('#vx-lockform');if(!f)return;f.addEventListener('submit',async(e)=>{e.preventDefault();err.textContent='';const code=$('#vx-code').value.trim();if(!code)return;const b=f.querySelector('button');b.disabled=true;b.textContent='Checking…';
+try{const h=await open(code);if(h===null){err.textContent='That code does not open this page.'}else{try{localStorage.setItem(KEY,code)}catch(e){}show(h)}}catch(x){err.textContent=x.message}b.disabled=false;b.textContent='Unlock'})})()})();`;
   async function generate(site, opts) {
     opts = opts || {}; const files = []; const add = (path, data) => files.push({ path, data });
     const ctx = { site, editing: false, tts: !!opts.ttsSource };
@@ -493,7 +523,13 @@ ${listen ? '<button id="vx-listen" class="vx-listen" type="button" hidden aria-l
       if (!pages.some((p) => p.slug === 'signup') && site.security.allowSignup !== false) pages.push(mk('signup', 'Sign up', 'signup'));
     }
     const full = { ...site, pages };
-    for (const p of pages) add('public/' + fileOf(p), pageHtml(full, p, { ...ctx, site: full }));
+    const pw = site.paywall && site.paywall.enabled && site.paywall.codes && site.paywall.codes.length ? site.paywall : null;
+    for (const p of pages) {
+      let lockShell = null;
+      if (p.access === 'paid' && pw) { const inner = (p.blocks || []).map((b) => blockHtml(b, { ...ctx, site: full })).join('\n'); lockShell = await lockBox(inner, pw, p.title); }
+      add('public/' + fileOf(p), pageHtml(full, p, { ...ctx, site: full, lockShell }));
+    }
+    if (pw) add('public/vxlock.js', LOCK_JS);
     add('public/404.html', pageHtml(full, { id: '404', title: 'Page not found', slug: '404', blocks: [{ id: uid(), type: 'heading', p: { text: 'Page not found', level: 1, align: 'center' } }, { id: uid(), type: 'button', p: { label: 'Back to the front page', href: '/', style: 'primary', align: 'center' } }] }, { ...ctx, site: full }));
     add('public/styles.css', css(site)); add('public/site.js', SITE_JS);
     if (opts.ttsSource && site.a11y && site.a11y.listen) add('public/vxtts.js', opts.ttsSource);
@@ -573,7 +609,8 @@ Email sending, payments and password-reset mails are not part of this server. Li
     const base = blank(o && o.name); const s = Object.assign({}, base, o || {}); s.theme = Object.assign(themeDefault(), o && o.theme); s.nav = Object.assign(base.nav, o && o.nav); s.security = Object.assign(base.security, o && o.security); s.security.authPopup = ['link', 'load', 'off'].includes(s.security.authPopup) ? s.security.authPopup : 'link'; s.security.passwordMin = num(s.security.passwordMin, 6, 64, 10); s.hosting = Object.assign(base.hosting, o && o.hosting); s.a11y = Object.assign(base.a11y, o && o.a11y);
     s.collections = Array.isArray(o && o.collections) ? o.collections.map((c) => ({ name: nameOf(c.name), label: String(c.label || c.name || ''), public: !!c.public, submit: c.submit === 'members' ? 'members' : 'anyone', fields: (Array.isArray(c.fields) ? c.fields : []).map((f) => ({ key: nameOf(f.key).replace(/-/g, '_'), label: String(f.label || f.key || ''), type: FIELD_TYPES.includes(f.type) ? f.type : 'text', required: !!f.required, options: Array.isArray(f.options) ? f.options.map(String).slice(0, 50) : undefined, maxLength: f.maxLength ? num(f.maxLength, 1, 5000, 300) : undefined, private: !!f.private, placeholder: f.placeholder ? String(f.placeholder).slice(0, 120) : undefined, help: f.help ? String(f.help).slice(0, 200) : undefined, showIf: f.showIf && f.showIf.field ? { field: nameOf(f.showIf.field).replace(/-/g, '_'), equals: String(f.showIf.equals == null ? '' : f.showIf.equals).slice(0, 100) } : undefined, format: PATTERNS[f.format] || f.format === 'custom' ? f.format : undefined, pattern: f.format === 'custom' && patternOk(f.pattern) ? String(f.pattern) : undefined, message: f.message ? String(f.message).slice(0, 160) : undefined })) })) : base.collections;
     const fixBlocks = (list) => (Array.isArray(list) ? list : []).filter((b) => b && BLOCKS[b.type]).map((b) => { const nb = { id: String(b.id || uid()), type: b.type, p: Object.assign(JSON.parse(JSON.stringify(BLOCKS[b.type].p)), b.p && typeof b.p === 'object' ? b.p : {}) }; if (BLOCKS[b.type].cols) nb.cols = [0, 1, 2, 3, 4, 5].map((i) => fixBlocks(b.cols && b.cols[i])); const st = cleanStyle(b.s); if (Object.keys(st).length) nb.s = st; return nb; });
-    s.pages = Array.isArray(o && o.pages) && o.pages.length ? o.pages.map((p) => ({ id: String(p.id || uid()), title: String(p.title || 'Page'), slug: slugOf(p.slug || p.title), desc: String(p.desc || ''), image: String(p.image || '').slice(0, 300), access: p.access === 'members' ? 'members' : 'public', inNav: p.inNav !== false, blocks: fixBlocks(p.blocks) })) : base.pages;
+    s.pages = Array.isArray(o && o.pages) && o.pages.length ? o.pages.map((p) => ({ id: String(p.id || uid()), title: String(p.title || 'Page'), slug: slugOf(p.slug || p.title), desc: String(p.desc || ''), image: String(p.image || '').slice(0, 300), access: p.access === 'members' ? 'members' : p.access === 'paid' ? 'paid' : 'public', inNav: p.inNav !== false, blocks: fixBlocks(p.blocks) })) : base.pages;
+    { const w = (o && o.paywall) || {}; s.paywall = { enabled: !!w.enabled, title: String(w.title || 'Unlock this page').slice(0, 120), message: String(w.message || 'Buy access once. After your purchase you receive an access code – enter it below.').slice(0, 600), price: String(w.price || '').slice(0, 40), buyText: String(w.buyText || 'Buy access').slice(0, 40), buyUrl: /^https?:\/\//i.test(String(w.buyUrl || '')) ? String(w.buyUrl).slice(0, 500) : '', codes: (Array.isArray(w.codes) ? w.codes : String(w.codes || '').split(/\r?\n/)).map((c) => String(c).trim()).filter((c) => c.length >= 6 && c.length <= 80).slice(0, 2000) }; }
     return s;
   }
 

@@ -23,6 +23,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::UpdaterExt;
 
 mod blender;
+mod integ;
 mod singer;
 
 mod builtin {
@@ -1736,9 +1737,15 @@ async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) ->
     let a2 = app.clone();
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
-            singer::install(&base, &res, &cancel, &|p| {
+            integ::clear_log(&base, "singer");
+            integ::log(&base, "singer", "Install started");
+            let mut last = String::new();
+            let r = singer::install(&base, &res, &cancel, &|p| {
+                if p.msg != last { last = p.msg.clone(); integ::log(&base, "singer", &p.msg); }
                 let _ = a2.emit("singer:progress", p);
-            })
+            });
+            integ::log(&base, "singer", &match &r { Ok(_) => "Finished".to_string(), Err(e) => format!("Stopped: {}", e) });
+            r
         })
         .await
         .map_err(err)
@@ -1804,7 +1811,13 @@ async fn singer_remove(app: AppHandle, state: tauri::State<'_, SingerState>) -> 
     }
     singer_kill(&state);
     let base = singer_base(&app)?;
-    tauri::async_runtime::spawn_blocking(move || singer::remove(&base)).await.map_err(err)?
+    let a2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        integ::log(&base, "singer", "Uninstall started");
+        let r = integ::remove_tree(&base, "singer", &singer::dir(&base), &|p| { let _ = a2.emit("singer:progress", p); }, &|l| integ::log(&base, "singer", l));
+        if let Err(e) = &r { integ::log(&base, "singer", &format!("Uninstall failed: {}", e)); }
+        r
+    }).await.map_err(err)?
 }
 #[tauri::command]
 fn singer_config(app: AppHandle) -> Res<singer::Config> {
@@ -1860,9 +1873,14 @@ async fn blender_install_portable(app: AppHandle, state: tauri::State<'_, Singer
     let a2 = app.clone();
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
-            blender::install_portable(&base, &res, &cancel, &|p| {
+            integ::log(&base, "blender", "Install started");
+            let mut last = String::new();
+            let r = blender::install_portable(&base, &res, &cancel, &|p| {
+                if p.msg != last { last = p.msg.clone(); integ::log(&base, "blender", &p.msg); }
                 let _ = a2.emit("blender:progress", p);
-            })
+            });
+            integ::log(&base, "blender", &match &r { Ok(_) => "Finished".to_string(), Err(e) => format!("Stopped: {}", e) });
+            r
         })
         .await
         .map_err(err)
@@ -1878,7 +1896,57 @@ async fn blender_remove_portable(app: AppHandle, state: tauri::State<'_, SingerS
         return Err("Wait for the download to stop first.".into());
     }
     let base = singer_base(&app)?;
-    tauri::async_runtime::spawn_blocking(move || blender::remove_managed(&base)).await.map_err(err)?
+    let a2 = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        integ::log(&base, "blender", "Uninstall started");
+        let r = integ::remove_tree(&base, "blender", &blender::dir(&base), &|p| { let _ = a2.emit("blender:progress", p); }, &|l| integ::log(&base, "blender", l));
+        if let Err(e) = &r { integ::log(&base, "blender", &format!("Uninstall failed: {}", e)); }
+        r
+    }).await.map_err(err)?
+}
+/// The log of an integration (events + the installer's own output), newest lines last.
+#[tauri::command]
+fn integration_log(app: AppHandle, id: String) -> Res<String> {
+    let base = singer_base(&app)?;
+    let mut t = integ::tail(&integ::log_file(&base, &id), 120);
+    if id == "singer" {
+        let o = integ::tail(&singer::dir(&base).join("install.log"), 60);
+        if !o.is_empty() { t.push_str("\n--- installer output ---\n"); t.push_str(&o); }
+    }
+    Ok(t)
+}
+#[tauri::command]
+async fn singer_check_update(app: AppHandle) -> Res<singer::Update> {
+    let base = singer_base(&app)?;
+    tauri::async_runtime::spawn_blocking(move || singer::check_update(&base)).await.map_err(err)
+}
+#[tauri::command]
+async fn blender_check_update(app: AppHandle) -> Res<blender::Update> {
+    let base = singer_base(&app)?;
+    tauri::async_runtime::spawn_blocking(move || blender::check_update(&base)).await.map_err(err)
+}
+/// Updates the singer code in place (models are kept). Progress arrives as "singer:progress".
+#[tauri::command]
+async fn singer_update(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
+    if state.busy.swap(true, Ordering::SeqCst) { return Err("Another job is running – wait for it to finish.".into()); }
+    singer_kill(&state);
+    let base = singer_base(&app)?;
+    let res = singer_res(&app).ok_or_else(|| "The singer files are missing from this installation.".to_string());
+    let cancel = state.cancel.clone();
+    cancel.store(false, Ordering::SeqCst);
+    let a2 = app.clone();
+    let out = match res {
+        Ok(res) => tauri::async_runtime::spawn_blocking(move || {
+            integ::log(&base, "singer", "Update started");
+            let mut last = String::new();
+            let r = singer::update(&base, &res, &cancel, &|p| { if p.msg != last { last = p.msg.clone(); integ::log(&base, "singer", &p.msg); } let _ = a2.emit("singer:progress", p); });
+            integ::log(&base, "singer", &match &r { Ok(_) => "Update finished".to_string(), Err(e) => format!("Stopped: {}", e) });
+            r
+        }).await.map_err(err).and_then(|r| r),
+        Err(e) => Err(e),
+    };
+    state.busy.store(false, Ordering::SeqCst);
+    out
 }
 #[tauri::command]
 fn blender_launch(app: AppHandle, path: String) -> Res<()> {
@@ -1923,6 +1991,7 @@ pub fn run() {
                 let h = app.handle().clone();
                 std::thread::spawn(move || {
                     if let (Ok(base), Some(res)) = (singer_base(&h), singer_res(&h)) {
+                        integ::sweep(&base);
                         if singer::status(&base).outdated {
                             singer::refresh_bridge(&base, &res);
                         }
@@ -1941,7 +2010,7 @@ pub fn run() {
             http_request, http_download, run_start, run_poll, run_cancel, term_start, term_write, term_shells, php_status, php_log, db_detect, db_cli, open_url, php_check, php_start, php_stop, serve_start, serve_stop, server_start, server_status, server_stop,
             updater_check, updater_install, app_restart, app_launch_files,
             singer_status, singer_install, singer_cancel, singer_start, singer_stop, singer_remove, singer_config, singer_set_config,
-            blender_status, blender_install_addon, blender_remove_addon, blender_install_portable, blender_remove_portable, blender_launch
+            blender_status, blender_install_addon, blender_remove_addon, blender_install_portable, blender_remove_portable, blender_launch, integration_log, singer_check_update, blender_check_update, singer_update
         ])
         .build(tauri::generate_context!())
         .expect("error while building Vextra Studio");

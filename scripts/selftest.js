@@ -45,7 +45,7 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
 for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql-wasm.wasm']) ok(fs.existsSync(path.join(ROOT, f)), f + ' vendored');
 {
   const src = ['blocks-triggers', 'blocks-logic', 'blocks-flow', 'blocks-components'].map((f) => fs.readFileSync(path.join(ROOT, 'renderer/js/game', f + '.js'), 'utf8')).join('\n');
-  ok(/id: 'once', cat: 'triggers'/.test(src), 'Once trigger exists'); ok(/inputs: \['in', 'a', 'b', 'c', 'd', 'e', 'f'\]/.test(src), 'Expression has variables a–f');
+  ok(/id: 'once', cat: 'triggers'/.test(src), 'Once trigger exists'); ok(/inputs: \['eval', 'a', 'b', 'c', 'd', 'e', 'f'\]/.test(src), 'Expression has variables a–f');
   ok(/id: 'ad', cat: 'mobile'[\s\S]*service/.test(src) && !/id: 'adSlot'/.test(src), 'Ad block has an ad-service option (no separate ad GUI block)');
   ok(/\['size', 'Set view width \/ height'\]/.test(src), 'Camera block can set view width / height');
 }
@@ -80,14 +80,15 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   ok(/icon: 'save'/.test(R('plugins/backup.js')), 'backup add-on uses the save-disk icon');
   ok(/vxscript/.test(R('renderer/index.html')) && /pack\.js/.test(R('renderer/index.html')), 'vxscript and pack scripts loaded');
   ok(/vxscript/.test(R('renderer/js/editor/vxscript-mode.js')) && /vxscript-mode/.test(R('renderer/index.html')) && /vxs: 'vxscript'/.test(R('renderer/js/editor/code-editor.js')), 'VXScript editor mode (highlight + autocomplete) wired');
-  ok(/CodeEditor/.test(R('renderer/js/game/editor/vxscript-ui.js')), 'VXScript window uses the code editor');
+  ok(/applyVxs/.test(R('renderer/js/game/editor/editor.js')) && !/vxsUI/.test(R('renderer/js/game/editor/editor.js')), 'side VXScript pane is editable and the popup is gone');
+  ok(!/args\.prompt_wav/.test(R('tools/singing-bridge/bridge.py')), 'bridge has no stale prompt_wav reference');
   ok(/blockSpec/.test(R('renderer/js/game/vxscript.js')) && /when block/.test(R('renderer/js/game/vxscript.js')), 'VXScript supports every block');
   ok(/vxscript-lang/.test(R('renderer/js/docs/content.js')), 'VXScript language reference present');
   ok(/deleteCert/.test(R('server/host.js')) && /cert\/delete/.test(R('server/server.js')) && /detectPublicIp/.test(R('server/host.js')), 'host: auto IP and certificate deletion');
   ok(/creation_flags\(0x0800_0000\)/.test(R('src-tauri/src/lib.rs')) && /php_stop/.test(R('src-tauri/src/lib.rs')), 'PHP server runs without a console window');
   ok(/phpRecommended/.test(R('renderer/js/web/phpconfig.js')) && /terminal/.test(R('renderer/js/web/terminal.js')) && /dbdrivers/.test(R('renderer/index.html')), 'PHP settings, terminal and database drivers present');
   ok(/gameSettings/.test(R('renderer/js/game/blocks-flow.js')), 'Game settings block present');
-  ok(/decompile/.test(R('renderer/js/game/vxscript.js')) && /Edit as VXScript/.test(R('renderer/js/game/editor/editor.js')), 'Edit as VXScript present');
+  ok(/decompile/.test(R('renderer/js/game/vxscript.js')) && /applyVxs/.test(R('renderer/js/game/editor/editor.js')), 'VXScript side editor present');
   ok(/isLocked/.test(R('plugins/vextra-ai.js')), 'AI cool-down enforced from the saved lock');
   ok(/pickedTop/.test(R('renderer/js/app/sidebar.js')), 'Explorer multi-select present');
   ok(/term_shells/.test(R('src-tauri/src/lib.rs')) && /terminalShell/.test(R('renderer/js/web/terminal.js')), 'terminal shell picker present');
@@ -206,6 +207,22 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ss.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   }
   const R2 = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+  /* ---- paywall: signed license keys + encrypted site pages ---- */
+  {
+    const vm = require('vm'); const c = { console, TextEncoder, TextDecoder, atob, btoa, URL, setInterval, clearInterval, Date, crypto: require('crypto').webcrypto, localStorage: { getItem() { return null; }, setItem() {} } }; c.window = c; vm.createContext(c);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-paywall.js'), 'utf8'), c); const W = c.VXRT.paywall;
+    const pair = await W.makePair(), other = await W.makePair(), key = await W.sign(pair.privateKey, { g: 'g1', n: 'buyer', t: 1 });
+    ok((await W.verify(key, pair.publicKey, 'g1')).ok, 'paywall: a signed license key verifies');
+    ok(!(await W.verify(key, other.publicKey, 'g1')).ok && !(await W.verify(key, pair.publicKey, 'g2')).ok && !(await W.verify(key.slice(0, -4) + 'AAAA', pair.publicKey, 'g1')).ok, 'paywall: wrong signer, wrong game and tampered keys are refused');
+    ok(!(await W.verify(await W.sign(pair.privateKey, { g: 'g1', e: Date.now() - 1000 }), pair.publicKey, 'g1')).ok, 'paywall: expired keys are refused');
+    ok(!JSON.stringify(pair.publicKey).includes('"d"'), 'paywall: the public key holds no private part');
+    ok(/paywall/.test(R2('renderer/js/game/blocks-flow.js')) && /rt-paywall/.test(R2('renderer/js/game/editor/export.js')) && /initPaywall/.test(R2('renderer/js/game/rt-core.js')) && /paywallUI/.test(R2('renderer/js/game/editor/editor.js')), 'paywall: block, export and editor entry are wired');
+    const S2 = require(path.join(ROOT, 'renderer/js/web/sitegen.js')), base = S2.normalize(S2.blank('Shop'));
+    const site2 = S2.normalize({ ...base, pages: [...base.pages, { id: 'p9', title: 'Bonus', slug: 'bonus', access: 'paid', inNav: true, blocks: [{ id: 'b1', type: 'heading', p: { text: 'Secret Bonus Level', level: 1 } }] }], paywall: { enabled: true, buyUrl: 'https://example.com/buy', codes: ['ALPHA-1234'] } });
+    const f2 = await S2.generate(site2, { serverSource: R2('renderer/js/web/site-server.tpl.js'), adminPasswordHash: await S2.hashAdminPassword('x') });
+    const bonus = f2.find((f) => f.path === 'public/bonus.html').data;
+    ok(!bonus.includes('Secret Bonus') && bonus.includes('vx-locked') && f2.some((f) => f.path === 'public/vxlock.js'), 'paywall: a paid page is encrypted in the export (no plain text)');
+  }
   { const qr = require(path.join(ROOT, 'renderer/js/core/qr.js')); const m = qr.matrix('otpauth://totp/Vextra:alice?secret=JBSWY3DPEHPK3PXP&issuer=Vextra'); const fin = (r, c) => [0, 1, 2, 3, 4, 5, 6].every((i) => m[r][c + i] === 1 && m[r + 6][c + i] === 1 && m[r + i][c] === 1 && m[r + i][c + 6] === 1) && m[r + 3][c + 3] === 1 && m[r + 1][c + 1] === 0;
     ok(m.length >= 21 && fin(0, 0) && fin(0, m.length - 7) && fin(m.length - 7, 0) && /<svg/.test(qr.svg('hi')), 'QR code: finder patterns and SVG output'); let long = false; try { qr.matrix('x'.repeat(400)); } catch { long = true; } ok(long, 'QR code: too-long text is refused'); }
   { const vm = require('vm'); const c = { window: {}, TextEncoder, console }; c.window = c; vm.createContext(c); vm.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-anticheat.js'), 'utf8'), c); const cr = require('crypto'); ok(['abc', '', 'vx-admin|g|' + 'x'.repeat(100)].every((t) => c.VXRT.sha256(t) === cr.createHash('sha256').update(t).digest('hex')), 'anti-cheat: SHA-256 matches Node'); }
