@@ -2,7 +2,23 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.0] — current
+## [4.9.1] — current
+
+### Fixed
+- Rust warning "function `path_of` is never used" on Windows: the helper is now compiled only on Linux, where it is used.
+- CodeQL alert "Client-side URL redirect": generated sites now redirect only to fixed targets, or to a fixed prefix plus a path segment checked with a strict pattern.
+
+### Added
+- **Explore shows people.** New tabs: *My creations* (yours, marked "You"), *People* (every creator with their creation count) and the usual Games / Websites filters. `/api/explore` now returns creators and, for a signed-in visitor, which items are theirs.
+- **Publish to your own GitHub.** The Studio can create a public repository (default `vextra-games`) in your GitHub account, upload your exported game to `games/<name>/`, add a GitHub Actions workflow that validates and packages every game and deploys them with GitHub Pages, and register the Pages link in Explore. Games are played at `https://<you>.github.io/<repo>/<name>/`.
+- **New home page** with a "try it" block stack, a live "Made here" feed, steps, an account band and FAQ; redesigned Explore and Account pages, light and dark, phone friendly.
+- Website and Studio share one sign-in (same server, same stored token), so signing in on either keeps you signed in on both.
+
+### Notes
+- The workflow checks and packages the game that the Studio already exported; the game is built inside the Studio, not on GitHub.
+- The GitHub flow needs a classic token with `public_repo` and `workflow`. It has not been run against the real GitHub API yet.
+
+## [4.9.0]
 
 ### Changed – the Paywall now works through stores and payment providers (no license keys)
 - **Vextra Studio makes no keys and handles no money.** The signing keys, license keys, batch keys and encrypted-page access codes added in 4.8.0 are **removed**; purchases are made and checked by the store or provider you choose, with your own account.

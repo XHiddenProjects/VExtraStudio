@@ -631,7 +631,7 @@ const BROWSERS: &[(&str, &str, &str, &[&str], &[&str])] = &[
     ("safari", "Safari", "Safari", &[], &[]),
 ];
 
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg(target_os = "windows")]
 fn expand_env(p: &str) -> String {
     let mut out = String::new();
     let mut rest = p;
@@ -645,6 +645,7 @@ fn expand_env(p: &str) -> String {
     out.push_str(rest);
     out
 }
+#[cfg(all(unix, not(target_os = "macos")))]
 fn path_of(cmd: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(cmd)).find(|p| p.is_file())

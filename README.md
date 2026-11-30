@@ -48,6 +48,9 @@ Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* �
 
 **Store & payments:** one catalogue for games (*More ▸ 🛒 Store & payments*, **Payment** blocks) and sites (*Payments* tab): one-time products, packs like “5 gold → $12.00”, monthly/yearly tiers (yearly converted automatically) and discounts, with a customisable store window. Sites can use Stripe, Lemon Squeezy or PayPal.
 
+## Games on your own GitHub
+In the Cloud panel choose *Publish to GitHub*, paste a token (`public_repo` + `workflow`) and pick a name. Vextra creates the repo, adds the workflow `.github/workflows/vextra-games.yml`, uploads the game and links it in Explore. Pages can take a minute or two to go live.
+
 ## Run the live website with accounts
 
 GitHub Pages only serves static files, so it cannot run a server. The live site is a **main website** (home, explore, account) with the Studio under `/studio/`. To turn on accounts and sharing, run the Vextra server somewhere (`npm run server`, the included `Dockerfile`, or `render.yaml` on Render), then set the repository variables **`VEXTRA_SERVER_URL`** (its https address) and optionally **`VEXTRA_REQUIRE_LOGIN=1`** (visitors must sign in before the Studio opens) and re-run the *Pages* workflow. **No third-party platform?** Self-host with `deploy/docker-compose.yml` (server + automatic HTTPS via Caddy; only ports 80/443 are open) or `deploy/vextra-server.service` (systemd) on any always-on machine with a domain name. Set `ADMIN_USERS=yourname` on the server so only you can change which server an app uses; everyone else is fixed to it. Set the same `VEXTRA_SERVER_URL` as a repository variable for the *release-build* workflow and the desktop app uses the same server too – **one account works on the website and the desktop**. Visitors register on the website, are signed in to the Studio automatically, and publish games and sites from the Cloud panel; they appear on *Explore*.

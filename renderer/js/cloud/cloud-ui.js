@@ -77,7 +77,8 @@
       for (const s of list) sites.append(h('div', { class: 'card' }, h('h4', {}, s.title, h('span', { class: 'tag acc' }, s.kind)), h('div', { class: 'url-box' }, h('input', { readonly: true, value: s.url }), h('button', { class: 'btn sm', title: 'Copy link', onclick: () => copy(s.url) }, VX.icon('link', 13)), h('button', { class: 'btn sm', title: 'Open', onclick: () => openUrl(s.url) }, VX.icon('globe', 13))),
         h('div', { class: 'row', style: 'margin-top:8px' }, h('small', { style: 'color:var(--muted)' }, new Date(s.updated).toLocaleString()), h('span', { class: 'spacer' }), h('button', { class: 'btn sm danger', onclick: async () => { if (await VX.ui.confirm(`Unpublish “${s.title}”? The link will stop working.`, 'Unpublish', { danger: true })) { try { await C.unpublish(s.slug); redraw(); } catch (e) { err(e); } } } }, 'Unpublish'))));
     }).catch((e) => { sites.textContent = ''; sites.append(h('div', { class: 'empty' }, e.message)); });
-    c.append(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: () => U.publish().then(redraw) }, VX.icon('globe', 14), 'Publish current project…'));
+    c.append(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: () => U.publish().then(redraw) }, VX.icon('globe', 14), 'Publish current project…'),
+      h('button', { class: 'btn block', style: 'margin-top:6px', title: 'Store and host a game on your own GitHub (GitHub Pages)', onclick: () => U.publishGitHub().then(redraw) }, VX.icon('globe', 14), 'Publish a game to my GitHub…'));
 
     /* collaboration */
     c.append(h('div', { class: 'group-title' }, 'Collaboration'));
@@ -121,6 +122,32 @@
       const r = await C.publish(v.slug, { kind, title: v.title, files, gameId }); note.remove();
       VX.ui.modal({ title: '🎉 Published', size: 'small', body: h('div', {}, h('p', {}, 'Your ' + (isGame ? 'game' : 'site') + ' is live:'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: r.url }), h('button', { class: 'btn', onclick: () => copy(r.url) }, 'Copy')), h('p', { style: 'color:var(--muted);font-size:12px' }, 'Anyone with this link can see it. Publish again to update it, or unpublish it from the cloud panel.')), actions: [h('button', { class: 'btn primary', onclick: () => openUrl(r.url) }, 'Open')] });
     } catch (e) { note.remove(); err(e); }
+  };
+
+
+  /* ---------- publish to the user's own GitHub (storage + hosting on GitHub Pages) ---------- */
+  U.publishGitHub = async function () {
+    const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
+    const t = VX.tabs.active(); if (!(t && t.kind === 'game' && t.ctl)) return VX.ui.toast('Open a game first – this publishes games.', 'warn');
+    const proj = t.ctl.project, saved = (await window.native.secret.get('githubToken').catch(() => '')) || '';
+    const v = await VX.ui.form({ title: 'Publish to my GitHub', submit: 'Publish', intro: 'Your game is saved in a public repository on YOUR GitHub account and played from GitHub Pages: https://YOU.github.io/REPOSITORY/NAME/ . GitHub stores and hosts it, and it appears in Explore.',
+      fields: [{ key: 'title', label: 'Title', value: proj.settings.title || 'My game', required: true }, { key: 'slug', label: 'Address name', value: VXGitHub.slugOf(proj.settings.title), required: true }, { key: 'repo', label: 'Repository name', value: (VX.app.settings.githubRepo || 'vextra-games'), required: true, hint: 'Created for you if it does not exist.' }, { key: 'description', label: 'Short description (optional)', value: '' },
+        { key: 'token', label: 'GitHub token', type: 'password', value: saved, required: true, hint: 'Create one with the “public_repo” and “workflow” permissions (button below). It is kept on this computer and only sent to github.com.' }],
+      validate: (x) => (!VXGitHub.repoOk(x.repo) ? 'The repository name can only use letters, numbers, - _ .' : /^gh[pousr]_|^github_pat_/.test(String(x.token || '').trim()) ? '' : 'That does not look like a GitHub token (it starts with ghp_ or github_pat_).') });
+    if (!v) return;
+    await window.native.secret.set('githubToken', v.token.trim()).catch(() => {}); VX.app.set('githubRepo', v.repo);
+    const log = h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px' }), m = VX.ui.modal({ title: 'Publishing to GitHub', size: 'small', body: log, actions: [] });
+    const say = (t2) => { log.append(h('li', {}, t2)); };
+    try {
+      const shared = VX.hostUI && VX.hostUI.ensureShared ? await VX.hostUI.ensureShared() : null;
+      say('Exporting the game…'); const html = await VX.gameExport.toHTML(proj, { cloudUrl: shared && shared.on ? shared.url : C.base() });
+      const buildScript = await (await fetch('js/cloud/ghbuild.js')).text();
+      const r = await VXGitHub.publish({ token: v.token, repo: v.repo, slug: v.slug, title: v.title, description: v.description, html, vextraUser: C.user.username, version: VX.app.settings.version || '' }, { fetch: (u, o) => fetch(u, o), onStep: say, buildScript });
+      say('Adding it to Explore…'); let last = null;
+      for (let i = 0; i < 6; i++) { try { last = await C.request('PUT', '/api/publish/' + encodeURIComponent(r.slug), { external: r.url, kind: 'game', title: v.title, gameId: proj.settings.id }); break; } catch (e) { last = e; if (!/does not say it belongs/.test(String(e.message))) break; await new Promise((res) => setTimeout(res, 8000)); } }
+      m.close(); if (last instanceof Error) throw last;
+      VX.ui.modal({ title: '🎉 Published on GitHub', size: 'small', body: h('div', {}, h('p', {}, 'Your game is live and listed in Explore:'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: r.url }), h('button', { class: 'btn', onclick: () => copy(r.url) }, 'Copy')), h('p', { style: 'color:var(--muted);font-size:12px' }, 'It is stored in github.com/' + r.owner + '/' + r.repo + ' – publish again to update it, or delete the folder games/' + r.slug + ' there to remove it.')), actions: [h('button', { class: 'btn primary', onclick: () => openUrl(r.url) }, 'Open')] });
+    } catch (e) { m.close(); err(e); }
   };
 
   /* ---------- share / collaborate ---------- */

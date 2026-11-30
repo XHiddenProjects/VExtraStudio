@@ -24,26 +24,44 @@
     api('GET', '/api/me').then(function (j) { slot.innerHTML = '<a class="btn" href="account.html">' + esc((j.user && (j.user.display || j.user.username)) || 'Account') + '</a>'; }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
   };
 
-  /* explore */
+  /* explore: everything people published, who made it, and what is yours */
+  var cache = null;
+  W.load = function () { if (!cfg.serverUrl) return Promise.reject(new Error('This website is not connected to a Vextra server yet.')); return cache || (cache = api('GET', '/api/explore').catch(function (e) { cache = null; throw e; })); };
+  var card = function (x, me) {
+    var u = /^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#', mine = me && x.user === me;
+    return '<a class="card item" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><div class="thumb ' + (x.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (x.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.displayName || x.user) + (mine ? ' <span class="tag you">You</span>' : '') + '</p><p class="meta">' + (x.kind === 'game' ? 'Game' : 'Website') + (x.source === 'github' ? ' · hosted on GitHub' : '') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + '</p></div></a>';
+  };
   W.explore = function (box, opt) {
     opt = opt || {}; box.innerHTML = '<p class="sub">Loading…</p>';
-    if (!cfg.serverUrl) { box.innerHTML = '<div class="card"><h3>Nothing to show yet</h3><p>Creations appear here once this website is connected to a Vextra server (see the README, “Run the live website with accounts”).</p></div>'; return; }
-    api('GET', '/api/explore').then(function (j) {
-      var all = j.sites || [], kind = 'all';
+    W.load().then(function (j) {
+      var all = j.sites || [], me = j.me, kind = 'all', who = opt.user || '', q = '';
+      if (opt.limit) { box.innerHTML = '<div class="grid">' + (all.slice(0, opt.limit).map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>Nothing here yet – be the first to share something from the Studio.</p></div>') + '</div>'; return; }
+      var chips = [['all', 'Everything'], ['game', 'Games'], ['site', 'Websites']].concat(me ? [['mine', 'My creations']] : []).concat([['people', 'People']]);
       var draw = function () {
-        var list = all.filter(function (x) { return kind === 'all' || x.kind === kind; }).slice(0, opt.limit || 100);
-        box.innerHTML = (opt.limit ? '' : '<div class="chips" role="group" aria-label="Filter">' + [['all', 'All'], ['game', 'Games'], ['site', 'Websites']].map(function (k) { return '<button class="btn" aria-pressed="' + (kind === k[0]) + '" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div>') +
-          '<div class="grid">' + (list.map(function (x) { var u = /^https?:\/\//i.test(x.url || '') ? x.url : '#'; return '<a class="card" style="text-decoration:none;color:inherit" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><span class="tag">' + (x.kind === 'game' ? '🎮 Game' : '🌐 Website') + '</span><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.user) + '</p></a>'; }).join('') || '<div class="card"><p>Nothing here yet – be the first to share something from the Studio.</p></div>') + '</div>';
-        box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); draw(); }; });
+        var list = all.filter(function (x) { return (kind === 'all' || kind === 'people' || (kind === 'mine' ? x.user === me : x.kind === kind)) && (!who || x.user === who) && (!q || (x.title + ' ' + x.user + ' ' + (x.displayName || '')).toLowerCase().indexOf(q) >= 0); });
+        var head = '<div class="toolbar"><div class="chips" role="group" aria-label="Show">' + chips.map(function (k) { return '<button class="btn" aria-pressed="' + (kind === k[0]) + '" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><input type="search" id="q" placeholder="Search" aria-label="Search" value="' + esc(q) + '"></div>' +
+          (who ? '<p class="sub">Showing creations by <b>' + esc(who) + '</b> · <button class="btn" data-clear>Show everyone</button></p>' : '');
+        var body;
+        if (kind === 'people') {
+          var cs = (j.creators || []).filter(function (c) { return !q || (c.user + ' ' + c.displayName).toLowerCase().indexOf(q) >= 0; });
+          body = '<div class="grid">' + (cs.map(function (c) { return '<button class="card person" data-user="' + esc(c.user) + '"><div class="avatar" aria-hidden="true">' + esc((c.displayName || c.user).charAt(0).toUpperCase()) + '</div><div><h3>' + esc(c.displayName) + (c.user === me ? ' <span class="tag you">You</span>' : '') + '</h3><p>@' + esc(c.user) + ' · ' + c.items + ' creation' + (c.items === 1 ? '' : 's') + '</p></div></button>'; }).join('') || '<div class="card"><p>No creators yet.</p></div>') + '</div><p class="sub" style="margin-top:12px">People appear here once they have published something.</p>';
+        } else body = '<div class="grid">' + (list.map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>' + (kind === 'mine' ? 'You have not published anything yet. Open the Studio and use Cloud ▸ Publish.' : 'Nothing found.') + '</p></div>') + '</div>';
+        box.innerHTML = head + body;
+        box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
+        box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
+        var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
+        var qi = box.querySelector('#q'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n = box.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
       };
       draw();
-    }).catch(function (e) { box.innerHTML = '<div class="card"><h3>Could not load</h3><p>' + esc(e.message) + '</p></div>'; });
+    }).catch(function (e) { box.innerHTML = '<div class="card"><h3>' + (cfg.serverUrl ? 'Could not load' : 'Nothing to show yet') + '</h3><p>' + esc(cfg.serverUrl ? 'The server may be starting up – try again in a minute.' : e.message) + '</p></div>'; });
   };
+  W.stats = function (done) { W.load().then(function (j) { done({ creators: (j.creators || []).length, items: (j.sites || []).length, games: (j.sites || []).filter(function (x) { return x.kind === 'game'; }).length }); }).catch(function () { done(null); }); };
 
   /* account page */
   W.account = function (root) {
     var next = (new URLSearchParams(location.search).get('next') || '').replace(/[^A-Za-z0-9_\-./]/g, ''), mode = 'login';
-    var go = function () { location.href = next && !/^\/|\.\./.test(next) ? next : 'studio/'; };
+    var DEST = { 'studio/': 'studio/', 'explore.html': 'explore.html', 'index.html': './' };   /* only these places – never an address from the link */
+    var go = function () { location.href = Object.prototype.hasOwnProperty.call(DEST, next) ? DEST[next] : 'studio/'; };
     var signedIn = function (j) { root.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto;text-align:center"><div class="ic">👋</div><h2>Hi ' + esc((j.user && (j.user.display || j.user.username)) || '') + '</h2><p>You are signed in. Open the Studio to make websites and games, then share them from the Cloud panel.</p><p><a class="btn primary" href="studio/">Open Studio</a> <a class="btn" href="explore.html">Explore</a></p><p><button class="btn" id="out">Log out</button></p></div>'; el('#out', root).onclick = function () { api('POST', '/api/logout').catch(function () {}).then(function () { setToken(''); location.reload(); }); }; };
     if (!cfg.serverUrl) { root.innerHTML = '<div class="card" style="max-width:520px;margin:30px auto"><h3>Accounts are not connected</h3><p>This website needs a Vextra server for accounts. Whoever runs it: set VEXTRA_SERVER_URL when building (see README → “Run the live website with accounts”). The Studio still works without an account.</p><p><a class="btn primary" href="studio/">Open Studio</a></p></div>'; return; }
     var draw = function (note, ok, step2) {

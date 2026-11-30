@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.0** (see `VERSION`). This policy was last reviewed for 4.9.0.
+Current version: **4.9.1** (see `VERSION`). This policy was last reviewed for 4.9.1.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,12 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.1 notes
+- **Redirect hardening (CodeQL).** Generated pages no longer send visitors to an address taken from the URL; targets come from a fixed list or a fixed prefix plus a segment matched by a strict pattern.
+- **GitHub token.** Kept in the app's secret store, sent only to `api.github.com`, never to a Vextra server or into an exported game. Use a token with the fewest scopes that work (`public_repo`, `workflow`) and revoke it on GitHub if lost.
+- **Ownership proof for GitHub links.** The server registers an external game only after fetching `<page>/vextra.json` and finding your username in it. Only `https` `github.io` addresses are fetched, with no redirects, a 64 KB cap and an 8 second timeout. *Limit:* anyone with write access to the repository can change that file.
+- Explore's creator list shows usernames and counts only, no email or other account data.
 
 ## v4.9.0 notes
 - **No license keys, no signing keys.** The 4.8.0 key and encrypted-page code is gone, so there is no private key to protect or lose. Games rely on the store's (or RevenueCat's) purchase records; the game only calls `window.VXStore` / the RevenueCat plugin if the packaged app provides them. *Limit:* a game runs on the player's device, so a determined person can edit an exported file to skip the check – it is a purchase flow, not copy protection.

@@ -4,6 +4,7 @@
    Environment: PORT, DATA_DIR, PUBLIC_URL, MAX_BODY_MB, ALLOW_REGISTER=0 to close sign-ups, MIN_PASSWORD (6–64, default 8), ADMIN_USERS (comma-separated usernames that may point an app at a different server). */
 'use strict';
 const http = require('http');
+const https = require('https');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -70,6 +71,25 @@ const regChallenges = new Map(); // security-key registration challenges: user -
 setInterval(() => { const now = Date.now(); for (const [k, t] of tickets) if (t.exp < now) tickets.delete(k); for (const [k, t] of regChallenges) if (t.exp < now) regChallenges.delete(k); }, 60e3).unref();
 const needsStep2 = (u) => !!((u.mfa && u.mfa.enabled) || (u.keys && u.keys.length));
 const pwOk = (u, pw) => crypto.timingSafeEqual(Buffer.from(hashPw(String(pw || ''), u.salt), 'hex'), Buffer.from(u.hash, 'hex'));
+/* --- games hosted on the user's own GitHub (Pages): the page must prove it belongs to this account --- */
+function ghPageUrl(v) {
+  let u; try { u = new URL(String(v || '')); } catch { return null; }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port || !/^[a-z0-9][a-z0-9-]{0,38}\.github\.io$/i.test(u.hostname) || u.search || u.hash) return null;
+  if (!/^\/[A-Za-z0-9_.\-\/]{0,200}$/.test(u.pathname) || u.pathname.includes('..') || u.pathname.includes('//')) return null;
+  if (!u.pathname.endsWith('/')) u.pathname += '/'; return u;
+}
+/** reads <page>/vextra.json (https only, no redirects, 64 KB, 8 s) – it must name this Vextra account */
+function ghProof(u, username) {
+  return new Promise((resolve) => {
+    const req = https.get({ hostname: u.hostname, path: u.pathname + 'vextra.json', headers: { 'User-Agent': 'vextra-server', Accept: 'application/json' }, timeout: 8000 }, (r) => {
+      if (r.statusCode !== 200) { r.resume(); return resolve(false); }
+      let n = 0; const parts = []; r.on('data', (c) => { n += c.length; if (n > 65536) { r.destroy(); resolve(false); } else parts.push(c); });
+      r.on('end', () => { try { const j = JSON.parse(Buffer.concat(parts).toString('utf8')); resolve(String(j.vextraUser || '').toLowerCase() === username); } catch { resolve(false); } });
+      r.on('error', () => resolve(false));
+    });
+    req.on('timeout', () => { req.destroy(); resolve(false); }); req.on('error', () => resolve(false));
+  });
+}
 function need(req, res) { const u = authUser(req); if (!u) { fail(res, 401, 'Please sign in'); return null; } return u; }
 function role(p, user) { return p.owner === user ? 'owner' : p.members[user] || null; }
 
@@ -85,12 +105,12 @@ const presence = {}; // pid -> user -> {file, at}
 /* ------------------------------------------------------------------ routes */
 async function api(req, res, url, ip) {
   const m = req.method, p = url.pathname, seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.0', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
+  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.1', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
 
   /* --- hosting (this computer only) --- */
   if (p.startsWith('/api/host')) {
     if (!HOST_.isAdmin(req)) return fail(res, 403, 'Hosting can only be changed from the Vextra app on the computer that runs this server');
-    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.0' });
+    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.1' });
     if (m !== 'POST') return fail(res, 405, 'Use POST');
     const b = await readJson(req);
     try {
@@ -213,7 +233,16 @@ async function api(req, res, url, ip) {
   if (seg[1] === 'publish' && seg[2]) {
     const u = need(req, res); if (!u) return; const slug = seg[2].toLowerCase(); if (!safeSlug(slug)) return fail(res, 400, 'Site name: letters, numbers, - _ . (max 49)'); const key = u.username + '/' + slug;
     if (m === 'PUT') {
-      const b = await readJson(req); const files = b.files || {}; const names = Object.keys(files); if (!names.length) return fail(res, 400, 'Nothing to publish');
+      const b = await readJson(req);
+      if (b.external) {   /* a game or site that lives on the owner's own GitHub Pages: we keep only the link */
+        const eu = ghPageUrl(b.external); if (!eu) return fail(res, 400, 'The address must be a GitHub Pages address (https://NAME.github.io/…)');
+        if (Object.values(store.published).filter((x) => x.user === u.username).length >= 30 && !store.published[key]) return fail(res, 403, 'Site limit reached');
+        if (!(await ghProof(eu, u.username))) return fail(res, 400, 'That page does not say it belongs to you yet (vextra.json with your username). GitHub Pages can take a minute or two after publishing – try again.');
+        store.published[key] = { user: u.username, slug, kind: b.kind === 'site' ? 'site' : 'game', title: String(b.title || slug).slice(0, 80), updated: Date.now(), files: 0, bytes: 0, external: eu.href, source: 'github', gameId: b.gameId ? String(b.gameId).slice(0, 80) : undefined }; dirty('published');
+        fs.rmSync(pubDir(u.username, slug), { recursive: true, force: true });
+        return send(res, 200, { url: eu.href, site: store.published[key] });
+      }
+      const files = b.files || {}; const names = Object.keys(files); if (!names.length) return fail(res, 400, 'Nothing to publish');
       if (names.length > 2000) return fail(res, 413, 'Too many files'); let total = 0; const bufs = {};
       for (const n of names) { const rel = safePath(n); if (!rel) return fail(res, 400, 'Invalid file name: ' + n); const buf = decode(files[n]); if (!buf) return fail(res, 400, 'Invalid content for ' + n); total += buf.length; bufs[rel] = buf; }
       if (total > 80 * 1024 * 1024) return fail(res, 413, 'Site is larger than 80 MB'); if (Object.values(store.published).filter((x) => x.user === u.username).length >= 30 && !store.published[key]) return fail(res, 403, 'Site limit reached');
@@ -255,10 +284,14 @@ async function api(req, res, url, ip) {
     if (m === 'DELETE') { delete store.saves[key]; dirty('saves'); return send(res, 200, { ok: true }); }
   }
   /* auth for games hosted on this server: players sign in against the same account store */
-  if (p === '/api/explore' && m === 'GET') return send(res, 200, { sites: Object.values(store.published).sort((a, b) => b.updated - a.updated).slice(0, 100).map((x) => ({ user: x.user, slug: x.slug, title: x.title, kind: x.kind, updated: x.updated, url: siteUrl(req, x.user, x.slug) })) });
+  if (p === '/api/explore' && m === 'GET') {   /* public: everything that was published, and who made it */
+    const all = Object.values(store.published).sort((a, b) => b.updated - a.updated), me = authUser(req), who = new Map();
+    for (const x of all) { const c = who.get(x.user) || { user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, items: 0, updated: 0 }; c.items++; c.updated = Math.max(c.updated, x.updated); who.set(x.user, c); }
+    return send(res, 200, { me: me ? me.username : null, creators: [...who.values()].sort((a, b) => b.updated - a.updated).slice(0, 200), sites: all.slice(0, 200).map((x) => ({ user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, slug: x.slug, title: x.title, kind: x.kind, updated: x.updated, source: x.source || 'vextra', url: siteUrl(req, x.user, x.slug) })) });
+  }
   return fail(res, 404, 'Not found');
 }
-function siteUrl(req, user, slug) { const hs = HOST_.status(); const base = PUBLIC_URL || (hs.on && hs.url ? String(hs.url).replace(/\/$/, '') : '') || `http://${req.headers.host}`; return `${base}/p/${user}/${slug}/`; }
+function siteUrl(req, user, slug) { const ex = store.published[user + '/' + slug]; if (ex && ex.external) return ex.external; const hs = HOST_.status(); const base = PUBLIC_URL || (hs.on && hs.url ? String(hs.url).replace(/\/$/, '') : '') || `http://${req.headers.host}`; return `${base}/p/${user}/${slug}/`; }
 
 /* ------------------------------------------------------------------ public hosting */
 function serveSite(req, res, url) {

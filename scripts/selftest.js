@@ -249,6 +249,54 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       } catch (e) { ok(false, 'paywall (' + prov + ') server test crashed: ' + e.message); }
       sv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd2, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
     }
+    /* ---- GitHub publishing: game checker + the publish flow against a pretend GitHub ---- */
+    {
+      const GB = require(path.join(ROOT, 'renderer/js/cloud/ghbuild.js')), GHP = require(path.join(ROOT, 'renderer/js/cloud/github.js'));
+      const gd = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-gh-')), mk = (rel, data) => { const q = path.join(gd, 'games', rel); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, data); };
+      mk('good/index.html', '<h1>hi</h1>'); mk('good/vextra.json', JSON.stringify({ title: 'Good <b>game</b>', vextraUser: 'pat' })); mk('good/img/a.png', 'x');
+      mk('evil/index.html', 'x'); mk('evil/vextra.json', '{}'); mk('evil/run.exe', 'MZ'); mk('noindex/vextra.json', '{}'); mk('Bad Name/index.html', 'x');
+      const rep = GB.build(path.join(gd, 'games'), path.join(gd, '_site'));
+      ok(rep.games.length === 1 && rep.games[0].slug === 'good' && rep.games[0].sha256.length === 64 && fs.existsSync(path.join(gd, '_site/good/img/a.png')), 'github games: a good game is built and fingerprinted');
+      ok(rep.skipped.length === 3 && !fs.existsSync(path.join(gd, '_site/evil')) && /exe|type/.test(JSON.stringify(rep.skipped)), 'github games: forbidden file types, missing index.html and bad folder names are skipped');
+      ok(!/<b>game/.test(fs.readFileSync(path.join(gd, '_site/index.html'), 'utf8')) && JSON.parse(fs.readFileSync(path.join(gd, '_site/games.json'), 'utf8')).games.length === 1, 'github games: the gallery page escapes titles and the catalogue is written');
+      fs.rmSync(gd, { recursive: true, force: true });
+      const files = {}, repos = new Set(), calls = [];
+      const hdr = (m) => ({ get: (k) => (k.toLowerCase() === 'x-oauth-scopes' ? m : null) });
+      const fakeFetch = async (url, o) => {
+        o = o || {}; const u = new URL(url), m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null, res = (st, j, scopes) => ({ status: st, headers: hdr(scopes || 'public_repo, workflow'), json: async () => j }); calls.push(m + ' ' + u.pathname);
+        if (u.hostname === 'pat.github.io') { const rel = u.pathname.replace(/^\/vextra-games\//, ''), f = files[rel.replace(/^([^/]+)\/vextra\.json$/, 'games/$1/vextra.json')]; return f ? res(200, JSON.parse(Buffer.from(f.content, 'base64').toString())) : res(404, {}); }
+        if (u.pathname === '/user') return o.headers.Authorization === 'Bearer bad' ? res(401, {}) : res(200, { login: 'Pat' });
+        if (u.pathname === '/repos/Pat/vextra-games' && m === 'GET') return repos.has('x') ? res(200, { private: false, default_branch: 'main' }) : res(404, {});
+        if (u.pathname === '/user/repos') { repos.add('x'); return res(201, { private: false, default_branch: 'main' }); }
+        if (/\/pages$/.test(u.pathname)) return res(m === 'POST' ? 201 : 204, {});
+        const cm = /^\/repos\/Pat\/vextra-games\/contents\/(.+)$/.exec(u.pathname);
+        if (cm) { const rel = decodeURIComponent(cm[1]); if (m === 'GET') return files[rel] ? res(200, files[rel]) : res(404, {}); files[rel] = { content: body.content, sha: 's' + Object.keys(files).length }; return res(201, {}); }
+        return res(500, { message: 'unexpected ' + m + ' ' + u.pathname });
+      };
+      const steps = [], r1 = await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build', onStep: (t) => steps.push(t) });
+      ok(r1.url === 'https://pat.github.io/vextra-games/my-game/' && files['games/my-game/index.html'] && files['.github/workflows/vextra-games.yml'] && files['tools/build-games.js'] && JSON.parse(Buffer.from(files['games/my-game/vextra.json'].content, 'base64').toString()).vextraUser === 'pat', 'github publish: creates the repository, workflow and game, and finds the page online');
+      const before = calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length; await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
+      ok(calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length - before === 1, 'github publish: unchanged files are not committed again (only the details file changes)');
+      let e1 = ''; try { await GHP.publish({ token: 'bad', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e1 = e.message; } ok(/did not accept that token/.test(e1), 'github publish: a wrong token gives a clear message');
+      let e2 = ''; try { await GHP.publish({ token: 'ghp_x', repo: '../x', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e2 = e.message; } ok(/repository name/.test(e2), 'github publish: odd repository names are refused');
+      const noWf = async (u, o) => { const r = await fakeFetch(u, o); if (new URL(u).pathname === '/user') r.headers = hdr('public_repo'); return r; }; let e3 = ''; try { await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: noWf, fast: true, buildScript: '' }); } catch (e) { e3 = e.message; } ok(/workflow/.test(e3), 'github publish: a token without the workflow permission is explained');
+      /* the Vextra server: a GitHub Pages link must be a github.io address and must prove the account; Explore lists creators */
+      const sdv = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-srv-')), pv = 22000 + Math.floor(Math.random() * 900), svv = cp.spawn(process.execPath, [path.join(ROOT, 'server/server.js')], { env: Object.assign({}, process.env, { PORT: String(pv), DATA_DIR: sdv, HOST: '127.0.0.1' }), stdio: 'ignore' });
+      const rq = (m, p2, b, tk) => new Promise((res) => { const d = b ? JSON.stringify(b) : null, r = http.request({ host: '127.0.0.1', port: pv, path: p2, method: m, headers: Object.assign({}, d ? { 'Content-Type': 'application/json' } : {}, tk ? { Authorization: 'Bearer ' + tk } : {}) }, (x) => { let t = ''; x.on('data', (q) => (t += q)); x.on('end', () => { let j = {}; try { j = JSON.parse(t); } catch { /* not json */ } res({ status: x.statusCode, j }); }); }); r.on('error', () => res({ status: 0, j: {} })); if (d) r.write(d); r.end(); });
+      try {
+        for (let i = 0; i < 30; i++) { if ((await rq('GET', '/api/health')).status === 200) break; await new Promise((r) => setTimeout(r, 150)); }
+        const reg = await rq('POST', '/api/register', { username: 'pat', password: 'a-long-password-1', displayName: 'Pat P' }), tk = reg.j.token;
+        const bad = ['http://pat.github.io/x/', 'https://evil.example.com/x/', 'https://pat.github.io:8443/x/', 'https://user:pw@pat.github.io/x/', 'https://pat.github.io/../x/', 'https://pat.github.io/x/?a=1'];
+        const res = []; for (const u of bad) res.push((await rq('PUT', '/api/publish/g1', { external: u, kind: 'game', title: 'G' }, tk)).status);
+        ok(res.every((x) => x === 400), 'server: only plain https GitHub Pages addresses can be linked');
+        const noProof = await rq('PUT', '/api/publish/g1', { external: 'https://pat.github.io/vextra-games/g1/', kind: 'game', title: 'G' }, tk); ok(noProof.status === 400 && /belongs to you/.test(noProof.j.error || ''), 'server: a page that does not name the account is refused');
+        ok((await rq('PUT', '/api/publish/g1', { external: 'https://pat.github.io/vextra-games/g1/' })).status === 401, 'server: linking needs a signed-in account');
+        await rq('PUT', '/api/publish/site1', { kind: 'site', title: 'Mine', files: { 'index.html': Buffer.from('<h1>x</h1>').toString('base64') } }, tk);
+        const ex = await rq('GET', '/api/explore', null, tk); ok(ex.j.me === 'pat' && ex.j.creators.length === 1 && ex.j.creators[0].displayName === 'Pat P' && ex.j.creators[0].items === 1 && ex.j.sites[0].source === 'vextra', 'server: Explore lists who made what and who you are');
+        ok((await rq('GET', '/api/explore')).j.me === null, 'server: Explore is public (signed-out visitors see no “me”)');
+      } catch (e) { ok(false, 'github/explore server test crashed: ' + e.message); }
+      svv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sdv, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
+    }
     /* ---- managed server: one server for web and desktop; only an admin may change it; the address is never shown ---- */
     {
       const vmM = require('vm');
