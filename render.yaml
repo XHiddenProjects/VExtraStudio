@@ -9,6 +9,8 @@ services:
     envVars:
       - key: ALLOW_REGISTER
         value: "1"
+      - key: ADMIN_USERS
+        sync: false   # your username(s), comma-separated: only they can point an app at another server
       - key: PUBLIC_URL
         sync: false   # fill in with the service address once it exists
     disk:

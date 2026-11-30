@@ -249,6 +249,17 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       } catch (e) { ok(false, 'paywall (' + prov + ') server test crashed: ' + e.message); }
       sv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd2, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
     }
+    /* ---- managed server: one server for web and desktop; only an admin may change it; the address is never shown ---- */
+    {
+      const vmM = require('vm');
+      const mkC = (managed, settings) => { const w = { __VX_MANAGED: managed, URL, console, native: {}, localStorage: {} }; w.window = w; w.VX = new Proxy({ app: { settings: Object.assign({}, settings), set(k, v) { this.settings[k] = v; } }, hooks: { run() {} }, emit() {}, on() {}, ui: { toast() {} } }, { get: (t, k) => (k in t ? t[k] : new Proxy(function () {}, { get: () => () => {}, apply: () => {} })) }); vmM.createContext(w); vmM.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/cloud/cloud.js'), 'utf8'), w); return w.VX.cloud; };
+      let C = mkC({ serverUrl: 'https://srv.example.com/' }, { serverUrl: 'http://evil.example:9' });
+      ok(C.managed() && C.base() === 'https://srv.example.com' && C.label() === 'the Vextra server' && !C.isLocal(), 'managed server: everybody uses the configured server, and its address is not shown');
+      C = mkC({ serverUrl: 'https://srv.example.com' }, { adminServerUrl: 'https://other.example.com', adminOk: false }); ok(C.base() === 'https://srv.example.com', 'managed server: a non-admin cannot switch servers');
+      C = mkC({ serverUrl: 'https://srv.example.com' }, { adminServerUrl: 'https://other.example.com', adminOk: true }); ok(C.base() === 'https://other.example.com', 'managed server: an admin can switch servers');
+      C = mkC(null, { serverUrl: 'http://localhost:8787' }); ok(!C.managed() && C.base() === 'http://localhost:8787' && C.isLocal(), 'unmanaged: the normal server setting still works');
+      ok(/ADMIN_USERS/.test(fs.readFileSync(path.join(ROOT, 'server/server.js'), 'utf8')) && fs.readFileSync(path.join(ROOT, 'server/server.js'), 'utf8') === fs.readFileSync(path.join(ROOT, 'src-tauri/resources/server/server.js'), 'utf8'), 'server: ADMIN_USERS marks admins, and the bundled copy is identical');
+    }
     /* ---- catalogue: discounts, tiers, packs, PayPal (against a pretend PayPal), per-item / per-tier page access ---- */
     {
       const PAYM = require(path.join(ROOT, 'renderer/js/game/rt-pay.js'));

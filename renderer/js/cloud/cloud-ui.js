@@ -7,7 +7,7 @@
   const copy = (t) => { navigator.clipboard && navigator.clipboard.writeText(t); VX.ui.toast('Copied', 'ok'); };
   const openUrl = (u) => window.open(u, '_blank');
 
-  U.testConnection = async () => { try { const r = await VX.cloud.request('GET', '/api/health', null, false); VX.ui.toast(`Connected to ${VX.cloud.base()} (v${r.version}${r.register ? '' : ', sign-ups closed'})`, 'ok'); } catch (e) { err(e); } };
+  U.testConnection = async () => { try { const r = await VX.cloud.request('GET', '/api/health', null, false); VX.ui.toast(`Connected to ${VX.cloud.label()} (v${r.version}${r.register ? '' : ', sign-ups closed'})`, 'ok'); } catch (e) { err(e); } };
 
   let authMode = 'login';
   /** Second step of sign-in: ask for an authenticator code, a recovery code or a security key. */
@@ -52,9 +52,9 @@
   U.renderPanel = function (c) {
     const C = VX.cloud;
     const redraw = () => { const body = document.getElementById('side-body'); if (body && c.isConnected) { body.textContent = ''; U.renderPanel(body); } };
-    const stat = h('div', { class: 'tag ' + (C.status === 'online' ? 'ok' : C.status === 'offline' ? 'err' : '') , style: 'margin:6px 4px;display:inline-block' }, C.status === 'online' ? 'Server: ' + C.base() : C.status === 'offline' ? 'Server unreachable: ' + C.base() : 'Checking server…');
+    const stat = h('div', { class: 'tag ' + (C.status === 'online' ? 'ok' : C.status === 'offline' ? 'err' : '') , style: 'margin:6px 4px;display:inline-block' }, C.status === 'online' ? 'Connected to ' + C.label() : C.status === 'offline' ? 'Cannot reach ' + C.label() : 'Checking server…');
     c.append(stat, h('button', { class: 'btn sm ghost', title: 'Change server address', onclick: () => VX.app.openSettings() }, VX.icon('settings', 13)));
-    if (C.status === 'offline') { const sm = h('div', { class: 'form-error hidden', style: 'margin-top:6px' }); const local = C.isLocal(); c.append(h('div', { class: 'card' }, h('p', {}, local ? 'No Vextra server is running on this computer. Start one with a click – it only accepts connections from this computer and keeps its data in the app folder.' : 'Cannot reach ' + C.base() + '. Check the address in Settings, or start a server on this computer.'),
+    if (C.status === 'offline') { const sm = h('div', { class: 'form-error hidden', style: 'margin-top:6px' }); const local = C.isLocal(); c.append(h('div', { class: 'card' }, h('p', {}, local ? 'No Vextra server is running on this computer. Start one with a click – it only accepts connections from this computer and keeps its data in the app folder.' : C.managed() ? 'Cannot reach the server right now. It may be starting up – try again in a minute.' : 'Cannot reach ' + C.base() + '. Check the address in Settings, or start a server on this computer.'),
       h('div', { class: 'row', style: 'display:flex;gap:6px;flex-wrap:wrap' }, local ? h('button', { class: 'btn sm primary', onclick: async (e) => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Starting…'; try { await C.startLocalServer(); redraw(); return; } catch (er) { sm.textContent = er.message; sm.classList.remove('hidden'); } b.disabled = false; b.textContent = '▶ Start local server'; } }, '▶ Start local server') : null, h('button', { class: 'btn sm', onclick: async () => { await C.init(); redraw(); } }, 'Retry')), sm,
       local ? h('label', { class: 'cfgp-check', style: 'display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12px' }, (() => { const i = h('input', { type: 'checkbox' }); i.checked = !!VX.app.settings.autoServer; i.onchange = () => { VX.app.set('autoServer', i.checked); }; return i; })(), 'Start it automatically when Vextra opens') : null)); }
     if (!C.user) {
@@ -126,7 +126,7 @@
   /* ---------- share / collaborate ---------- */
   U.share = async function () {
     const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; } if (!S.root) return VX.ui.toast('Open the project folder you want to share', 'warn');
-    if (!C.link) { if (!(await VX.ui.confirm(`Upload “${VX.path.base(S.root)}” to ${C.base()} so others can join? Everything in the folder (except node_modules and build folders) is synced.`, 'Upload & share'))) return; try { await C.uploadProject(VX.path.base(S.root)); } catch (e) { return err(e); } }
+    if (!C.link) { if (!(await VX.ui.confirm(`Upload “${VX.path.base(S.root)}” to ${C.label()} so others can join? Everything in the folder (except node_modules and build folders) is synced.`, 'Upload & share'))) return; try { await C.uploadProject(VX.path.base(S.root)); } catch (e) { return err(e); } }
     let proj; try { proj = (await C.request('GET', '/api/projects/' + C.link.id)).project; } catch (e) { return err(e); }
     const shared = VX.hostUI && VX.hostUI.ensureShared ? await VX.hostUI.ensureShared() : null;
     const body = h('div', {});

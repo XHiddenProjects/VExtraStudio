@@ -102,6 +102,16 @@ jobs:
       # Signed auto-updater. It is switched on only when BOTH exist: the private key as the secret TAURI_SIGNING_PRIVATE_KEY and the
       # public key in src-tauri/updater/pubkey.txt (made once by `npm run updater:keygen`). Without them the installers are built as
       # before and the log says so – and the action is told not to look for updater signatures ("Signature not found for the updater JSON").
+      - name: fix the server address for this build
+        # Set the repository variable VEXTRA_SERVER_URL (Settings → Secrets and variables → Actions → Variables) so desktop and web share one set of accounts.
+        shell: bash
+        env:
+          VEXTRA_SERVER_URL: ${{ vars.VEXTRA_SERVER_URL }}
+        run: |
+          if [ -n "$VEXTRA_SERVER_URL" ]; then
+            node -e "const u=(process.env.VEXTRA_SERVER_URL||'').trim().replace(/\/+\$/,'');if(!/^https:\/\/[^\s\"'<>]+\$/.test(u)){console.error('VEXTRA_SERVER_URL must be an https address');process.exit(1)}require('fs').writeFileSync('renderer/managed.js','window.__VX_MANAGED = '+JSON.stringify({serverUrl:u})+';\n')"
+          fi
+
       - name: prepare the signed updater
         id: upd
         shell: bash

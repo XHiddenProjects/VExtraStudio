@@ -7,12 +7,19 @@
 
   const C = (VX.cloud = {
     user: null, token: null, status: 'unknown', link: null, online: [], syncing: false, lastSync: 0, error: null,
-    base() { return (VX.app.settings.serverUrl || 'http://localhost:8787').replace(/\/+$/, ''); },
+    /** A site / app build can fix the server (window.__VX_MANAGED = { serverUrl }). Then everybody uses that one server – so web and desktop share accounts –
+     *  and only an admin of that server (ADMIN_USERS on the server) may point the app somewhere else. */
+    managed() { const m = window.__VX_MANAGED; return !!(m && m.serverUrl && /^https?:\/\//i.test(m.serverUrl)); },
+    adminOn() { return !!(VX.app.settings && VX.app.settings.adminOk === true && VX.app.settings.adminServerUrl); },
+    base() { if (C.managed()) return String(C.adminOn() ? VX.app.settings.adminServerUrl : window.__VX_MANAGED.serverUrl).replace(/\/+$/, ''); return (VX.app.settings.serverUrl || 'http://localhost:8787').replace(/\/+$/, ''); },
+    /** what to show people: never the address or port of a managed server */
+    label() { return C.managed() && !C.adminOn() ? 'the Vextra server' : C.base(); },
     /** true when the configured server address is this computer */
-    isLocal() { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(C.base()).hostname); } catch { return false; } },
+    isLocal() { if (C.managed()) return false; try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(C.base()).hostname); } catch { return false; } },
     localPort() { try { return +new URL(C.base()).port || 8787; } catch { return 8787; } },
     /** Starts the Vextra server bundled with the desktop app (no terminal needed). */
     async startLocalServer(quiet) {
+      if (C.managed()) throw new Error('This app uses a managed server – there is nothing to start.');
       if (!window.__TAURI__) throw new Error('Starting the server from here needs the desktop app. In a browser run: npm run server');
       const r = await window.native.server.start(C.localPort()); C._autoTried = true; await C.init(); if (!quiet) VX.ui.toast(r.mode === 'external' ? 'A server was already running – connected' : 'Local server started', 'ok'); return r;
     },
@@ -40,10 +47,12 @@
       await C.init(); return v !== null && !C.olderThan(v, VX.app.version);
     },
     async stopLocalServer() { await window.native.server.stop(); await C.init(); },
+    /** the admin flag comes from the server; without it the admin address is ignored */
+    syncAdmin() { try { const a = !!(C.user && C.user.admin), st = VX.app.settings; if (st && st.adminOk !== a) VX.app.set('adminOk', a); } catch { /* ignore */ } },
     configure() { C.token = null; C.user = null; C.init(); },
     async init() {
       try { C.token = await window.native.secret.get('cloudToken:' + C.base()); } catch { C.token = null; }
-      if (C.token) { try { const r = await C.request('GET', '/api/me'); C.user = r.user; C.status = 'online'; } catch (e) { if (e.status === 401) { C.token = null; await window.native.secret.set('cloudToken:' + C.base(), null); } C.status = e.status ? 'online' : 'offline'; } }
+      if (C.token) { try { const r = await C.request('GET', '/api/me'); C.user = r.user; C.status = 'online'; C.syncAdmin(); } catch (e) { if (e.status === 401) { C.token = null; await window.native.secret.set('cloudToken:' + C.base(), null); } C.status = e.status ? 'online' : 'offline'; } }
       else if (window.__VX_DEMO && !(VX.app.settings && VX.app.settings.serverUrl)) C.status = 'offline'; /* live demo: there is no server to ask */
       else { C.status = (await C.health()) ? 'online' : 'offline'; }
       if (C.status === 'offline' && VX.app.settings.autoServer && C.isLocal() && !C._autoTried) { C._autoTried = true; try { await C.startLocalServer(true); return; } catch { /* the Cloud panel shows the Start button and the reason */ } }
@@ -57,12 +66,12 @@
       let r; try { r = await send(); } catch (e) {
         /* the local server is not running (after an update, a restart or a crash): start the bundled one and try again, so publishing and sharing just work */
         let again = false; if (!path.startsWith('/api/health') && (await C.ensureLocal())) { try { r = await send(); again = true; } catch { /* fall through to the message below */ } }
-        if (!again) { const er = new Error(`Cannot reach the server at ${C.base()}. Is it running? ${C.isLocal() ? (window.__TAURI__ ? 'Vextra tried to start it but could not – see Settings → Cloud, sharing & publishing.' : 'Start it with: npm run server') : ''} (${e.message || e})`.replace(/\s+\(/, ' (')); er.offline = true; throw er; }
+        if (!again) { const er = new Error(`Cannot reach ${C.label()}. ${C.managed() ? 'It may be starting up – try again in a minute.' : 'Is it running?'} ${C.isLocal() ? (window.__TAURI__ ? 'Vextra tried to start it but could not – see Settings → Cloud, sharing & publishing.' : 'Start it with: npm run server') : ''} (${e.message || e})`.replace(/\s+\(/, ' (')); er.offline = true; throw er; }
       }
       let j = {}; try { j = r.body ? JSON.parse(r.body) : {}; } catch { j = { error: r.body }; }
       if (r.status >= 400) { const er = new Error(j.error || 'Server error ' + r.status); er.status = r.status; throw er; } return j;
     },
-    async _session(j) { C.token = j.token; C.user = j.user; C.status = 'online'; await window.native.secret.set('cloudToken:' + C.base(), j.token); VX.emit('cloud'); C.loadLink(); return j.user; },
+    async _session(j) { C.token = j.token; C.user = j.user; C.status = 'online'; C.syncAdmin(); await window.native.secret.set('cloudToken:' + C.base(), j.token); VX.emit('cloud'); C.loadLink(); return j.user; },
     async register(username, password, displayName) { await VX.hooks.run('account.register', { username, password, displayName, server: C.base() }); let invite; for (;;) { try { return C._session(await C.request('POST', '/api/register', { username, password, displayName, invite }, false)); } catch (e) { if (e.status === 403 && /invite code/i.test(e.message) && invite === undefined) { invite = await VX.ui.ask('This server is shared publicly. Enter the invite code from the host:', ''); if (invite) continue; } throw e; } } },
     async login(username, password) {
       await VX.hooks.run('account.login', { username, server: C.base() });

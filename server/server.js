@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Vextra server – accounts, project sync/collaboration, public hosting, leaderboards and cloud saves.
    Zero dependencies (Node 18+).  Usage:  node server/server.js [--port 8787] [--data ./server/data] [--public-url https://example.com]
-   Environment: PORT, DATA_DIR, PUBLIC_URL, MAX_BODY_MB, ALLOW_REGISTER=0 to close sign-ups, MIN_PASSWORD (6–64, default 8). */
+   Environment: PORT, DATA_DIR, PUBLIC_URL, MAX_BODY_MB, ALLOW_REGISTER=0 to close sign-ups, MIN_PASSWORD (6–64, default 8), ADMIN_USERS (comma-separated usernames that may point an app at a different server). */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -62,7 +62,8 @@ setInterval(() => { const now = Date.now(); for (const [k, a] of hits) if (!a.so
 function hashPw(pw, salt) { return crypto.scryptSync(pw, salt, 64).toString('hex'); }
 function newSession(user, ua) { const token = rid(32); store.sessions[sha(token)] = { user, created: Date.now(), ua: String(ua || '').slice(0, 120) }; dirty('sessions'); return token; }
 function authUser(req) { const h = req.headers.authorization || ''; const m = /^Bearer\s+(\S+)/.exec(h); if (!m) return null; const s = store.sessions[sha(m[1])]; if (!s) return null; const u = store.users[s.user]; return u ? u : null; }
-const pub = (u) => ({ id: u.id, username: u.username, displayName: u.display || u.username, created: u.created, mfa: !!(u.mfa && u.mfa.enabled), keys: (u.keys || []).length });
+const ADMINS = new Set(String(process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));   /* who may change which server an app uses */
+const pub = (u) => ({ admin: ADMINS.has(u.username), id: u.id, username: u.username, displayName: u.display || u.username, created: u.created, mfa: !!(u.mfa && u.mfa.enabled), keys: (u.keys || []).length });
 const MFA = require('./mfa');
 const tickets = new Map(); // two-step sign-in tickets: id -> { user, exp, tries, challenge }
 const regChallenges = new Map(); // security-key registration challenges: user -> { challenge, exp }

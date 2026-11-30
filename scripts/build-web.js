@@ -50,11 +50,11 @@ fs.cpSync(path.join(root, 'site'), out, { recursive: true });
 const serverUrl = String(process.env.VEXTRA_SERVER_URL || '').trim().replace(/\/+$/, '');
 if (serverUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(serverUrl)) { console.error('[web] VEXTRA_SERVER_URL must be an http(s) address'); process.exit(1); }
 fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version }, null, 2));
-/* gate.js runs first in the Studio: it points the Studio at the server and (optionally) sends signed-out visitors to the account page */
+/* gate.js runs first in the Studio: it fixes the server for this site (everybody uses the same one, so accounts work on the web and the desktop)
+   and (optionally) sends signed-out visitors to the account page. The address is not written into the user's settings. */
 fs.writeFileSync(path.join(app, 'gate.js'), `(function(){try{var x=new XMLHttpRequest();x.open('GET','../site-config.json',false);x.send();if(x.status!==200)return;var c=JSON.parse(x.responseText);if(!c.serverUrl)return;
-var s={};try{s=JSON.parse(localStorage.getItem('vx-settings')||'{}')||{};}catch(e){}
-if(!s.serverUrl){s.serverUrl=c.serverUrl;try{localStorage.setItem('vx-settings',JSON.stringify(s));}catch(e){}}
-if(c.requireLogin){var k='vx-secret-cloudToken:'+String(s.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account.html?next=studio/');}}catch(e){}})();\n`);
+window.__VX_MANAGED={serverUrl:c.serverUrl};
+if(c.requireLogin){var k='vx-secret-cloudToken:'+String(c.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account.html?next=studio/');}}catch(e){}})();\n`);
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 const size = (p) => fs.readdirSync(p, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(path.join(p, e.name)) : fs.statSync(path.join(p, e.name)).size), 0);

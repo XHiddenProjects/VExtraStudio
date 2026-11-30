@@ -50,7 +50,7 @@ Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* �
 
 ## Run the live website with accounts
 
-GitHub Pages only serves static files, so it cannot run a server. The live site is a **main website** (home, explore, account) with the Studio under `/studio/`. To turn on accounts and sharing, run the Vextra server somewhere (`npm run server`, the included `Dockerfile`, or `render.yaml` on Render), then set the repository variables **`VEXTRA_SERVER_URL`** (its https address) and optionally **`VEXTRA_REQUIRE_LOGIN=1`** (visitors must sign in before the Studio opens) and re-run the *Pages* workflow. Visitors register on the website, are signed in to the Studio automatically, and publish games and sites from the Cloud panel; they appear on *Explore*.
+GitHub Pages only serves static files, so it cannot run a server. The live site is a **main website** (home, explore, account) with the Studio under `/studio/`. To turn on accounts and sharing, run the Vextra server somewhere (`npm run server`, the included `Dockerfile`, or `render.yaml` on Render), then set the repository variables **`VEXTRA_SERVER_URL`** (its https address) and optionally **`VEXTRA_REQUIRE_LOGIN=1`** (visitors must sign in before the Studio opens) and re-run the *Pages* workflow. Set `ADMIN_USERS=yourname` on the server so only you can change which server an app uses; everyone else is fixed to it. Set the same `VEXTRA_SERVER_URL` as a repository variable for the *release-build* workflow and the desktop app uses the same server too – **one account works on the website and the desktop**. Visitors register on the website, are signed in to the Studio automatically, and publish games and sites from the Cloud panel; they appear on *Explore*.
 
 ## Share, collaborate, host
 

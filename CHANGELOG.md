@@ -24,6 +24,8 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Phones:** the site builder has an Add / Page / Edit switch; tabs scroll; touch-sized buttons.
 - **Main website:** the live site's root is now a website (home, explore, accounts); the Studio moved to `/studio/`. Accounts and sharing use a Vextra server (`VEXTRA_SERVER_URL`); `Dockerfile` and `render.yaml` included. Signing in on the website signs you in to the Studio.
 
+- **One managed server for web and desktop:** when the build sets `VEXTRA_SERVER_URL` (website build via the *Pages* workflow, desktop build via the *release-build* workflow), every copy uses that server, so one account works on the website and in the desktop app. The *Start server / npm run server* messages and the server address are no longer shown; only a user listed in the server's `ADMIN_USERS` can point a copy at another server (Settings ▸ Server address (admin)).
+
 ### Fixed
 - **Links did nothing in the browser / "blocked" error:** the opener only allowed one address; any http(s) link now opens.
 - **The desktop build failed on every platform** (Windows, macOS, Linux) because of a Rust compile error in the 4.8.0 integration code (a progress callback changed a variable it was only allowed to read). The app now compiles cleanly and its tests pass.
