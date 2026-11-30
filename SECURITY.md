@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.1** (see `VERSION`). This policy was last reviewed for 4.9.1.
+Current version: **4.9.2** (see `VERSION`). This policy was last reviewed for 4.9.2.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.2 notes
+- **Deleting from GitHub** uses your token only against `api.github.com`, only inside `games/<name>/` of the repository named in the game's own link, and only when the token belongs to the account that owns it. Nothing is deleted anywhere else.
+- **Tokens.** Prefer a fine-grained token limited to the one repository (Contents, Pages, Workflows, and Administration only if Vextra must create it). Tokens stay in the app's secret store.
+- **Explore reads public GitHub data.** Games found through the `vextra-games` topic are listed only from `https://<account>.github.io/…` addresses, titles are escaped, and anyone can add that topic to a repository, so treat those entries as unverified (they carry no “verified owner” mark, unlike games published through a Vextra account). The list is cached in the browser (public data only).
+- **Mobile builds.** Signing keys and Apple certificates are read only from GitHub Actions secrets, written to the runner's temporary folder and never to the repository or the release. Without a key the Android APK is debug-signed: fine for trying the app, not for distribution. Phone apps do not include the desktop helpers (local server, PHP, AI singer, Blender).
+- **Server address variable.** A non-https or localhost `VEXTRA_SERVER_URL` is ignored in public builds instead of being baked into them.
 
 ## v4.9.1 notes
 - **Redirect hardening (CodeQL).** Generated pages no longer send visitors to an address taken from the URL; targets come from a fixed list or a fixed prefix plus a segment matched by a strict pattern.

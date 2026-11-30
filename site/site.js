@@ -25,8 +25,55 @@
   };
 
   /* explore: everything people published, who made it, and what is yours */
-  var cache = null;
-  W.load = function () { if (!cfg.serverUrl) return Promise.reject(new Error('This website is not connected to a Vextra server yet.')); return cache || (cache = api('GET', '/api/explore').catch(function (e) { cache = null; throw e; })); };
+  var cache = null, CK = 'vx-explore-cache';
+  var timeout = function (ms) { return new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); }); };
+  var getJSON = function (url, ms) { return Promise.race([fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }), timeout(ms || 8000)]); };
+  var lsGet = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+  var lsSet = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
+  /* games that live on people's own GitHub: found through the "vextra-games" topic, read from each repository's published games.json. No Vextra server is needed. */
+  var fromGitHub = function () {
+    var c = lsGet('vx-gh-cache'); if (c && c.t > Date.now() - 10 * 60e3 && c.sites) return Promise.resolve(c.sites);
+    return getJSON('https://api.github.com/search/repositories?q=topic:vextra-games&sort=updated&per_page=30', 8000).then(function (r) {
+      return Promise.all((r.items || []).slice(0, 30).map(function (repo) {
+        var own = String((repo.owner && repo.owner.login) || ''), name = String(repo.name || '');
+        if (!/^[A-Za-z0-9-]{1,39}$/.test(own) || !/^[A-Za-z0-9._-]{1,100}$/.test(name)) return [];
+        var root = 'https://' + own.toLowerCase() + '.github.io/' + (name.toLowerCase() === own.toLowerCase() + '.github.io' ? '' : name + '/');
+        return getJSON(root + 'games.json', 6000).then(function (j) {
+          return (Array.isArray(j.games) ? j.games : []).filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')); }).map(function (g) {
+            var by = /^[A-Za-z0-9_.-]{1,40}$/.test(String(g.vextraUser || '')) ? String(g.vextraUser) : own;
+            return { user: by.toLowerCase(), displayName: by, slug: g.slug, kind: 'game', title: String(g.title || g.slug).slice(0, 80), url: root + g.slug + '/', updated: Number(g.updated) || 0, source: 'github' };
+          });
+        }).catch(function () { return []; });
+      }));
+    }).then(function (lists) { var all = [].concat.apply([], lists).sort(function (a, b) { return b.updated - a.updated; }); lsSet('vx-gh-cache', { t: Date.now(), sites: all }); return all; });
+  };
+  var withCreators = function (sites) {
+    var m = {}; sites.forEach(function (x) { var c = m[x.user] || (m[x.user] = { user: x.user, displayName: x.displayName || x.user, items: 0 }); c.items++; });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.count - a.count; });
+  };
+  var serverUsable = function () {
+    if (!cfg.serverUrl) return false;
+    /* a secure page (GitHub Pages) cannot call a plain-http server, and "localhost" is the visitor's own device – do not even try */
+    if (location.protocol === 'https:' && !/^https:/i.test(cfg.serverUrl)) return false;
+    return true;
+  };
+  /* Always answers. Order: the server (fresh) → what the server said last time → games found on GitHub. j.note says which one you are looking at. */
+  W.load = function () {
+    if (cache) return cache;
+    var gh = function (note) { return fromGitHub().then(function (sites) { return { sites: sites, creators: withCreators(sites), me: '', offline: true, note: note }; }).catch(function () { return null; }); };
+    var viaServer = serverUsable() ? Promise.race([api('GET', '/api/explore'), timeout(10000)]).then(function (j) { lsSet(CK, { t: Date.now(), sites: j.sites || [], creators: j.creators || [] }); return j; }) : Promise.reject(new Error('no server'));
+    cache = viaServer.catch(function (e) {
+      if (e && e.status === 401) { setToken(''); }
+      var old = lsGet(CK);
+      return gh('Showing games found on GitHub.').then(function (g) {
+        var have = (old && old.sites) || [];
+        if (g && g.sites.length) { var seen = {}; have.forEach(function (x) { seen[x.url] = 1; }); g.sites.forEach(function (x) { if (!seen[x.url]) have.push(x); }); }
+        if (have.length) return { sites: have, creators: withCreators(have), me: '', offline: true, note: cfg.serverUrl ? 'Showing the latest list we could load. Sign-in and live updates are paused – try again in a moment.' : 'Showing games found on GitHub.' };
+        return { sites: [], creators: [], me: '', offline: true, empty: true, note: '' };
+      });
+    });
+    return cache;
+  };
   var card = function (x, me) {
     var u = /^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#', mine = me && x.user === me;
     return '<a class="card item" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><div class="thumb ' + (x.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (x.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.displayName || x.user) + (mine ? ' <span class="tag you">You</span>' : '') + '</p><p class="meta">' + (x.kind === 'game' ? 'Game' : 'Website') + (x.source === 'github' ? ' · hosted on GitHub' : '') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + '</p></div></a>';
@@ -35,6 +82,8 @@
     opt = opt || {}; box.innerHTML = '<p class="sub">Loading…</p>';
     W.load().then(function (j) {
       var all = j.sites || [], me = j.me, kind = 'all', who = opt.user || '', q = '';
+      var note = j.note ? '<p class="sub" role="status">' + esc(j.note) + ' <button class="btn small" data-retry>Refresh</button></p>' : '';
+      var wireRetry = function () { var r = box.querySelector('[data-retry]'); if (r) r.onclick = function () { cache = null; W.explore(box, opt); }; };
       if (opt.limit) { box.innerHTML = '<div class="grid">' + (all.slice(0, opt.limit).map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>Nothing here yet – be the first to share something from the Studio.</p></div>') + '</div>'; return; }
       var chips = [['all', 'Everything'], ['game', 'Games'], ['site', 'Websites']].concat(me ? [['mine', 'My creations']] : []).concat([['people', 'People']]);
       var draw = function () {
@@ -46,14 +95,14 @@
           var cs = (j.creators || []).filter(function (c) { return !q || (c.user + ' ' + c.displayName).toLowerCase().indexOf(q) >= 0; });
           body = '<div class="grid">' + (cs.map(function (c) { return '<button class="card person" data-user="' + esc(c.user) + '"><div class="avatar" aria-hidden="true">' + esc((c.displayName || c.user).charAt(0).toUpperCase()) + '</div><div><h3>' + esc(c.displayName) + (c.user === me ? ' <span class="tag you">You</span>' : '') + '</h3><p>@' + esc(c.user) + ' · ' + c.items + ' creation' + (c.items === 1 ? '' : 's') + '</p></div></button>'; }).join('') || '<div class="card"><p>No creators yet.</p></div>') + '</div><p class="sub" style="margin-top:12px">People appear here once they have published something.</p>';
         } else body = '<div class="grid">' + (list.map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>' + (kind === 'mine' ? 'You have not published anything yet. Open the Studio and use Cloud ▸ Publish.' : 'Nothing found.') + '</p></div>') + '</div>';
-        box.innerHTML = head + body;
+        box.innerHTML = note + head + body;
         box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
         box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
-        var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
+        wireRetry(); var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
         var qi = box.querySelector('#q'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n = box.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
       };
       draw();
-    }).catch(function (e) { box.innerHTML = '<div class="card"><h3>' + (cfg.serverUrl ? 'Could not load' : 'Nothing to show yet') + '</h3><p>' + esc(cfg.serverUrl ? 'The server may be starting up – try again in a minute.' : e.message) + '</p></div>'; });
+    }).catch(function () { box.innerHTML = '<div class="card"><h3>Nothing to show right now</h3><p>The list could not be loaded. Check your connection and try again.</p><p><button class="btn small" data-retry>Try again</button></p></div>'; var r = box.querySelector('[data-retry]'); if (r) r.onclick = function () { cache = null; W.explore(box, opt); }; });
   };
   W.stats = function (done) { W.load().then(function (j) { done({ creators: (j.creators || []).length, items: (j.sites || []).length, games: (j.sites || []).filter(function (x) { return x.kind === 'game'; }).length }); }).catch(function () { done(null); }); };
 

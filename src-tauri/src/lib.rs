@@ -20,6 +20,7 @@ use tauri::{
     AppHandle, Emitter, Manager,
 };
 use tauri_plugin_dialog::DialogExt;
+#[cfg(desktop)]
 use tauri_plugin_updater::UpdaterExt;
 
 mod blender;
@@ -489,7 +490,8 @@ const UPDATER_PUBKEY: &str = include_str!("../updater/pubkey.txt");
 /// `latest.json` is attached to every GitHub release by the release workflow (tauri-action).
 const UPDATER_ENDPOINT: &str = "https://github.com/XHiddenProjects/VExtraStudio/releases/latest/download/latest.json";
 
-#[derive(Default)]
+#[cfg_attr(desktop, derive(Default))]
+#[cfg(desktop)]
 struct UpdaterState(Mutex<Option<tauri_plugin_updater::Update>>);
 
 fn updater_key() -> Option<String> {
@@ -514,6 +516,7 @@ struct UpdateInfo {
 }
 
 /// Asks GitHub whether a newer signed version exists. Nothing is downloaded or installed.
+#[cfg(desktop)]
 #[tauri::command]
 async fn updater_check(app: AppHandle, state: tauri::State<'_, UpdaterState>) -> Res<UpdateInfo> {
     let current = app.package_info().version.to_string();
@@ -570,8 +573,21 @@ fn snapshot_user_data(app: &AppHandle) -> Res<()> {
     Ok(())
 }
 
+/// Phones and tablets: there is no in-app updater. The app is updated by installing the new file (Android) or through TestFlight / the App Store (iOS).
+#[cfg(mobile)]
+#[tauri::command]
+async fn updater_check(app: AppHandle) -> Res<UpdateInfo> {
+    Ok(UpdateInfo { enabled: false, available: false, current: app.package_info().version.to_string(), version: None, notes: None, date: None, reason: Some("On phones the app is updated by installing the new version (Android) or through TestFlight / the App Store (iOS).".to_string()) })
+}
+#[cfg(mobile)]
+#[tauri::command]
+async fn updater_install() -> Res<()> {
+    Err("Updates are installed from the store on phones.".to_string())
+}
+
 /// Downloads the update found by `updater_check`, checks its signature and installs it. Progress: event `updater:progress` { done, total }.
 /// Windows: the installer starts and the app exits by itself. macOS / Linux: call `app_restart` afterwards.
+#[cfg(desktop)]
 #[tauri::command]
 async fn updater_install(app: AppHandle, state: tauri::State<'_, UpdaterState>) -> Res<()> {
     let update = state.0.lock().map_err(err)?.clone().ok_or_else(|| "Check for updates first.".to_string())?;
@@ -1066,6 +1082,7 @@ async fn term_write(state: tauri::State<'_, RunState>, id: u32, text: String) ->
 
 /* ---------------------------------------------------------------- menu & entry point */
 
+#[cfg(desktop)]
 fn build_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
     let item = |id: &str, label: &str| MenuItemBuilder::with_id(id, label).build(app);
     let file = SubmenuBuilder::new(app, "File")
@@ -2019,7 +2036,7 @@ fn blender_launch(app: AppHandle, path: String) -> Res<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let launch: Vec<String> = std::env::args().skip(1).filter(|a| is_launch_file(a)).collect();
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(LaunchFiles(Mutex::new(launch)))
         .manage(PhpState::default())
         .manage(ServeState::default())
@@ -2043,12 +2060,16 @@ pub fn run() {
                 }
             }
         })
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .manage(UpdaterState::default())
+        .plugin(tauri_plugin_dialog::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build()).manage(UpdaterState::default());
+    let app = builder
         .setup(|app| {
-            let menu = build_menu(app.handle())?;
-            app.set_menu(menu)?;
+            #[cfg(desktop)]
+            {
+                let menu = build_menu(app.handle())?;
+                app.set_menu(menu)?;
+            }
             {
                 /* after an update, an installed AI singer gets the newer bridge (cheap; the big downloads stay) */
                 let h = app.handle().clone();
@@ -2061,6 +2082,7 @@ pub fn run() {
                     }
                 });
             }
+            #[cfg(desktop)]
             app.on_menu_event(|app, event| {
                 let _ = app.emit("menu:action", event.id().0.clone());
             });

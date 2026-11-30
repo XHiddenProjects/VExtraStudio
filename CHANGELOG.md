@@ -2,7 +2,22 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.1] — current
+## [4.9.2] — current
+
+### Added
+- **Phone and tablet apps.** A new workflow, `release-mobile`, builds the Android app (`.apk`, plus an `.aab` when a signing key is set) and the iOS app (`.ipa`) and attaches them to the release, next to the desktop installers. Android works without any secrets (debug-signed APK). iOS needs an Apple Developer account and four secrets; without them the iOS job says so and skips. Phones get no bundled server, PHP, AI singer or Blender (they are desktop programs), and update through the store or by installing the new file.
+- **Unpublish deletes from GitHub.** Unpublishing a game that is kept on your GitHub now deletes its `games/<name>/` folder from your repository (one commit; GitHub then rebuilds the site) as well as removing it from Explore. If GitHub cannot be reached you can still remove it from Explore only.
+- **Both kinds of GitHub token.** Classic tokens (`ghp_…`) and fine-grained tokens (`github_pat_…`) both work. When a fine-grained token lacks a permission the message names it (Contents, Pages, Workflows, Administration).
+- **Explore finds GitHub games without a server.** Repositories made by *Publish to GitHub* carry the topic `vextra-games`; Explore reads their `games.json` straight from GitHub Pages.
+
+### Fixed
+- **Release build no longer fails when `VEXTRA_SERVER_URL` is set to something that is not a public https address** (for example `http://localhost:8787`). It is ignored with a warning, and the website build does the same. A real https address still locks the server.
+- **Explore never shows “could not fetch server”.** If the server is slow, asleep or unreachable (or the page is https and the server is plain http), Explore shows the last list it loaded, plus games found on GitHub, with a Refresh button. Only when nothing can be loaded at all does it say so, in plain words, with Try again.
+
+### Notes
+- The mobile workflow and the GitHub unpublish/token changes have not been run against real GitHub, Android or Apple. The desktop build and the self-tests pass.
+
+## [4.9.1]
 
 ### Fixed
 - Rust warning "function `path_of` is never used" on Windows: the helper is now compiled only on Linux, where it is used.

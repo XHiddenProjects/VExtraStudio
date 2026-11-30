@@ -4,7 +4,7 @@
  * VXGitHub.publish(opts, deps) – deps.fetch is injected so this runs the same in the app and in tests. */
 (function (root) {
   'use strict';
-  const API = 'https://api.github.com';
+  const API = 'https://api.github.com', TOPIC = 'vextra-games';
   const WORKFLOW = `# Put here by Vextra Studio. When a game under games/ changes, it is checked and published to GitHub Pages.
 name: Publish games
 on:
@@ -53,6 +53,11 @@ jobs:
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const nice = (res, what) => { const m = res.json && res.json.message ? ' – ' + String(res.json.message).slice(0, 160) : ''; return new Error(what + ' (GitHub said ' + res.status + m + ')'); };
 
+  /** "classic" (ghp_…), "fine-grained" (github_pat_…) or "unknown" */
+  const tokenKind = (t) => (/^github_pat_/.test(String(t || '').trim()) ? 'fine-grained' : /^gh[pousr]_/.test(String(t || '').trim()) ? 'classic' : 'unknown');
+  const FINE = 'Fine-grained token: choose the repository (or “All repositories”) and give it Contents, Pages and Workflows (read and write) plus Administration (read and write) if Vextra has to create the repository. If creating fails, create an empty public repository on GitHub first and use its name.';
+  const denied = (res, token, what, need) => { const e = nice(res, what); if (res.status === 403 || res.status === 404) e.message += tokenKind(token) === 'fine-grained' ? '. This token may be missing the “' + need + '” permission. ' + FINE : '. Check that the token has the “' + (need === 'Workflows' ? 'workflow' : 'public_repo') + '” scope.'; return e; };
+
   async function call(f, token, method, path, body) {
     const r = await f(API + path, { method, headers: Object.assign({ Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
     let json = null; try { json = await r.json(); } catch { /* empty body */ }
@@ -63,7 +68,7 @@ jobs:
     const p = '/repos/' + o.owner + '/' + o.repo + '/contents/' + rel.split('/').map(encodeURIComponent).join('/'), want = b64(data), cur = await call(f, token, 'GET', p);
     if (cur.ok && cur.json && String(cur.json.content || '').replace(/\s/g, '') === want) return false;
     const r = await call(f, token, 'PUT', p, { message, content: want, sha: cur.ok && cur.json ? cur.json.sha : undefined });
-    if (!r.ok) throw nice(r, 'Could not save ' + rel); return true;
+    if (!r.ok) throw (/^\.github\//.test(rel) ? denied(r, token, 'Could not save ' + rel, 'Workflows') : denied(r, token, 'Could not save ' + rel, 'Contents')); return true;
   }
 
   async function publish(o, deps) {
@@ -76,13 +81,15 @@ jobs:
     if (scopes !== null && scopes !== undefined && !/(^|,\s*)workflow(,|$)/.test(scopes)) throw new Error('The token needs the “workflow” permission (scope) so Vextra can add the publishing workflow.');
     const ctx = { owner, repo };
     step('Looking for your repository “' + repo + '”…'); let rr = await call(f, token, 'GET', '/repos/' + owner + '/' + repo);
-    if (rr.status === 404) { step('Creating the repository “' + repo + '”…'); rr = await call(f, token, 'POST', '/user/repos', { name: repo, description: 'Games made with Vextra Studio', private: false, auto_init: true, has_issues: false, has_wiki: false }); if (!rr.ok) throw nice(rr, 'Could not create the repository'); await sleep(deps.fast ? 0 : 1500); }
+    if (rr.status === 404) { step('Creating the repository “' + repo + '”…'); rr = await call(f, token, 'POST', '/user/repos', { name: repo, description: 'Games made with Vextra Studio', private: false, auto_init: true, has_issues: false, has_wiki: false }); if (!rr.ok) throw denied(rr, token, 'Could not create the repository', 'Administration'); await sleep(deps.fast ? 0 : 1500); }
     else if (!rr.ok) throw nice(rr, 'Could not open the repository');
     if (rr.json && rr.json.private) throw new Error('The repository “' + repo + '” is private. GitHub Pages needs a public repository (or a paid plan). Make it public or choose another name.');
     const branch = (rr.json && rr.json.default_branch) || 'main';
     step('Turning on GitHub Pages…'); const pg = await call(f, token, 'POST', '/repos/' + owner + '/' + repo + '/pages', { build_type: 'workflow' });
-    if (!pg.ok && pg.status !== 409 && pg.status !== 422) throw nice(pg, 'Could not turn on GitHub Pages');
+    if (!pg.ok && pg.status !== 409 && pg.status !== 422) throw denied(pg, token, 'Could not turn on GitHub Pages', 'Pages');
     if (pg.status === 409 || pg.status === 422) await call(f, token, 'PUT', '/repos/' + owner + '/' + repo + '/pages', { build_type: 'workflow' });
+    /* the topic lets the website's Explore find games straight from GitHub, even when no Vextra server is reachable */
+    try { const tp = await call(f, token, 'GET', '/repos/' + owner + '/' + repo + '/topics'), have = tp.ok && tp.json && Array.isArray(tp.json.names) ? tp.json.names : []; if (!have.includes(TOPIC)) await call(f, token, 'PUT', '/repos/' + owner + '/' + repo + '/topics', { names: have.concat(TOPIC).slice(0, 20) }); } catch { /* optional */ }
     step('Saving the publishing workflow…');
     await put(f, token, ctx, 'tools/build-games.js', deps.buildScript, 'Vextra: game checker');
     await put(f, token, ctx, '.github/workflows/vextra-games.yml', WORKFLOW, 'Vextra: publishing workflow');
@@ -100,6 +107,40 @@ jobs:
     }
     const e = new Error('Your game was saved to GitHub, but the page is not online yet. GitHub can take a few minutes – open the repository’s Actions tab to watch it, then press Publish again.'); e.saved = { url, owner, repo, slug }; throw e;
   }
-  const api = { publish, slugOf, repoOk, WORKFLOW, b64 };
+  /** https://OWNER.github.io/REPO/SLUG/  →  { owner, repo, slug }   (null when it is not a game page made by publish()) */
+  function parseUrl(u) {
+    let x; try { x = new URL(String(u)); } catch { return null; }
+    const m = /^([a-z0-9-]+)\.github\.io$/i.exec(x.hostname); if (x.protocol !== 'https:' || !m) return null;
+    const seg = x.pathname.split('/').filter(Boolean), owner = m[1];
+    if (seg.length === 1) return { owner, repo: owner + '.github.io', slug: seg[0] };
+    if (seg.length === 2) return { owner, repo: seg[0], slug: seg[1] };
+    return null;
+  }
+  /** deletes games/<slug>/ from the repository in ONE commit (the workflow then republishes the site without it). Already gone = fine. */
+  async function remove(o, deps) {
+    const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), slug = slugOf(o.slug), repo = String(o.repo || '').trim();
+    if (!token) throw new Error('Paste your GitHub token first.'); if (!repoOk(repo)) throw new Error('Unknown repository.');
+    step('Checking your GitHub account…'); const me = await call(f, token, 'GET', '/user');
+    if (me.status === 401) throw new Error('GitHub did not accept that token.'); if (!me.ok) throw nice(me, 'Could not reach GitHub');
+    const owner = me.json.login; if (o.owner && String(o.owner).toLowerCase() !== owner.toLowerCase()) throw new Error('This game is in the GitHub account “' + o.owner + '”, but the token belongs to “' + owner + '”.');
+    const rr = await call(f, token, 'GET', '/repos/' + owner + '/' + repo); if (rr.status === 404) return { removed: 0, owner, repo, slug }; if (!rr.ok) throw denied(rr, token, 'Could not open the repository', 'Contents');
+    const branch = rr.json.default_branch || 'main', root = '/repos/' + owner + '/' + repo;
+    step('Finding the files of “' + slug + '”…'); const paths = [];
+    const walk = async (dir, depth) => {
+      const r = await call(f, token, 'GET', root + '/contents/' + dir.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(branch));
+      if (r.status === 404) return; if (!r.ok) throw denied(r, token, 'Could not list ' + dir, 'Contents');
+      for (const e of Array.isArray(r.json) ? r.json : []) { if (e.type === 'dir' && depth < 12) await walk(e.path, depth + 1); else if (e.type === 'file' || e.type === 'symlink' || e.type === 'submodule') paths.push(e.path); }
+    };
+    await walk('games/' + slug, 0);
+    if (!paths.length) return { removed: 0, owner, repo, slug };
+    step('Deleting ' + paths.length + ' file' + (paths.length === 1 ? '' : 's') + '…');
+    const ref = await call(f, token, 'GET', root + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw denied(ref, token, 'Could not read the branch', 'Contents');
+    const cm = await call(f, token, 'GET', root + '/git/commits/' + ref.json.object.sha); if (!cm.ok) throw nice(cm, 'Could not read the last commit');
+    const tr = await call(f, token, 'POST', root + '/git/trees', { base_tree: cm.json.tree.sha, tree: paths.map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null })) }); if (!tr.ok) throw denied(tr, token, 'Could not prepare the deletion', 'Contents');
+    const nc = await call(f, token, 'POST', root + '/git/commits', { message: 'Vextra: remove ' + slug, tree: tr.json.sha, parents: [ref.json.object.sha] }); if (!nc.ok) throw denied(nc, token, 'Could not save the deletion', 'Contents');
+    const up = await call(f, token, 'PATCH', root + '/git/refs/heads/' + encodeURIComponent(branch), { sha: nc.json.sha }); if (!up.ok) throw denied(up, token, 'Could not update the branch', 'Contents');
+    return { removed: paths.length, owner, repo, slug };
+  }
+  const api = { publish, remove, parseUrl, tokenKind, slugOf, repoOk, WORKFLOW, b64, TOPIC };
   root.VXGitHub = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

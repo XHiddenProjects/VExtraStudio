@@ -1,0 +1,177 @@
+# Builds the phone/tablet apps and attaches them to a GitHub Release.
+#   • Android → an .apk (and an .aab for Google Play when you add a signing key)
+#   • iOS     → an .ipa, ONLY when your Apple Developer secrets are set (Apple does not allow installing unsigned apps)
+# Publish a release and both start by themselves. Or run it by hand (Actions tab) with the numeric Release ID.
+#
+# Optional secrets (Settings → Secrets and variables → Actions → Repository secrets):
+#   Android release signing:  ANDROID_KEYSTORE_BASE64  ANDROID_KEYSTORE_PASSWORD  ANDROID_KEY_ALIAS  ANDROID_KEY_PASSWORD
+#       (without them the Android job still produces a working, debug-signed APK; it installs fine but cannot go on Google Play and is
+#        signed with a different key every build, so Android will not let it update an installed copy – uninstall first)
+#   iOS:  IOS_CERTIFICATE (the .p12 as base64)  IOS_CERTIFICATE_PASSWORD  IOS_PROVISION_PROFILE (.mobileprovision as base64)  APPLE_DEVELOPMENT_TEAM
+#       and optionally IOS_EXPORT_METHOD = debugging | release-testing | app-store-connect   (default: release-testing = Ad Hoc)
+name: release-mobile
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_id:
+        description: 'GitHub Release ID to attach assets to (a number, not the tag name)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-mobile-${{ github.event.release.id || inputs.release_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.r.outputs.tag }}
+    steps:
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ github.event.release.id || inputs.release_id }}
+        run: |
+          if ! [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]; then echo "::error::Release ID must be a number (got '$RELEASE_ID')"; exit 1; fi
+          echo "tag=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq .tag_name)" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VEXTRA_SERVER_URL: ${{ vars.VEXTRA_SERVER_URL }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - name: install the Android NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: npm ci
+      - name: fix the server address for this build
+        run: node scripts/write-managed.js
+      - name: create the Android project
+        run: npx tauri android init --ci
+      - name: sign the release build (only when the signing secrets exist)
+        id: sign
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KKP: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$KSP" ] && [ -n "$KA" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/vextra.jks"
+            printf 'keyAlias=%s\nkeyPassword=%s\nstorePassword=%s\nstoreFile=%s\n' "$KA" "${KKP:-$KSP}" "$KSP" "$RUNNER_TEMP/vextra.jks" > src-tauri/gen/android/keystore.properties
+            if node scripts/android-signing.js; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "enabled=false" >> "$GITHUB_OUTPUT"; echo "::warning title=Android signing not applied::The generated Gradle file looked different than expected. Building the debug-signed APK instead."; fi
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Android: debug-signed APK::No signing secrets, so the APK is signed with a temporary debug key. It installs on phones, but not on Google Play."
+          fi
+      - name: build the APK (all phone CPUs)
+        run: |
+          if [ "${{ steps.sign.outputs.enabled }}" = "true" ]; then npx tauri android build --apk --aab; else npx tauri android build --apk --debug; fi
+      - name: attach to the release
+        run: |
+          mkdir out
+          i=0; for f in $(find src-tauri/gen/android/app/build/outputs -name '*.apk' -o -name '*.aab' | sort); do
+            ext="${f##*.}"; kind=$([ "${{ steps.sign.outputs.enabled }}" = "true" ] && echo release || echo debug)
+            i=$((i+1)); cp "$f" "out/Vextra-Studio-${TAG}-android-${kind}$([ $i -gt 1 ] && echo -$i).${ext}"
+          done
+          ls -l out; test -n "$(ls out)" || { echo "::error::No APK was produced"; exit 1; }
+          (cd out && sha256sum * > SHA256SUMS-android.txt)
+          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
+
+  ios:
+    needs: prepare
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      VEXTRA_SERVER_URL: ${{ vars.VEXTRA_SERVER_URL }}
+      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+    steps:
+      - name: are the Apple secrets there?
+        id: have
+        env:
+          C: ${{ secrets.IOS_CERTIFICATE }}
+          P: ${{ secrets.IOS_PROVISION_PROFILE }}
+        run: |
+          if [ -n "$C" ] && [ -n "$P" ] && [ -n "$APPLE_DEVELOPMENT_TEAM" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning title=iOS app not built::Apple only lets signed apps run on iPhones. Add IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_PROVISION_PROFILE and APPLE_DEVELOPMENT_TEAM (needs an Apple Developer account) to build the .ipa. Until then, on iPhone open the website and use Share → Add to Home Screen."; fi
+      - uses: actions/checkout@v7
+        if: steps.have.outputs.ok == 'true'
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+      - uses: actions/setup-node@v7
+        if: steps.have.outputs.ok == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.have.outputs.ok == 'true'
+        with:
+          targets: aarch64-apple-ios
+      - uses: swatinem/rust-cache@v2
+        if: steps.have.outputs.ok == 'true'
+        with:
+          workspaces: src-tauri -> target
+      - name: install, import the certificate and profile
+        if: steps.have.outputs.ok == 'true'
+        env:
+          C: ${{ secrets.IOS_CERTIFICATE }}
+          CP: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          P: ${{ secrets.IOS_PROVISION_PROFILE }}
+        run: |
+          npm ci
+          node scripts/write-managed.js
+          KC="$RUNNER_TEMP/vextra.keychain-db"; PW=$(uuidgen)
+          security create-keychain -p "$PW" "$KC"; security set-keychain-settings -lut 21600 "$KC"; security unlock-keychain -p "$PW" "$KC"
+          echo "$C" | base64 -d > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CP" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PW" "$KC" >/dev/null
+          security list-keychain -d user -s "$KC" login.keychain
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$P" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/vextra.mobileprovision"
+          rm -f "$RUNNER_TEMP/cert.p12"
+      - name: create the iOS project and build the .ipa
+        if: steps.have.outputs.ok == 'true'
+        env:
+          METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+        run: |
+          npx tauri ios init --ci
+          npx tauri ios build --export-method "${METHOD:-release-testing}"
+      - name: attach to the release
+        if: steps.have.outputs.ok == 'true'
+        run: |
+          mkdir out; f=$(find src-tauri/gen/apple -name '*.ipa' | head -1); test -n "$f" || { echo "::error::No .ipa was produced"; exit 1; }
+          cp "$f" "out/Vextra-Studio-${TAG}-ios.ipa"; (cd out && shasum -a 256 * > SHA256SUMS-ios.txt)
+          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber

@@ -275,11 +275,44 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       };
       const steps = [], r1 = await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build', onStep: (t) => steps.push(t) });
       ok(r1.url === 'https://pat.github.io/vextra-games/my-game/' && files['games/my-game/index.html'] && files['.github/workflows/vextra-games.yml'] && files['tools/build-games.js'] && JSON.parse(Buffer.from(files['games/my-game/vextra.json'].content, 'base64').toString()).vextraUser === 'pat', 'github publish: creates the repository, workflow and game, and finds the page online');
-      const before = calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length; await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
+      const before = calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length; await new Promise((r) => setTimeout(r, 15)); await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
       ok(calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length - before === 1, 'github publish: unchanged files are not committed again (only the details file changes)');
       let e1 = ''; try { await GHP.publish({ token: 'bad', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e1 = e.message; } ok(/did not accept that token/.test(e1), 'github publish: a wrong token gives a clear message');
       let e2 = ''; try { await GHP.publish({ token: 'ghp_x', repo: '../x', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e2 = e.message; } ok(/repository name/.test(e2), 'github publish: odd repository names are refused');
       const noWf = async (u, o) => { const r = await fakeFetch(u, o); if (new URL(u).pathname === '/user') r.headers = hdr('public_repo'); return r; }; let e3 = ''; try { await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: noWf, fast: true, buildScript: '' }); } catch (e) { e3 = e.message; } ok(/workflow/.test(e3), 'github publish: a token without the workflow permission is explained');
+      /* unpublish: the game folder is deleted from the user's repository in one commit; both token kinds work */
+      {
+        ok(GHP.tokenKind('ghp_x') === 'classic' && GHP.tokenKind('github_pat_x') === 'fine-grained' && GHP.tokenKind('nope') === 'unknown', 'github: classic and fine-grained tokens are told apart');
+        const pu = GHP.parseUrl('https://Pat.github.io/vextra-games/my-game/'); ok(pu && pu.owner === 'pat' && pu.repo === 'vextra-games' && pu.slug === 'my-game' && !GHP.parseUrl('https://evil.com/a/b/') && !GHP.parseUrl('http://pat.github.io/a/b/'), 'github: a game link is read back into account / repository / folder');
+        const tree = { 'games/my-game/index.html': 1, 'games/my-game/img/a.png': 1, 'games/other/index.html': 1 }; let committed = null, rcalls = [];
+        const rf = async (url, o) => {
+          o = o || {}; const u = new URL(url), m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null, R = (st, j) => ({ status: st, headers: { get: () => null }, json: async () => j }); rcalls.push(m + ' ' + u.pathname);
+          if (u.pathname === '/user') return R(200, { login: 'Pat' });
+          if (u.pathname === '/repos/Pat/vextra-games') return R(200, { default_branch: 'main', private: false });
+          const c = /^\/repos\/Pat\/vextra-games\/contents\/(.+)$/.exec(u.pathname);
+          if (c) { const dir = decodeURIComponent(c[1]); const kids = Object.keys(tree).filter((k) => k.startsWith(dir + '/')); if (!kids.length) return R(404, {}); const seen = {}; return R(200, kids.map((k) => { const rest = k.slice(dir.length + 1), first = rest.split('/')[0]; if (seen[first]) return null; seen[first] = 1; return rest.includes('/') ? { type: 'dir', path: dir + '/' + first } : { type: 'file', path: k }; }).filter(Boolean)); }
+          if (u.pathname.endsWith('/git/ref/heads/main')) return R(200, { object: { sha: 'c1' } });
+          if (u.pathname.endsWith('/git/commits/c1')) return R(200, { tree: { sha: 't1' } });
+          if (u.pathname.endsWith('/git/trees') && m === 'POST') { committed = body; return R(201, { sha: 't2' }); }
+          if (u.pathname.endsWith('/git/commits') && m === 'POST') return R(201, { sha: 'c2' });
+          if (u.pathname.endsWith('/git/refs/heads/main') && m === 'PATCH') return body.sha === 'c2' ? R(200, {}) : R(422, {});
+          return R(500, { message: 'unexpected ' + m + ' ' + u.pathname });
+        };
+        const rr = await GHP.remove({ token: 'github_pat_x', owner: 'pat', repo: 'vextra-games', slug: 'my-game' }, { fetch: rf });
+        ok(rr.removed === 2 && committed && committed.tree.length === 2 && committed.tree.every((t) => t.sha === null && t.path.startsWith('games/my-game/')) && !JSON.stringify(committed).includes('other'), 'github unpublish: only that game\'s files are deleted, in a single commit');
+        ok((await GHP.remove({ token: 'ghp_x', owner: 'pat', repo: 'vextra-games', slug: 'gone' }, { fetch: rf })).removed === 0, 'github unpublish: a game that is already gone is not an error');
+        let e4 = ''; try { await GHP.remove({ token: 'ghp_x', owner: 'someone-else', repo: 'vextra-games', slug: 'my-game' }, { fetch: rf }); } catch (e) { e4 = e.message; } ok(/belongs to/.test(e4), 'github unpublish: a token from another account is refused');
+        const deny = async (u, o) => { const r = await rf(u, o); return new URL(u).pathname.endsWith('/git/trees') ? { status: 403, headers: r.headers, json: async () => ({ message: 'Resource not accessible by personal access token' }) } : r; };
+        let e5 = ''; try { await GHP.remove({ token: 'github_pat_x', owner: 'pat', repo: 'vextra-games', slug: 'my-game' }, { fetch: deny }); } catch (e) { e5 = e.message; } ok(/Contents/.test(e5) && /Fine-grained/.test(e5), 'github: a fine-grained token that lacks a permission is told exactly which one');
+        const fineHdr = async (u, o) => { const r = await fakeFetch(u, o); if (new URL(u).pathname === '/user') r.headers = { get: () => null }; return r; };
+        ok((await GHP.publish({ token: 'github_pat_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fineHdr, fast: true, buildScript: '//b' })).slug === 'my-game', 'github publish: a fine-grained token (no scope header) is accepted');
+      }
+      /* the server address variable never breaks a build */
+      {
+        const WM = require(path.join(ROOT, 'scripts/write-managed.js'));
+        ok(WM.check('').skip && WM.check('http://localhost:8787').skip && WM.check('https://localhost:8787').skip && WM.check('not a url').skip && WM.check('https://vextra.example.com/').url === 'https://vextra.example.com', 'build: an empty, http or localhost server address is skipped with a warning instead of failing the release');
+        const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/release-build.yml'), 'utf8'); ok(!/process\.exit\(1\)/.test(wf.slice(wf.indexOf('fix the server address'), wf.indexOf('prepare the signed updater'))), 'build: the release workflow does not exit on a bad server address');
+      }
       /* the Vextra server: a GitHub Pages link must be a github.io address and must prove the account; Explore lists creators */
       const sdv = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-srv-')), pv = 22000 + Math.floor(Math.random() * 900), svv = cp.spawn(process.execPath, [path.join(ROOT, 'server/server.js')], { env: Object.assign({}, process.env, { PORT: String(pv), DATA_DIR: sdv, HOST: '127.0.0.1' }), stdio: 'ignore' });
       const rq = (m, p2, b, tk) => new Promise((res) => { const d = b ? JSON.stringify(b) : null, r = http.request({ host: '127.0.0.1', port: pv, path: p2, method: m, headers: Object.assign({}, d ? { 'Content-Type': 'application/json' } : {}, tk ? { Authorization: 'Bearer ' + tk } : {}) }, (x) => { let t = ''; x.on('data', (q) => (t += q)); x.on('end', () => { let j = {}; try { j = JSON.parse(t); } catch { /* not json */ } res({ status: x.statusCode, j }); }); }); r.on('error', () => res({ status: 0, j: {} })); if (d) r.write(d); r.end(); });

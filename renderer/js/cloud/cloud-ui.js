@@ -75,7 +75,7 @@
     C.sites().then((list) => {
       sites.textContent = ''; if (!list.length) sites.append(h('div', { class: 'empty left', style: 'font-size:12px' }, 'Nothing published yet.'));
       for (const s of list) sites.append(h('div', { class: 'card' }, h('h4', {}, s.title, h('span', { class: 'tag acc' }, s.kind)), h('div', { class: 'url-box' }, h('input', { readonly: true, value: s.url }), h('button', { class: 'btn sm', title: 'Copy link', onclick: () => copy(s.url) }, VX.icon('link', 13)), h('button', { class: 'btn sm', title: 'Open', onclick: () => openUrl(s.url) }, VX.icon('globe', 13))),
-        h('div', { class: 'row', style: 'margin-top:8px' }, h('small', { style: 'color:var(--muted)' }, new Date(s.updated).toLocaleString()), h('span', { class: 'spacer' }), h('button', { class: 'btn sm danger', onclick: async () => { if (await VX.ui.confirm(`Unpublish “${s.title}”? The link will stop working.`, 'Unpublish', { danger: true })) { try { await C.unpublish(s.slug); redraw(); } catch (e) { err(e); } } } }, 'Unpublish'))));
+        h('div', { class: 'row', style: 'margin-top:8px' }, h('small', { style: 'color:var(--muted)' }, new Date(s.updated).toLocaleString()), h('span', { class: 'spacer' }), h('button', { class: 'btn sm danger', onclick: () => U.unpublish(s).then((ok) => ok && redraw()) }, 'Unpublish'))));
     }).catch((e) => { sites.textContent = ''; sites.append(h('div', { class: 'empty' }, e.message)); });
     c.append(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: () => U.publish().then(redraw) }, VX.icon('globe', 14), 'Publish current project…'),
       h('button', { class: 'btn block', style: 'margin-top:6px', title: 'Store and host a game on your own GitHub (GitHub Pages)', onclick: () => U.publishGitHub().then(redraw) }, VX.icon('globe', 14), 'Publish a game to my GitHub…'));
@@ -125,6 +125,30 @@
   };
 
 
+  /* ---------- unpublish: a game kept on the user's GitHub is deleted from their repository too ---------- */
+  U.unpublish = async function (s) {
+    const C = VX.cloud, gh = s.source === 'github' && s.external ? VXGitHub.parseUrl(s.external) : null;
+    if (!gh) {
+      if (!(await VX.ui.confirm(`Unpublish “${s.title}”? The link will stop working.`, 'Unpublish', { danger: true }))) return false;
+      try { await C.unpublish(s.slug); return true; } catch (e) { err(e); return false; }
+    }
+    const saved = (await window.native.secret.get('githubToken').catch(() => '')) || '';
+    const v = await VX.ui.form({ title: 'Unpublish “' + s.title + '”', submit: 'Delete from GitHub and Explore', intro: 'This game is stored in github.com/' + gh.owner + '/' + gh.repo + '. Unpublishing deletes the folder games/' + gh.slug + ' from that repository and removes it from Explore. GitHub then rebuilds the site without it.',
+      fields: [{ key: 'token', label: 'GitHub token', type: 'password', value: saved, required: true, hint: 'A classic token (public_repo + workflow) or a fine-grained token with Contents (read and write) for this repository.' }],
+      validate: (x) => (VXGitHub.tokenKind(x.token) === 'unknown' ? 'That does not look like a GitHub token (it starts with ghp_ or github_pat_).' : '') });
+    if (!v) return false;
+    const log = h('ul', { style: 'margin:0;padding-left:18px' }), m = VX.ui.modal({ title: 'Unpublishing', size: 'small', body: log, actions: [] });
+    try {
+      await VXGitHub.remove({ token: v.token, owner: gh.owner, repo: gh.repo, slug: gh.slug }, { fetch: (u, o) => fetch(u, o), onStep: (t) => log.append(h('li', {}, t)) });
+      await window.native.secret.set('githubToken', v.token.trim()).catch(() => {});
+      await C.unpublish(s.slug); m.close(); VX.ui.toast('Unpublished and deleted from GitHub', 'ok'); return true;
+    } catch (e) {
+      m.close();
+      if (await VX.ui.confirm('Could not delete it from GitHub: ' + e.message + '\n\nRemove it from Explore only? The files stay in your repository until you delete the folder games/' + gh.slug + '.', 'Remove from Explore only', { danger: true })) { try { await C.unpublish(s.slug); return true; } catch (e2) { err(e2); } }
+      return false;
+    }
+  };
+
   /* ---------- publish to the user's own GitHub (storage + hosting on GitHub Pages) ---------- */
   U.publishGitHub = async function () {
     const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
@@ -132,8 +156,8 @@
     const proj = t.ctl.project, saved = (await window.native.secret.get('githubToken').catch(() => '')) || '';
     const v = await VX.ui.form({ title: 'Publish to my GitHub', submit: 'Publish', intro: 'Your game is saved in a public repository on YOUR GitHub account and played from GitHub Pages: https://YOU.github.io/REPOSITORY/NAME/ . GitHub stores and hosts it, and it appears in Explore.',
       fields: [{ key: 'title', label: 'Title', value: proj.settings.title || 'My game', required: true }, { key: 'slug', label: 'Address name', value: VXGitHub.slugOf(proj.settings.title), required: true }, { key: 'repo', label: 'Repository name', value: (VX.app.settings.githubRepo || 'vextra-games'), required: true, hint: 'Created for you if it does not exist.' }, { key: 'description', label: 'Short description (optional)', value: '' },
-        { key: 'token', label: 'GitHub token', type: 'password', value: saved, required: true, hint: 'Create one with the “public_repo” and “workflow” permissions (button below). It is kept on this computer and only sent to github.com.' }],
-      validate: (x) => (!VXGitHub.repoOk(x.repo) ? 'The repository name can only use letters, numbers, - _ .' : /^gh[pousr]_|^github_pat_/.test(String(x.token || '').trim()) ? '' : 'That does not look like a GitHub token (it starts with ghp_ or github_pat_).') });
+        { key: 'token', label: 'GitHub token', type: 'password', value: saved, required: true, hint: 'Either kind works. Classic token: scopes “public_repo” and “workflow”. Fine-grained token: Contents, Pages and Workflows (read and write), plus Administration if Vextra should create the repository. Kept on this computer and only sent to github.com.' }],
+      validate: (x) => (!VXGitHub.repoOk(x.repo) ? 'The repository name can only use letters, numbers, - _ .' : VXGitHub.tokenKind(x.token) !== 'unknown' ? '' : 'That does not look like a GitHub token (it starts with ghp_ or github_pat_).') });
     if (!v) return;
     await window.native.secret.set('githubToken', v.token.trim()).catch(() => {}); VX.app.set('githubRepo', v.repo);
     const log = h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px' }), m = VX.ui.modal({ title: 'Publishing to GitHub', size: 'small', body: log, actions: [] });
