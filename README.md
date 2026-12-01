@@ -48,6 +48,9 @@ Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* �
 
 **Store & payments:** one catalogue for games (*More ▸ 🛒 Store & payments*, **Payment** blocks) and sites (*Payments* tab): one-time products, packs like “5 gold → $12.00”, monthly/yearly tiers (yearly converted automatically) and discounts, with a customisable store window. Sites can use Stripe, Lemon Squeezy or PayPal.
 
+## Using your own computer as the server (`http://localhost:8787`)
+Set the repository variable `VEXTRA_SERVER_URL` to `http://localhost:8787`, rebuild the website, run `npm run server` and open the site **on that same computer** in Chrome, Edge or Firefox (Safari blocks it). If the browser asks to allow access to the local network, allow it. Other people's browsers talk to *their own* localhost, so for visitors use a public https address instead (see the tunnel section).
+
 ## Phone and tablet apps
 Publishing a release also runs `release-mobile`. **Android**: the `.apk` is attached to the release (works with no setup; add `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` for a properly signed build and an `.aab`). **iOS**: needs an Apple Developer account and the secrets `IOS_CERTIFICATE`, `IOS_CERTIFICATE_PASSWORD`, `IOS_PROVISION_PROFILE`, `APPLE_DEVELOPMENT_TEAM` (optional `IOS_EXPORT_METHOD`). Without them, open the website on the iPhone and use Share → Add to Home Screen.
 To build locally: `npx tauri android init` then `npx tauri android build --apk --debug` (needs the Android SDK/NDK), or `npx tauri ios init` / `npx tauri ios build` on a Mac with Xcode.

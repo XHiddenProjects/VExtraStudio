@@ -53,8 +53,8 @@
   };
   var serverUsable = function () {
     if (!cfg.serverUrl) return false;
-    /* a secure page (GitHub Pages) cannot call a plain-http server, and "localhost" is the visitor's own device – do not even try */
-    if (location.protocol === 'https:' && !/^https:/i.test(cfg.serverUrl)) return false;
+    /* a secure page (GitHub Pages) cannot call a plain-http server – except http://localhost, which browsers allow (it is the visitor's own computer) */
+    if (location.protocol === 'https:' && !/^https:/i.test(cfg.serverUrl) && !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(cfg.serverUrl)) return false;
     return true;
   };
   /* Always answers. Order: the server (fresh) → what the server said last time → games found on GitHub. j.note says which one you are looking at. */

@@ -310,7 +310,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       /* the server address variable never breaks a build */
       {
         const WM = require(path.join(ROOT, 'scripts/write-managed.js'));
-        ok(WM.check('').skip && WM.check('http://localhost:8787').skip && WM.check('https://localhost:8787').skip && WM.check('not a url').skip && WM.check('https://vextra.example.com/').url === 'https://vextra.example.com', 'build: an empty, http or localhost server address is skipped with a warning instead of failing the release');
+        ok(WM.check('').skip && WM.check('http://localhost:8787').local && WM.check('http://evil.example.com').skip && WM.check('not a url').skip && WM.check('https://vextra.example.com/').url === 'https://vextra.example.com', 'build: an empty, non-https or invalid server address is skipped with a warning (http://localhost is kept for your own computer) instead of failing the release');
         const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/release-build.yml'), 'utf8'); ok(!/process\.exit\(1\)/.test(wf.slice(wf.indexOf('fix the server address'), wf.indexOf('prepare the signed updater'))), 'build: the release workflow does not exit on a bad server address');
       }
       /* the Vextra server: a GitHub Pages link must be a github.io address and must prove the account; Explore lists creators */

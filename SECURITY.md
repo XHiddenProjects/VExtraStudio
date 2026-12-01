@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.2** (see `VERSION`). This policy was last reviewed for 4.9.2.
+Current version: **4.9.3** (see `VERSION`). This policy was last reviewed for 4.9.3.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.3 notes
+- **Server address variable (changes the 4.9.2 note).** A non-https `VEXTRA_SERVER_URL` is ignored in public builds, except `http://localhost` / `127.0.0.1`, which only ever reaches a server on the visitor's own computer, never anyone else's. Browsers may ask the visitor to allow access to the local network; the server answers that check (`Access-Control-Allow-Private-Network`).
+- Icons are generated from the project's own icon file; no new code or permissions.
 
 ## v4.9.2 notes
 - **Deleting from GitHub** uses your token only against `api.github.com`, only inside `games/<name>/` of the repository named in the game's own link, and only when the token belongs to the account that owns it. Nothing is deleted anywhere else.

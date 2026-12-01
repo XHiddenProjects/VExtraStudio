@@ -49,8 +49,12 @@ fs.writeFileSync(idx, html);
 fs.cpSync(path.join(root, 'site'), out, { recursive: true });
 let serverUrl = String(process.env.VEXTRA_SERVER_URL || '').trim().replace(/\/+$/, '');
 if (serverUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(serverUrl)) { console.error('[web] VEXTRA_SERVER_URL must be an http(s) address'); process.exit(1); }
-/* a public website cannot reach http://localhost (that is the visitor's own computer): in CI such a value is ignored with a warning instead of breaking the site */
-if (serverUrl && process.env.CI && !/^https:\/\//i.test(serverUrl)) { console.log('::warning title=Server address ignored::VEXTRA_SERVER_URL (' + serverUrl.slice(0, 60) + ') is not a public https address, so the website is built without it.'); serverUrl = ''; }
+/* plain http is only kept for this computer (http://localhost:8787: you run `npm run server` yourself and use the site on the same machine). Any other http address is ignored. */
+const local = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(serverUrl);
+if (serverUrl && process.env.CI && !/^https:\/\//i.test(serverUrl)) {
+  if (local) console.log('::notice title=Server address is this computer::VEXTRA_SERVER_URL is ' + serverUrl + '. The website will only reach a server that runs on the SAME computer as the visitor (yours, with `npm run server` running). For other people use a public https address.');
+  else { console.log('::warning title=Server address ignored::VEXTRA_SERVER_URL (' + serverUrl.slice(0, 60) + ') is not a public https address, so the website is built without it.'); serverUrl = ''; }
+}
 fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version }, null, 2));
 /* gate.js runs first in the Studio: it fixes the server for this site (everybody uses the same one, so accounts work on the web and the desktop)
    and (optionally) sends signed-out visitors to the account page. The address is not written into the user's settings. */
