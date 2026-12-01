@@ -491,9 +491,11 @@ async fn app_clean(app: AppHandle, what: Vec<String>) -> Res<Vec<String>> {
 
 /* ---------------------------------------------------------------- auto-updater */
 
+#[cfg(desktop)]
 /// The updater's PUBLIC key (src-tauri/updater/pubkey.txt, made by `npm run updater:keygen`). Updates are only installed when their
 /// signature matches this key, so only the holder of the private key (a GitHub secret) can ship an update. "NOT-SET…" = updater off.
 const UPDATER_PUBKEY: &str = include_str!("../updater/pubkey.txt");
+#[cfg(desktop)]
 /// `latest.json` is attached to every GitHub release by the release workflow (tauri-action).
 const UPDATER_ENDPOINT: &str = "https://github.com/XHiddenProjects/VExtraStudio/releases/latest/download/latest.json";
 
@@ -501,6 +503,7 @@ const UPDATER_ENDPOINT: &str = "https://github.com/XHiddenProjects/VExtraStudio/
 #[cfg(desktop)]
 struct UpdaterState(Mutex<Option<tauri_plugin_updater::Update>>);
 
+#[cfg(desktop)]
 fn updater_key() -> Option<String> {
     let k = UPDATER_PUBKEY.trim();
     if k.len() < 40 || k.to_uppercase().starts_with("NOT-SET") {
@@ -549,6 +552,7 @@ async fn updater_check(app: AppHandle, state: tauri::State<'_, UpdaterState>) ->
     Ok(info)
 }
 
+#[cfg(desktop)]
 /// Copies the app's data folder (settings, plugins, themes, local server data) to `update-backups/<version>-<time>` before an update is installed.
 /// Updates never touch this folder (it lives outside the install folder); the copy is only a safety net. Keeps the newest 3, skips itself, gives up above 500 MB.
 fn snapshot_user_data(app: &AppHandle) -> Res<()> {

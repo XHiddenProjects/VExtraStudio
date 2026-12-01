@@ -17,6 +17,10 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 ### Fixed (mobile build)
 - The Android job no longer uses `android-actions/setup-android` (it failed with “Failed to find package 'tools'” on the GitHub runner); it uses the SDK already on the runner.
 - The app now compiles for Android: the desktop menu bar and the “open a folder” picker (neither exists on phones) are desktop-only; on a phone “open folder” says so instead of failing.
+- The phone build has no “unused code” warnings: the desktop-only updater and data-snapshot code is compiled only for desktop.
+
+### Fixed (icons)
+- One icon everywhere: the phone apps had no icons of their own (they would have shown the default Tauri icon). Android and iOS icons are now made from the Vextra icon, with a proper Android adaptive icon (dark background, mark inside the safe area). The website header shows the real Vextra icon instead of a different drawn logo. The installable web app has 192, 512 and maskable icons.
 
 ### Notes
 - The mobile workflow and the GitHub unpublish/token changes have not been run against real GitHub, Android or Apple. The desktop build and the self-tests pass.

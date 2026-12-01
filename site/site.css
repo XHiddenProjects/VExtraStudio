@@ -10,7 +10,7 @@ p{margin:0}.lead{font-size:clamp(18px,2.2vw,21px);color:var(--mut);max-width:34e
 header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--paper) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 header.top .wrap{display:flex;align-items:center;gap:14px;min-height:62px;flex-wrap:wrap}
 .logo{display:flex;align-items:center;gap:9px;font-weight:850;font-size:19px;color:var(--ink);text-decoration:none;letter-spacing:-.02em}
-.logo svg{width:30px;height:30px;flex:none}
+.logo img{width:30px;height:30px;flex:none;border-radius:8px}
 nav{display:flex;gap:2px;flex:1}nav a{color:var(--mut);text-decoration:none;padding:8px 12px;border-radius:10px;font-weight:650}nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);padding:10px 18px;border-radius:12px;font:inherit;font-weight:750;text-decoration:none;cursor:pointer;min-height:46px}
 .btn.primary{background:var(--ink);color:var(--paper)}.btn.small{min-height:38px;padding:6px 14px}
