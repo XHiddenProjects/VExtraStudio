@@ -15,11 +15,11 @@
     /** what to show people: never the address or port of a managed server */
     label() { return C.managed() && !C.adminOn() ? 'the Vextra server' : C.base(); },
     /** true when the configured server address is this computer */
-    isLocal() { if (C.managed()) return false; try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(C.base()).hostname); } catch { return false; } },
+    isLocal() { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(C.base()).hostname); } catch { return false; } },
     localPort() { try { return +new URL(C.base()).port || 8787; } catch { return 8787; } },
     /** Starts the Vextra server bundled with the desktop app (no terminal needed). */
     async startLocalServer(quiet) {
-      if (C.managed()) throw new Error('This app uses a managed server – there is nothing to start.');
+      if (C.managed() && !C.isLocal()) throw new Error('This app uses a managed server – there is nothing to start.');
       if (!window.__TAURI__) throw new Error('Starting the server from here needs the desktop app. In a browser run: npm run server');
       const r = await window.native.server.start(C.localPort()); C._autoTried = true; await C.init(); if (!quiet) VX.ui.toast(r.mode === 'external' ? 'A server was already running – connected' : 'Local server started', 'ok'); return r;
     },
@@ -52,7 +52,7 @@
     configure() { C.token = null; C.user = null; C.init(); },
     async init() {
       try { C.token = await window.native.secret.get('cloudToken:' + C.base()); } catch { C.token = null; }
-      if (C.token) { try { const r = await C.request('GET', '/api/me'); C.user = r.user; C.status = 'online'; C.syncAdmin(); } catch (e) { if (e.status === 401) { C.token = null; await window.native.secret.set('cloudToken:' + C.base(), null); } C.status = e.status ? 'online' : 'offline'; } }
+      if (C.token) { try { const r = await C.request('GET', '/api/me'); C.user = r.user; C.status = 'online'; C.syncAdmin(); } catch (e) { if (e.status === 401) { C.token = null; await window.native.secret.set('cloudToken:' + C.base(), null); try { VX.ui.toast('You were signed out: this server no longer knows your sign-in' + (C.isLocal() ? ' (was it started from a different folder? Newer servers keep accounts in your user folder).' : '.'), 'warn'); } catch { /* no UI yet */ } } C.status = e.status ? 'online' : 'offline'; } }
       else if (window.__VX_DEMO && !(VX.app.settings && VX.app.settings.serverUrl)) C.status = 'offline'; /* live demo: there is no server to ask */
       else { C.status = (await C.health()) ? 'online' : 'offline'; }
       if (C.status === 'offline' && VX.app.settings.autoServer && C.isLocal() && !C._autoTried) { C._autoTried = true; try { await C.startLocalServer(true); return; } catch { /* the Cloud panel shows the Start button and the reason */ } }

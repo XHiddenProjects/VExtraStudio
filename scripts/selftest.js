@@ -307,6 +307,18 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         const fineHdr = async (u, o) => { const r = await fakeFetch(u, o); if (new URL(u).pathname === '/user') r.headers = { get: () => null }; return r; };
         ok((await GHP.publish({ token: 'github_pat_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fineHdr, fast: true, buildScript: '//b' })).slug === 'my-game', 'github publish: a fine-grained token (no scope header) is accepted');
       }
+      /* accounts survive a new download: the default data folder is the per-user one, and data kept next to an older server is moved there once */
+      {
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-data-')), home = path.join(tmp, 'home'), srvDir = path.join(tmp, 'v1', 'server'); fs.mkdirSync(home, { recursive: true }); fs.mkdirSync(path.join(srvDir, 'data'), { recursive: true });
+        const cpSrv = (to) => fs.cpSync(path.join(ROOT, 'server'), to, { recursive: true, filter: (f) => !/[\\/]data([\\/]|$)/.test(f) && !/node_modules/.test(f) }); cpSrv(srvDir); fs.mkdirSync(path.join(srvDir, 'data'), { recursive: true }); fs.writeFileSync(path.join(srvDir, 'data', 'users.json'), JSON.stringify({ old: { username: 'old' } }));
+        const env = Object.assign({}, process.env, { HOME: home, USERPROFILE: home, APPDATA: path.join(home, 'AppData', 'Roaming'), XDG_DATA_HOME: path.join(home, '.local', 'share') }); delete env.DATA_DIR;
+        const run = (dir, port) => new Promise((res) => { const c = cp.spawn(process.execPath, [path.join(dir, 'server.js'), '--port', String(port)], { env, stdio: ['ignore', 'pipe', 'ignore'] }); let out = ''; c.stdout.on('data', (d) => { out += d; if (/listening/.test(out)) { c.kill(); res(out); } }); setTimeout(() => { c.kill(); res(out); }, 4000); });
+        const o1 = await run(srvDir, 18931), stable = process.platform === 'win32' ? path.join(env.APPDATA, 'studio.vextra.app', 'server-data') : process.platform === 'darwin' ? path.join(home, 'Library', 'Application Support', 'studio.vextra.app', 'server-data') : path.join(env.XDG_DATA_HOME, 'studio.vextra.app', 'server-data');
+        ok(o1.includes(stable) && fs.existsSync(path.join(stable, 'users.json')) && /Moved your accounts/.test(o1), 'server: accounts kept next to an older server are moved to the per-user folder');
+        const v2 = path.join(tmp, 'v2', 'server'); cpSrv(v2);
+        const o2 = await run(v2, 18932); ok(o2.includes(stable) && JSON.parse(fs.readFileSync(path.join(stable, 'users.json'), 'utf8')).old, 'server: a newly unzipped version (another folder) finds the same accounts');
+        await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); } catch { /* temp folder; the OS cleans it */ }
+      }
       /* the server address variable never breaks a build */
       {
         const WM = require(path.join(ROOT, 'scripts/write-managed.js'));

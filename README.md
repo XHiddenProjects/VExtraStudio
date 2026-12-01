@@ -48,6 +48,8 @@ Vextra makes no keys and handles no money. **Games:** *More ▸ 💰 Paywall* �
 
 **Store & payments:** one catalogue for games (*More ▸ 🛒 Store & payments*, **Payment** blocks) and sites (*Payments* tab): one-time products, packs like “5 gold → $12.00”, monthly/yearly tiers (yearly converted automatically) and discounts, with a customisable store window. Sites can use Stripe, Lemon Squeezy or PayPal.
 
+**Where the accounts are kept.** `npm run server` (and the desktop app) store accounts in your user folder, not in the program folder, so downloading a new version never loses them: Windows `%APPDATA%\studio.vextra.app\server-data`, macOS `~/Library/Application Support/studio.vextra.app/server-data`, Linux `~/.local/share/studio.vextra.app/server-data`. Set `DATA_DIR` to use another folder.
+
 ## Using your own computer as the server (`http://localhost:8787`)
 Set the repository variable `VEXTRA_SERVER_URL` to `http://localhost:8787`, rebuild the website, run `npm run server` and open the site **on that same computer** in Chrome, Edge or Firefox (Safari blocks it). If the browser asks to allow access to the local network, allow it. Other people's browsers talk to *their own* localhost, so for visitors use a public https address instead (see the tunnel section).
 

@@ -2,7 +2,18 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.3] — current
+## [4.9.4] — current
+
+### Fixed
+- **Accounts no longer disappear when you update.** `npm run server` used to keep its accounts in a `data` folder next to the program, so unzipping a new version somewhere else started with an empty server and everybody was signed out. The server now keeps its data in your user folder (the same one the desktop app uses: `%APPDATA%\studio.vextra.app\server-data` on Windows, `~/Library/Application Support/studio.vextra.app/server-data` on macOS, `~/.local/share/studio.vextra.app/server-data` on Linux), so the app and `npm run server` share one set of accounts and every new version finds them. Data left in an old `server/data` folder is copied there the first time (the old copy stays). `DATA_DIR` and `--data` still override it, and hosted setups (Docker, systemd) are unchanged.
+- If the server no longer knows your sign-in, the Studio now tells you instead of silently showing the sign-in box.
+- **“Cannot reach the Vextra server” with a localhost address.** When the locked server address is on this computer (for example `http://localhost:8787`), the Studio treated it as a remote server and offered nothing. It now treats it as local: the desktop app starts its bundled server by itself (or with the Start button), and in a browser the panel tells you to run `npm run server` and press Retry.
+
+### Notes
+- If your accounts are already gone because you started the server from a new folder, copy `data` from the old folder into the folder above (or start the server with `--data <old folder>\data`).
+- The app and `npm run server` now use the same data folder, so do not run both at the same time on different ports.
+
+## [4.9.3]
 
 ### Fixed (localhost)
 - `VEXTRA_SERVER_URL` = `http://localhost:8787` is kept again (4.9.2 ignored it, which showed “Accounts are not connected”). The website and the Studio then use the Vextra server running on the same computer (`npm run server`). Other `http` addresses are still ignored in public builds. The server now answers browsers' “local network” check (`Access-Control-Allow-Private-Network`).

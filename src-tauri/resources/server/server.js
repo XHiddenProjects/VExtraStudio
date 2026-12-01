@@ -7,12 +7,32 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const { URL } = require('url');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > -1 ? process.argv[i + 1] : d; };
 const PORT = +(arg('port', process.env.PORT || 8787));
-const DATA = path.resolve(arg('data', process.env.DATA_DIR || path.join(__dirname, 'data')));
+/* Where accounts and published things are kept. Never inside the program's own folder: a new download (a new version unzipped somewhere else) would
+ * start with an empty folder and every account would be gone. Without --data / DATA_DIR the data lives in the per-user folder that the desktop app uses
+ * too (so the app and `npm run server` share one set of accounts). A hosted server sets DATA_DIR (Dockerfile, systemd, compose do). */
+function defaultData() {
+  const home = os.homedir(), id = 'studio.vextra.app';
+  if (!home) return path.join(__dirname, 'data');
+  const base = process.platform === 'win32' ? (process.env.APPDATA || path.join(home, 'AppData', 'Roaming')) : process.platform === 'darwin' ? path.join(home, 'Library', 'Application Support') : (process.env.XDG_DATA_HOME || path.join(home, '.local', 'share'));
+  return path.join(base, id, 'server-data');
+}
+const DATA = path.resolve(arg('data', process.env.DATA_DIR || defaultData()));
+/* one-time move: data kept next to the program by older versions (server/data) is copied into the stable folder when that folder has no accounts yet */
+(function migrate() {
+  try {
+    if (arg('data', process.env.DATA_DIR)) return;
+    const old = path.join(__dirname, 'data');
+    if (path.resolve(old) === DATA || !fs.existsSync(path.join(old, 'users.json')) || fs.existsSync(path.join(DATA, 'users.json'))) return;
+    fs.mkdirSync(DATA, { recursive: true }); fs.cpSync(old, DATA, { recursive: true });
+    console.log('Moved your accounts and published items from ' + old + ' to ' + DATA + ' (the old copy is left in place).');
+  } catch (e) { console.log('Could not move the old data folder: ' + e.message); }
+})();
 const PUBLIC_URL = (arg('public-url', process.env.PUBLIC_URL || '')).replace(/\/$/, '');
 const MAX_BODY = (+process.env.MAX_BODY_MB || 40) * 1024 * 1024;
 const ALLOW_REGISTER = process.env.ALLOW_REGISTER !== '0';
@@ -105,12 +125,12 @@ const presence = {}; // pid -> user -> {file, at}
 /* ------------------------------------------------------------------ routes */
 async function api(req, res, url, ip) {
   const m = req.method, p = url.pathname, seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.3', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
+  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.4', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
 
   /* --- hosting (this computer only) --- */
   if (p.startsWith('/api/host')) {
     if (!HOST_.isAdmin(req)) return fail(res, 403, 'Hosting can only be changed from the Vextra app on the computer that runs this server');
-    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.3' });
+    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.4' });
     if (m !== 'POST') return fail(res, 405, 'Use POST');
     const b = await readJson(req);
     try {

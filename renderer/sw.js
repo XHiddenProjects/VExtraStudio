@@ -1,7 +1,7 @@
 /* Vextra Studio – offline shell for the browser / phone version (installed with "Add to Home Screen").
    Same-origin files are served from the cache and refreshed in the background, so the app opens instantly and keeps working without a connection.
    Projects live in the browser's own storage and are never touched here. Bump CACHE with every release. */
-const CACHE = 'vextra-4.9.3';
+const CACHE = 'vextra-4.9.4';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon.png']).catch(() => {}))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k.startsWith('vextra-')).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
