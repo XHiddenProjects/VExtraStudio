@@ -14,6 +14,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Release build no longer fails when `VEXTRA_SERVER_URL` is set to something that is not a public https address** (for example `http://localhost:8787`). It is ignored with a warning, and the website build does the same. A real https address still locks the server.
 - **Explore never shows “could not fetch server”.** If the server is slow, asleep or unreachable (or the page is https and the server is plain http), Explore shows the last list it loaded, plus games found on GitHub, with a Refresh button. Only when nothing can be loaded at all does it say so, in plain words, with Try again.
 
+### Fixed (mobile build)
+- The Android job no longer uses `android-actions/setup-android` (it failed with “Failed to find package 'tools'” on the GitHub runner); it uses the SDK already on the runner.
+
 ### Notes
 - The mobile workflow and the GitHub unpublish/token changes have not been run against real GitHub, Android or Apple. The desktop build and the self-tests pass.
 
