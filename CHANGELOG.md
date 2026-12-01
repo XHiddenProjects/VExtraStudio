@@ -16,6 +16,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ### Fixed (mobile build)
 - The Android job no longer uses `android-actions/setup-android` (it failed with “Failed to find package 'tools'” on the GitHub runner); it uses the SDK already on the runner.
+- The app now compiles for Android: the desktop menu bar and the “open a folder” picker (neither exists on phones) are desktop-only; on a phone “open folder” says so instead of failing.
 
 ### Notes
 - The mobile workflow and the GitHub unpublish/token changes have not been run against real GitHub, Android or Apple. The desktop build and the self-tests pass.

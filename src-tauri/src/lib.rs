@@ -15,10 +15,9 @@ use std::{
     },
     time::Duration,
 };
-use tauri::{
-    menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
-    AppHandle, Emitter, Manager,
-};
+#[cfg(desktop)]
+use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 #[cfg(desktop)]
 use tauri_plugin_updater::UpdaterExt;
@@ -86,9 +85,17 @@ fn s(p: &Path) -> String {
 
 /* ---------------------------------------------------------------- dialogs */
 
+#[cfg(desktop)]
 #[tauri::command]
 async fn fs_open_folder(app: AppHandle) -> Res<Option<String>> {
     Ok(app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| s(&p)))
+}
+
+/// Phones have no folder picker (the system only hands out single files), so folder projects are a desktop feature.
+#[cfg(mobile)]
+#[tauri::command]
+async fn fs_open_folder(_app: AppHandle) -> Res<Option<String>> {
+    Err("Opening a whole folder is not available on phones. Open or import single files instead.".to_string())
 }
 
 #[tauri::command]
