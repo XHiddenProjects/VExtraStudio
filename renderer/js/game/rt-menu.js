@@ -116,7 +116,7 @@
     /* the on-screen ☰ button for touch screens */
     const touch = el('button', 'position:absolute;right:8px;top:8px;z-index:40;width:36px;height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.45);color:#fff;font:700 18px system-ui;cursor:pointer;display:none', '☰');
     touch.title = 'Menu'; touch.onclick = () => M.openMenu(); touch.addEventListener('pointerdown', (e) => e.stopPropagation()); root.append(touch); M.touchBtn = touch;
-    M.update = () => { touch.style.display = enabled() && (matchMedia('(pointer:coarse)').matches) ? 'block' : 'none'; };
+    M.update = () => { touch.style.display = enabled() && (matchMedia('(pointer:coarse)').matches) ? 'block' : 'none'; VXRT._menuBtn = touch.style.display === 'block'; /* HUD text keeps clear of this button */ };
     M.update();
     /* FPS counter: shown with debug mode (game settings, the Play bar's debug button) or the player's own switch */
     M.timer = setInterval(() => { const on = !!(g.showFps || g.debug); badge.style.display = on ? 'block' : 'none'; if (on) { let t = Math.round(g.fps || 0) + ' FPS' + (g.fpsCap ? ' (cap ' + g.fpsCap + ')' : '') + (g.paused ? ' · paused' : ''); if (g.debug) t += ' · ' + (g.frameMs ? g.frameMs.toFixed(1) : '0.0') + ' ms · ' + ((g.objects && g.objects.length) | 0) + ' objects'; badge.textContent = t; } }, 200);

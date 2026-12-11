@@ -7,7 +7,7 @@
 
   /* ---------- GUI elements ---------- */
   function place(e, o) {
-    const a = ANCH[o.anchor] || ANCH.topLeft; e.style.position = 'absolute'; const ox = U.num(o.x, 0) * (a[0] === 100 ? -1 : 1), oy = U.num(o.y, 0) * (a[1] === 100 ? -1 : 1); e.style.left = `calc(${a[0]}% + ${ox}px)`; e.style.top = `calc(${a[1]}% + ${oy}px)`; e.style.maxWidth = '94%'; e.style.transform = `translate(-${a[0]}%,-${a[1]}%)`;
+    const a = ANCH[o.anchor] || ANCH.topLeft; e.style.position = 'absolute'; const ox = U.num(o.x, 0) * (a[0] === 100 ? -1 : 1), oy = U.num(o.y, 0) * (a[1] === 100 ? -1 : 1); e.style.left = `calc(${a[0]}% + ${ox - (a[0] === 100 && a[1] === 0 && VXRT._menuBtn ? 52 : 0)}px)`; e.style.top = `calc(${a[1]}% + ${oy}px)`; e.style.maxWidth = a[1] === 0 ? `calc(100% - ${Math.round(Math.abs(ox) * (a[0] === 50 ? 2 : 1) + 12 + (VXRT._menuBtn ? 56 : 0))}px)` : `calc(100% - ${Math.round(Math.abs(ox) * (a[0] === 50 ? 2 : 1) + 12)}px)`; e.style.transform = `translate(-${a[0]}%,-${a[1]}%)`;
   }
   /** per-scene layout made in the editor's UI layer (scene.uiLayout[id] = { anchor, x, y }); ids of object-owned elements end in :objectId */
   const uiOv = (g, id) => { const L = g.scene && g.scene.uiLayout; return L ? L[String(id).split(':')[0]] || null : null; };
@@ -24,7 +24,9 @@
   VXRT.gui = {
     label(g, id, o) {
       let rec = gm(g).get(id); if (rec && !rec.el.isConnected) { gm(g).delete(id); rec = null; } if (!rec) { const e = el('div', 'pointer-events:none;white-space:pre-wrap;'); e.setAttribute('data-vx-label', '1'); if (g._fxLabels) e.style.filter = g._fxLabels; rec = register(g, id, e, {}); }
-      rec.o = Object.assign(rec.o || {}, o, uiOv(g, id) || {}); const q = rec.o, e = rec.el; e.style.whiteSpace = 'pre'; e.style.font = `${q.bold ? 700 : 500} ${U.num(q.size, 22)}px system-ui,sans-serif`; e.style.color = q.color || '#fff'; e.style.textShadow = q.shadow === false ? '' : '0 2px 6px rgba(0,0,0,.55)';
+      rec.o = Object.assign(rec.o || {}, o, uiOv(g, id) || {}); const q = rec.o, e = rec.el; /* text wraps instead of running off the screen, and shrinks (down to 65%) on narrow screens: sizes are meant for a 700px-wide view */
+      const sz = U.num(q.size, 22), an = String(q.anchor || 'topLeft'); e.style.whiteSpace = 'pre-wrap'; e.style.overflowWrap = 'anywhere'; e.style.boxSizing = 'border-box'; e.style.textAlign = /Left$/.test(an) ? 'left' : /Right$/.test(an) ? 'right' : 'center'; g.guiEl.style.containerType = 'inline-size';
+      e.style.font = `${q.bold ? 700 : 500} ${sz}px system-ui,sans-serif`; e.style.fontSize = `clamp(${Math.max(11, Math.round(sz * 0.65))}px, ${(sz / 7).toFixed(2)}cqw, ${sz}px)`; e.style.color = q.color || '#fff'; e.style.textShadow = q.shadow === false ? '' : '0 2px 6px rgba(0,0,0,.55)';
       e.style.background = q.bg || 'transparent'; e.style.padding = q.bg ? '6px 12px' : '0'; e.style.borderRadius = '8px'; e.style.display = q.hidden ? 'none' : 'block';
       rec.tpl = q.text; rec.refresh = () => { e.textContent = U.tpl(rec.tpl ?? '', guiVars(g)); if (!q.follow) place(e, q); }; rec.refresh(); return rec;
     },

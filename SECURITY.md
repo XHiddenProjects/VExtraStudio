@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.4** (see `VERSION`). This policy was last reviewed for 4.9.4.
+Current version: **4.9.5** (see `VERSION`). This policy was last reviewed for 4.9.5.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.5 notes
+
+- **Dependency:** `cookie` updated to 0.18.3 (private-cookie nonce reuse in forked processes).
+- **Accounts:** usernames and display names are compared in canonical form to block look-alike impersonation. Existing colliding accounts are kept and listed in the server log.
+- **Anti-cheat** is a deterrent, not a security boundary. It now relies less on browser-specific stack traces; never trust client-side scores for anything that matters.
+- **Clean URLs:** only GET/HEAD requests are redirected, so form posts are unaffected. The exported nginx/Apache rules have not been tested on real servers.
 
 ## v4.9.4 notes
 - **Where account data lives.** The server's database (password hashes, sessions, published items) is in your user folder by default (see README), readable only by your own account in the usual way for that folder. Back it up like any private data; it holds password hashes and live sign-in tokens (hashed). Anyone who can read that folder can read it.

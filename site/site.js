@@ -3,6 +3,8 @@
 (function () {
   'use strict';
   var cfg = { serverUrl: '', requireLogin: false, name: 'Vextra' };
+  /* folder of this script = site root, so pages in /explore/ and /account/ find the config and the other pages */
+  var BASE = (function () { try { var u = document.currentScript && document.currentScript.src; return u ? u.replace(/[^\/]*(\?.*)?$/, '') : ''; } catch (e) { return ''; } })();
   var el = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var base = function () { return String(cfg.serverUrl || '').replace(/\/+$/, ''); };
@@ -14,14 +16,14 @@
     return fetch(base() + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || j.message || 'Something went wrong (' + r.status + ')'); e.status = r.status; throw e; } return j; }); });
   }
   var W = (window.VXWeb = { cfg: cfg, api: api, token: token, setToken: setToken });
-  W.ready = fetch('site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; return cfg; });
+  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; return cfg; });
 
   /* header: show who is signed in */
   W.header = function () {
     var slot = el('#who'); if (!slot) return;
-    var out = function () { slot.innerHTML = '<a class="btn" href="account.html">' + (cfg.serverUrl ? 'Log in / Register' : 'Account') + '</a>'; };
+    var out = function () { slot.innerHTML = '<a class="btn" href="' + BASE + 'account/">' + (cfg.serverUrl ? 'Log in / Register' : 'Account') + '</a>'; };
     if (!cfg.serverUrl || !token()) return out();
-    api('GET', '/api/me').then(function (j) { slot.innerHTML = '<a class="btn" href="account.html">' + esc((j.user && (j.user.display || j.user.username)) || 'Account') + '</a>'; }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
+    api('GET', '/api/me').then(function (j) { slot.innerHTML = '<a class="btn" href="' + BASE + 'account/">' + esc((j.user && (j.user.display || j.user.username)) || 'Account') + '</a>'; }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
   };
 
   /* explore: everything people published, who made it, and what is yours */
@@ -109,8 +111,8 @@
   /* account page */
   W.account = function (root) {
     var next = (new URLSearchParams(location.search).get('next') || '').replace(/[^A-Za-z0-9_\-./]/g, ''), mode = 'login';
-    var DEST = { 'studio/': 'studio/', 'explore.html': 'explore.html', 'index.html': './' };   /* only these places – never an address from the link */
-    var go = function () { location.href = Object.prototype.hasOwnProperty.call(DEST, next) ? DEST[next] : 'studio/'; };
+    var DEST = { 'studio/': BASE + 'studio/', 'explore/': BASE + 'explore/', './': BASE };   /* only these places – never an address from the link */
+    var go = function () { location.href = Object.prototype.hasOwnProperty.call(DEST, next) ? DEST[next] : BASE + 'studio/'; };
     var signedIn = function (j) { root.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto;text-align:center"><div class="ic">👋</div><h2>Hi ' + esc((j.user && (j.user.display || j.user.username)) || '') + '</h2><p>You are signed in. Open the Studio to make websites and games, then share them from the Cloud panel.</p><p><a class="btn primary" href="studio/">Open Studio</a> <a class="btn" href="explore.html">Explore</a></p><p><button class="btn" id="out">Log out</button></p></div>'; el('#out', root).onclick = function () { api('POST', '/api/logout').catch(function () {}).then(function () { setToken(''); location.reload(); }); }; };
     if (!cfg.serverUrl) { root.innerHTML = '<div class="card" style="max-width:520px;margin:30px auto"><h3>Accounts are not connected</h3><p>This website needs a Vextra server for accounts. Whoever runs it: set VEXTRA_SERVER_URL when building (see README → “Run the live website with accounts”). The Studio still works without an account.</p><p><a class="btn primary" href="studio/">Open Studio</a></p></div>'; return; }
     var draw = function (note, ok, step2) {
@@ -120,9 +122,9 @@
       root.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { mode = b.getAttribute('data-m'); draw(); }; });
       var f = el('form', root), ticket = step2 || '';
       f.onsubmit = function (e) {
-        e.preventDefault(); var v = function (n) { var i = f.elements[n]; return i ? i.value.trim() : ''; };
+        e.preventDefault(); if (f._busy) return; f._busy = true; var sb = f.querySelector('button[type=submit],button:not([type])'); if (sb) sb.disabled = true; var v = function (n) { var i = f.elements[n]; return i ? i.value.trim() : ''; };
         var req = ticket ? api('POST', '/api/login/mfa', { ticket: ticket, code: v('code') }) : mode === 'reg' ? api('POST', '/api/register', { username: v('u'), password: f.elements.p.value, displayName: v('d') }) : api('POST', '/api/login', { username: v('u'), password: f.elements.p.value });
-        req.then(function (j) { if (j.mfa && j.ticket) return draw('Enter the 6-digit code.', true, j.ticket); setToken(j.token); if (next) go(); else signedIn(j); }).catch(function (er) { draw(er.message, false, ticket); });
+        req.then(function (j) { if (j.mfa && j.ticket) return draw('Enter the 6-digit code.', true, j.ticket); setToken(j.token); if (next) go(); else signedIn(j); }).catch(function (er) { f._busy = false; if (sb) sb.disabled = false; draw(er.message, false, ticket); });
       };
     };
     if (token()) api('GET', '/api/me').then(signedIn).catch(function () { setToken(''); draw(); }); else draw();

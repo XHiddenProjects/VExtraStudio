@@ -105,7 +105,8 @@
     const RESERVED = ['admin', 'api', 'styles', 'site', 'server', 'config', 'data', 'public'];
     const uniqIn = (base, taken) => { let n = base, i = 2; while (taken.includes(n) || RESERVED.includes(n)) n = base + '-' + i++; return n; };
     const walkBlocks = (fn) => { const w = (l) => { for (const b of l || []) { fn(b); (b.cols || []).forEach(w); } }; for (const pg of site.pages) w(pg.blocks); };
-    const renameRefs = (from, to) => walkBlocks((b) => { for (const k of Object.keys(b.p || {})) if (typeof b.p[k] === 'string') b.p[k] = b.p[k].split(from).join(to); });
+    /* links to a page are /slug (older sites: /slug.html): both spellings are renamed, only where they stand as a whole link */
+    const renameRefs = (from, to) => { const base = String(from).replace(/\.html$/, ''), tb = String(to).replace(/\.html$/, ''), re = new RegExp('(^|[\\s|;,"\'(])' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:\\.html)?(?=$|[\\s|;,"\')#?])', 'g'); walkBlocks((b) => { for (const k of Object.keys(b.p || {})) if (typeof b.p[k] === 'string') b.p[k] = b.p[k].replace(re, (m, pre) => pre + tb); }); };
     function setPageTitle(p, v) {
       p.title = v; if (p.slug === 'home' || p.slug === 'login' || p.slug === 'signup') return;
       const old = p.slug, n = uniqIn(S.slugOf(v || 'page'), site.pages.filter((x) => x !== p).map((x) => x.slug)); if (n !== old) { p.slug = n; renameRefs('/' + old + '.html', '/' + n + '.html'); }
@@ -279,7 +280,7 @@
       const show = (pg) => { frame.srcdoc = VX.ui.guardHash(previewHtml(pg, token)); };
       const onMsg = (e) => {
         if (e.source !== frame.contentWindow || !e.data || e.data.vxToken !== token) return;
-        const m = /^\/(?:([a-z0-9-]+)\.html)?(?:[?#].*)?$/i.exec(String(e.data.href || '')); if (!m) return;
+        const m = /^\/(?:([a-z0-9-]+)(?:\.html)?)?(?:[?#].*)?$/i.exec(String(e.data.href || '')); if (!m) return;
         const slug = (m[1] || 'home').toLowerCase(), pg = site.pages.find((x) => x.slug === slug); if (pg) show(pg); else VX.ui.toast('The preview has no page called “' + slug + '”.', 'warn');
       };
       window.addEventListener('message', onMsg); show(start);

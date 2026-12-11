@@ -15,7 +15,7 @@ for (const m of html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)) ok(fs.exis
 
 console.log('Server');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-test-')), port = 18000 + Math.floor(Math.random() * 1000);
-const srv = cp.spawn(process.execPath, [path.join(ROOT, 'server', 'server.js'), '--port', String(port), '--data', dir], { stdio: 'ignore' });
+const srv = cp.spawn(process.execPath, [path.join(ROOT, 'server', 'server.js'), '--port', String(port), '--data', dir], { stdio: 'ignore', env: Object.assign({}, process.env, { REGISTER_PER_HOUR: '500' }) });
 const call = (method, p, body, token) => new Promise((res) => { const d = body ? JSON.stringify(body) : null; const r = http.request({ host: '127.0.0.1', port, path: p, method, headers: Object.assign({ 'content-type': 'application/json' }, token ? { authorization: 'Bearer ' + token } : {}) }, (x) => { let b = ''; x.on('data', (c) => (b += c)); x.on('end', () => { let j = null; try { j = JSON.parse(b); } catch { /* html */ } res({ status: x.statusCode, json: j, text: b }); }); }); r.on('error', () => res({ status: 0 })); d && r.write(d); r.end(); });
 /* ---- new modules (run in a bare VM context: no browser needed) ---- */
 {
@@ -102,6 +102,9 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     const a = await call('POST', '/api/register', { username: 'alice', password: 'correct horse' }); ok(a.status === 201 && a.json.token, 'register alice');
     ok((await call('POST', '/api/register', { username: 'alice', password: 'whatever12' })).status === 409, 'duplicate username rejected');
     ok((await call('POST', '/api/register', { username: 'bob', password: 'short' })).status === 400, 'short password rejected');
+    for (const dup of ['Alice', 'ALICE', 'al-ice', 'a_l_i_c_e', 'a1ice', 'alice ']) ok((await call('POST', '/api/register', { username: dup, password: 'whatever12' })).status === 409, 'duplicate account refused: "' + dup + '" is the same name as alice');
+    ok((await call('POST', '/api/register', { username: 'dave', password: 'whatever12', displayName: 'Alice' })).status === 409, 'a display name cannot copy another member\'s name');
+    { const par = await Promise.all([1, 2, 3].map(() => call('POST', '/api/register', { username: 'zed', password: 'whatever12' }))); ok(par.filter((r) => r.status === 201).length === 1, 'three sign-ups for one name at the same moment create exactly one account'); }
     ok((await call('POST', '/api/login', { username: 'alice', password: 'nope-nope' })).status === 401, 'wrong password rejected');
     const l = await call('POST', '/api/login', { username: 'alice', password: 'correct horse' }); ok(l.status === 200, 'login'); const T = l.json.token;
     const b = await call('POST', '/api/register', { username: 'bob', password: 'bobs password' }); const TB = b.json.token;
@@ -168,10 +171,11 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       ok((await rq('POST', '/api/forms/messages', { name: 'A', email: 'a@b.co', message: 'hello' })).status === 200, 'site server: a valid form entry is stored');
       ok((await rq('POST', '/api/forms/messages', { name: 'A', email: 'a@b.co', message: 'x' }, { Origin: 'http://evil.example' })).status === 403, 'site server: cross-site posts are refused');
       ok((await rq('POST', '/api/forms/reviews', { who: 'A' })).status === 401, 'site server: members-only collection needs a login');
-      const m = await rq('GET', '/members.html'); ok(m.status === 302 && /login\.html/.test(m.headers.location || ''), 'site server: members-only page redirects visitors to the login page');
+      const m = await rq('GET', '/members'); ok(m.status === 302 && /^\/login(\?|$)/.test(m.headers.location || ''), 'site server: members-only page redirects visitors to the login page (no file extension)');
+      { const r1 = await rq('GET', '/members.html'); ok(r1.status === 301 && r1.headers.location === '/members', 'site server: /page.html is sent to /page'); const r2 = await rq('GET', '/index.html'); ok(r2.status === 301 && r2.headers.location === '/', 'site server: /index.html is sent to /'); ok(!/href="[^"]*\.(html|php)["?#]/.test(home), 'site builder: links in the pages have no file extension'); }
       ok((await rq('POST', '/api/signup', { email: 'u@x.co', password: 'short' })).status === 422, 'site server: short password refused');
       const su = await rq('POST', '/api/signup', { email: 'u@x.co', password: 'a-long-password' }); const ck = String(su.headers['set-cookie'] || ''); ok(su.status === 200 && /HttpOnly/.test(ck) && /SameSite=Strict/.test(ck), 'site server: sign-up sets an HttpOnly SameSite=Strict session');
-      const cookie = ck.split(';')[0]; ok((await rq('GET', '/members.html', null, { Cookie: cookie })).status === 200, 'site server: a member can open the members-only page');
+      const cookie = ck.split(';')[0]; ok((await rq('GET', '/members', null, { Cookie: cookie })).status === 200, 'site server: a member can open the members-only page');
       ok((await rq('POST', '/api/forms/reviews', { who: 'Mia', mail: 'u@x.co' }, { Cookie: cookie })).status === 200, 'site server: a member can submit');
       const pubList = await rq('GET', '/api/data/reviews'); ok(pubList.status === 200 && pubList.json.rows.length === 1 && !('mail' in pubList.json.rows[0].data), 'site server: public list never includes email fields');
       ok((await rq('GET', '/api/data/messages')).status === 404, 'site server: private collections are not readable');
@@ -229,9 +233,9 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       const call = (m, p2, b, hd, raw) => new Promise((res) => { const d = raw !== undefined ? raw : b ? JSON.stringify(b) : null; const r = http.request({ host: '127.0.0.1', port: pp, path: p2, method: m, headers: Object.assign({}, d ? { 'Content-Type': 'application/json' } : {}, hd) }, (x) => { let t = ''; x.on('data', (q) => (t += q)); x.on('end', () => res({ status: x.statusCode, headers: x.headers, text: t })); }); r.on('error', () => res({ status: 0, headers: {}, text: '' })); if (d) r.write(d); r.end(); });
       try {
         for (let i = 0; i < 30; i++) { if ((await call('GET', '/')).status === 200) break; await new Promise((r) => setTimeout(r, 150)); }
-        const page = await call('GET', '/bonus.html'); ok(page.status === 302 && /login\.html/.test(page.headers.location || ''), 'paywall (' + prov + '): a paid page sends visitors to log in first');
+        const page = await call('GET', '/bonus'); ok(page.status === 302 && /^\/login(\?|$)/.test(page.headers.location || ''), 'paywall (' + prov + '): a paid page sends visitors to log in first');
         const su = await call('POST', '/api/signup', { name: 'Pat', email: 'pat@x.co', password: 'a-long-password-1' }); const ck = String((su.headers['set-cookie'] || [''])[0]).split(';')[0];
-        const locked = await call('GET', '/bonus.html', null, { Cookie: ck }); ok(locked.status === 402 && /Monthly/.test(locked.text) && !/Secret Bonus/.test(locked.text), 'paywall (' + prov + '): a member without a purchase sees the plans, not the page');
+        const locked = await call('GET', '/bonus', null, { Cookie: ck }); ok(locked.status === 402 && /Monthly/.test(locked.text) && !/Secret Bonus/.test(locked.text), 'paywall (' + prov + '): a member without a purchase sees the plans, not the page');
         const go = await call('GET', '/pay/go?item=item1&iv=month', null, { Cookie: ck }); const loc = String(go.headers.location || '');
         ok(go.status === 302 && loc.startsWith('https://buy.example.com/abc') && /client_reference_id=|checkout%5Bcustom%5D%5Bref%5D/.test(loc), 'paywall (' + prov + '): the buy button goes to your checkout carrying the member id');
         const uid = prov === 'stripe' ? new URL(loc).searchParams.get('client_reference_id') : new URL(loc).searchParams.get('checkout[custom][ref]');
@@ -240,12 +244,12 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         const sign = prov === 'stripe' ? { 'Stripe-Signature': 't=' + t + ',v1=' + crypto2.createHmac('sha256', SECRET).update(t + '.' + raw).digest('hex') } : { 'X-Signature': crypto2.createHmac('sha256', SECRET).update(raw).digest('hex') };
         const hook = '/api/pay/' + prov;
         ok((await call('POST', hook, null, { 'Content-Type': 'application/json', 'Stripe-Signature': 't=' + t + ',v1=00', 'X-Signature': '00' }, raw)).status === 400, 'paywall (' + prov + '): a webhook with a wrong signature is refused');
-        ok((await call('GET', '/bonus.html', null, { Cookie: ck })).status === 402, 'paywall (' + prov + '): a refused webhook unlocks nothing');
+        ok((await call('GET', '/bonus', null, { Cookie: ck })).status === 402, 'paywall (' + prov + '): a refused webhook unlocks nothing');
         if (prov === 'stripe') ok((await call('POST', hook, null, Object.assign({ 'Content-Type': 'application/json' }, { 'Stripe-Signature': 't=1,v1=' + crypto2.createHmac('sha256', SECRET).update('1.' + raw).digest('hex') }), raw)).status === 400, 'paywall (stripe): an old (replayed) webhook is refused');
         ok((await call('POST', hook, null, Object.assign({ 'Content-Type': 'application/json' }, sign), raw)).status === 200, 'paywall (' + prov + '): a correctly signed webhook is accepted');
-        const open2 = await call('GET', '/bonus.html', null, { Cookie: ck }); ok(open2.status === 200 && /Secret Bonus/.test(open2.text), 'paywall (' + prov + '): after the payment the page opens for that member');
+        const open2 = await call('GET', '/bonus', null, { Cookie: ck }); ok(open2.status === 200 && /Secret Bonus/.test(open2.text), 'paywall (' + prov + '): after the payment the page opens for that member');
         const other = await call('POST', '/api/signup', { name: 'Sam', email: 'sam@x.co', password: 'a-long-password-2' }); const ck2 = String((other.headers['set-cookie'] || [''])[0]).split(';')[0];
-        ok((await call('GET', '/bonus.html', null, { Cookie: ck2 })).status === 402, 'paywall (' + prov + '): other members stay locked');
+        ok((await call('GET', '/bonus', null, { Cookie: ck2 })).status === 402, 'paywall (' + prov + '): other members stay locked');
       } catch (e) { ok(false, 'paywall (' + prov + ') server test crashed: ' + e.message); }
       sv.kill(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sd2, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
     }
@@ -280,6 +284,15 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       let e1 = ''; try { await GHP.publish({ token: 'bad', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e1 = e.message; } ok(/did not accept that token/.test(e1), 'github publish: a wrong token gives a clear message');
       let e2 = ''; try { await GHP.publish({ token: 'ghp_x', repo: '../x', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '' }); } catch (e) { e2 = e.message; } ok(/repository name/.test(e2), 'github publish: odd repository names are refused');
       const noWf = async (u, o) => { const r = await fakeFetch(u, o); if (new URL(u).pathname === '/user') r.headers = hdr('public_repo'); return r; }; let e3 = ''; try { await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'x', html: 'x', vextraUser: 'Pat' }, { fetch: noWf, fast: true, buildScript: '' }); } catch (e) { e3 = e.message; } ok(/workflow/.test(e3), 'github publish: a token without the workflow permission is explained');
+      /* the anti-cheat's "who wrote this variable" check reads Chrome-style and Safari/Firefox-style stack traces (iPhones were told "unusual activity" on load) */
+      {
+        const AC = (() => { const w = { }; const vm2 = require('vm'); const ctx = { window: w, console, performance, Date, Math, JSON, navigator: {}, document: {}, location: { href: 'https://x.test/g.html' } }; vm2.createContext(ctx); vm2.runInContext(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-anticheat.js'), 'utf8'), ctx); return ctx.window.VXRT; })();
+        const here = 'https://x.test/g.html';
+        ok(AC.callerLegit('Error\n at legit (https://x.test/g.html:1:1)\n at Object.set (https://x.test/g.html:1:2)\n at step (https://x.test/g.html:50:3)', here), 'anti-cheat: the game\'s own write is accepted (Chrome / Android stack)');
+        ok(AC.callerLegit('legit@https://x.test/g.html:1:1\nset@https://x.test/g.html:1:2\nstep@https://x.test/g.html:50:3', here), 'anti-cheat: the game\'s own write is accepted (Safari / iPhone / Firefox stack)');
+        ok(!AC.callerLegit('Error\n at legit (https://x.test/g.html:1:1)\n at Object.set (https://x.test/g.html:1:2)\n at <anonymous>:1:9', here) && !AC.callerLegit('legit@https://x.test/g.html:1:1\nset@https://x.test/g.html:1:2\nglobal code@\neval code@', here), 'anti-cheat: a write typed into the console is still caught');
+        ok(AC.callerLegit('legit@x\nset@x', here), 'anti-cheat: a player is not accused when the browser hides the caller');
+      }
       /* unpublish: the game folder is deleted from the user's repository in one commit; both token kinds work */
       {
         ok(GHP.tokenKind('ghp_x') === 'classic' && GHP.tokenKind('github_pat_x') === 'fine-grained' && GHP.tokenKind('nope') === 'unknown', 'github: classic and fine-grained tokens are told apart');
@@ -385,7 +398,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       try {
         for (let i = 0; i < 30; i++) { if ((await callP('GET', '/')).status === 200) break; await new Promise((r) => setTimeout(r, 150)); }
         const su = await callP('POST', '/api/signup', { name: 'Pat', email: 'pat@x.co', password: 'a-long-password-1' }), ck = String((su.headers['set-cookie'] || [''])[0]).split(';')[0];
-        ok((await callP('GET', '/full.html', null, { Cookie: ck })).status === 402 && (await callP('GET', '/club.html', null, { Cookie: ck })).status === 402, 'paypal: item and tier pages are locked before paying');
+        ok((await callP('GET', '/full', null, { Cookie: ck })).status === 402 && (await callP('GET', '/club', null, { Cookie: ck })).status === 402, 'paypal: item and tier pages are locked before paying');
         const go = await callP('GET', '/pay/go?item=full&iv=once&price=0.01', null, { Cookie: ck });
         ok(go.status === 302 && go.headers.location === 'http://pay.mock/approve' && seen.orders[0].purchase_units[0].amount.value === '18.00', 'paypal: the server sets the price itself (discount applied, a price in the link is ignored)');
         const ref = seen.orders[0].purchase_units[0].custom_id;
@@ -393,11 +406,11 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         ok((await callP('GET', '/pay/paypal/return?token=ORD1&ref=' + ref, null, { Cookie: ck2 })).status === 400, 'paypal: somebody else cannot claim your payment');
         const ret = await callP('GET', '/pay/paypal/return?token=ORD1&ref=' + ref, null, { Cookie: ck });
         ok(ret.status === 302 && /paid=1/.test(ret.headers.location), 'paypal: a captured payment is confirmed with PayPal');
-        const full = await callP('GET', '/full.html', null, { Cookie: ck }); ok(full.status === 200 && /FULL SECRET/.test(full.text) && (await callP('GET', '/club.html', null, { Cookie: ck })).status === 402, 'paypal: buying the item opens only that item\'s page');
+        const full = await callP('GET', '/full', null, { Cookie: ck }); ok(full.status === 200 && /FULL SECRET/.test(full.text) && (await callP('GET', '/club', null, { Cookie: ck })).status === 402, 'paypal: buying the item opens only that item\'s page');
         await callP('GET', '/pay/go?item=pro&iv=month', null, { Cookie: ck }); const sref = seen.subs[0].custom_id;
         const sret = await callP('GET', '/pay/paypal/return?subscription_id=I-SUB1&ref=' + sref, null, { Cookie: ck }); ok(sret.status === 302 && /paid=1/.test(sret.headers.location), 'paypal: an active subscription is confirmed');
         const me = JSON.parse((await callP('GET', '/api/me', null, { Cookie: ck })).text).user; ok(me.tier === 1 && me.owns.includes('full') && me.owns.includes('pro'), 'site: /api/me reports the tier and what the member owns');
-        ok((await callP('GET', '/club.html', null, { Cookie: ck })).status === 200, 'site: a subscription tier opens the pages that need that tier');
+        ok((await callP('GET', '/club', null, { Cookie: ck })).status === 200, 'site: a subscription tier opens the pages that need that tier');
         await callP('GET', '/pay/go?item=gold5&iv=once', null, { Cookie: ck2 }); ok(seen.orders.length === 2 && seen.orders[1].purchase_units[0].amount.value === '12.00', 'paypal: packs are charged at the catalogue price');
       } catch (e) { ok(false, 'paypal server test crashed: ' + e.message); }
       svP.kill(); mock.close(); await new Promise((r) => setTimeout(r, 300)); try { fs.rmSync(sdP, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }

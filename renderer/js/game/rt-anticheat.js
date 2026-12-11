@@ -29,6 +29,15 @@
     return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') + ':' + s.length;
   };
   const DEF = { enabled: false, report: false, warnText: 'Unusual activity was detected. Please play fairly.', kickText: 'You were removed from the game for breaking the fair-play rules.', banText: 'You are banned from this game.', escalateAt: 3, escalateAction: 'kick', banMinutes: 0, cooldown: 10, maxInputsPerSecond: 30, adminHash: '', dataHash: '', rules: [], checks: { speed: { on: true, action: 'warn' }, rules: { on: true, action: 'revert' }, tamper: { on: true, action: 'warn' }, input: { on: true, action: 'warn' }, devtools: { on: false, action: 'log' }, integrity: { on: true, action: 'kick' } } };
+  /** Is the code that wrote a game variable the game itself? `stack` is new Error().stack taken inside the proxy's set trap. Chrome / Edge / Android write
+   *  "Error" first and "at fn (url:line)"; Safari / iOS and Firefox write "fn@url:line" with no header. The first two frames are this check and the trap. The
+   *  game's code (it is one inline script, so its frames carry the page address) is legit; a line typed in the console has no page address. If no caller
+   *  can be seen at all, the engine is hiding it and the player is not accused. */
+  V.callerLegit = (stack, here) => {
+    const L = String(stack || '').split('\n').map((x) => x.trim()).filter(Boolean); if (L.length && /^Error\b/.test(L[0])) L.shift();
+    const rest = L.slice(2); if (!rest.length) return true;
+    return rest.some((l) => /eval at|VXRT|rt-core|rt-graph|blocks-/.test(l) || (!!here && l.indexOf(here) >= 0));
+  };
   V.antiCheatDefaults = () => JSON.parse(JSON.stringify(DEF));
 
   V.initAntiCheat = function (g) {
@@ -71,7 +80,8 @@
     const on = (k) => cfg.checks[k] && cfg.checks[k].on;
     /* ---- outside edits: g.vars may only be written by the game's own code ---- */
     if (on('tamper')) {
-      const legit = () => { const st = String(new Error().stack || '').split('\n').slice(3).join('\n'); return /eval at|VXRT|rt-core|rt-graph|blocks-/.test(st); };
+      const here = (() => { try { return location.href.split('#')[0]; } catch { return ''; } })();
+      const legit = () => V.callerLegit(new Error().stack, here);
       let raw = g.vars, prox = null; const wraps = new WeakMap(); /* proxy -> its target: writing a guarded object back (g.vars = g.vars) must never add another layer, or the chain grows every frame and ends in "Maximum call stack size exceeded" */
       const mk = (o) => { if (wraps.has(o)) return o; const p = new Proxy(o, { set(t, k, v) { if (!legit()) { flag('tamper', 'variable "' + String(k) + '" was changed from outside the game'); return true; } t[k] = v; return true; }, deleteProperty(t, k) { if (!legit()) { flag('tamper', 'variable "' + String(k) + '" was deleted from outside the game'); return true; } delete t[k]; return true; } }); wraps.set(p, o); return p; };
       prox = mk(raw); try { Object.defineProperty(g, 'vars', { configurable: true, get: () => prox, set: (v) => { if (v === prox) return; raw = wraps.get(v) || v; prox = mk(raw); } }); } catch { /* frozen */ }
@@ -80,7 +90,7 @@
     /* ---- integrity: the game data is still what was exported ---- */
     if (on('integrity') && cfg.dataHash) { try { if (V.dataFingerprint(g.data) !== cfg.dataHash) flag('integrity', 'game data does not match the exported version'); } catch { /* ignore */ } }
     /* ---- speed: game time must not run faster than the clock ---- */
-    if (on('speed')) { let w0 = performance.now(), t0 = g.time || 0, bad = 0; const t = setInterval(() => { if (!g.running) return clearInterval(t); const w = performance.now(), gt = g.time || 0; const dw = (w - w0) / 1000, dg = gt - t0; w0 = w; t0 = gt; if (g.paused || document.hidden || dw > 3 || dw < 0.5) { bad = 0; return; } if (dg > dw * 1.6 || dg < 0) { if (++bad >= 3) { bad = 0; flag('speed', 'game clock ran ' + (dg / dw).toFixed(1) + '× faster than real time'); } } else bad = 0; }, 1000); }
+    if (on('speed')) { let w0 = performance.now(), t0 = g.time || 0, bad = 0; const born = w0; const t = setInterval(() => { if (!g.running) return clearInterval(t); const w = performance.now(), gt = g.time || 0; const dw = (w - w0) / 1000, dg = gt - t0; w0 = w; t0 = gt; /* the first seconds are loading (phones stall while they decode and compile) */ if (w - born < 6000 || g.paused || document.hidden || dw > 3 || dw < 0.5) { bad = 0; return; } if (dg > dw * 1.6 || dg < 0) { if (++bad >= 3) { bad = 0; flag('speed', 'game clock ran ' + (dg / dw).toFixed(1) + '× faster than real time'); } } else bad = 0; }, 1000); }
     /* ---- rules: your own limits on variables ---- */
     if (on('rules') && cfg.rules.length) {
       const prev = {}; const t = setInterval(() => { if (!g.running) return clearInterval(t); const now = performance.now(); for (const r of cfg.rules) { if (!r || !r.var) continue; const raw = g.vars; const v = raw[r.var]; if (typeof v !== 'number' || !Number.isFinite(v)) continue; const p = prev[r.var]; let bad = '';
@@ -89,8 +99,8 @@
         if (bad) { flag('rules', '"' + r.var + '" ' + bad + ' (' + v + ')'); if ((cfg.checks.rules.action || 'revert') === 'revert' && p) { raw[r.var] = p.v; prev[r.var] = { v: p.v, t: now }; continue; } }
         prev[r.var] = { v: raw[r.var], t: now }; } }, 250); }
     /* ---- automated input ---- */
-    if (on('input')) { let n = 0, w0 = Date.now(); const h = (e) => { if (e.isTrusted === false) return flag('input', 'script-generated ' + e.type + ' event'); const now = Date.now(); if (now - w0 > 1000) { w0 = now; n = 0; } if (++n > (cfg.maxInputsPerSecond || 30)) flag('input', n + ' inputs in one second'); }; for (const t of ['keydown', 'mousedown', 'pointerdown', 'click', 'touchstart']) window.addEventListener(t, h, true); }
+    if (on('input')) { let n = 0, w0 = Date.now(); const h = (e) => { if (e.isTrusted === false) return flag('input', 'script-generated ' + e.type + ' event'); if (e.type !== 'keydown' && e.type !== 'pointerdown') return; /* one tap also fires touchstart, mousedown and click: count each press once */ const now = Date.now(); if (now - w0 > 1000) { w0 = now; n = 0; } if (e.type === 'keydown' && e.repeat) return; if (++n > (cfg.maxInputsPerSecond || 30)) flag('input', n + ' inputs in one second'); }; for (const t of ['keydown', 'mousedown', 'pointerdown', 'click', 'touchstart']) window.addEventListener(t, h, true); }
     /* ---- developer tools (a rough guess from the window size) ---- */
-    if (on('devtools')) { let n = 0; setInterval(() => { const open = window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220; n = open ? n + 1 : 0; if (n === 3) flag('devtools', 'developer tools appear to be open'); }, 1000); }
+    if (on('devtools') && !(navigator.maxTouchPoints > 0 || (window.matchMedia && matchMedia('(pointer:coarse)').matches))) { /* phones and tablets: browser bars make the window sizes differ, so this guess is meaningless there */ let n = 0; setInterval(() => { const open = window.outerWidth - window.innerWidth > 200 || window.outerHeight - window.innerHeight > 220; n = open ? n + 1 : 0; if (n === 3) flag('devtools', 'developer tools appear to be open'); }, 1000); }
   };
 })();

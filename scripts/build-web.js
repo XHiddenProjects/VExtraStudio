@@ -60,7 +60,7 @@ fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl,
    and (optionally) sends signed-out visitors to the account page. The address is not written into the user's settings. */
 fs.writeFileSync(path.join(app, 'gate.js'), `(function(){try{var x=new XMLHttpRequest();x.open('GET','../site-config.json',false);x.send();if(x.status!==200)return;var c=JSON.parse(x.responseText);if(!c.serverUrl)return;
 window.__VX_MANAGED={serverUrl:c.serverUrl};
-if(c.requireLogin){var k='vx-secret-cloudToken:'+String(c.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account.html?next=studio/');}}catch(e){}})();\n`);
+if(c.requireLogin){var k='vx-secret-cloudToken:'+String(c.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account/?next=studio/');}}catch(e){}})();\n`);
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 const size = (p) => fs.readdirSync(p, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(path.join(p, e.name)) : fs.statSync(path.join(p, e.name)).size), 0);

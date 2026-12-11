@@ -194,7 +194,7 @@ async function paypalGo(req, res, u, it, iv, code) {
   res.writeHead(302, headers(req, { Location: link.href, 'Cache-Control': 'no-store' })); return res.end();
 }
 async function paypalReturn(req, res, url) {
-  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html', 'Cache-Control': 'no-store' })); return res.end(); }
+  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login', 'Cache-Control': 'no-store' })); return res.end(); }
   const r = parseRef(url.searchParams.get('ref')); if (!r || r.uid !== u.id || !ITEM(r.item)) return send(req, res, 400, 'This payment does not belong to you.', 'text/plain');
   const it = ITEM(r.item); let ok = false;
   try {
@@ -225,7 +225,7 @@ function payPage(req, res, u, need) {
   return send(req, res, 402, html, TYPES['.html'], { 'Cache-Control': 'no-store' });
 }
 async function payGo(req, res, url) {
-  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent('/pay/go' + url.search), 'Cache-Control': 'no-store' })); return res.end(); }
+  const u = userOf(req); if (!u) { res.writeHead(302, headers(req, { Location: '/login?next=' + encodeURIComponent('/pay/go' + url.search), 'Cache-Control': 'no-store' })); return res.end(); }
   const it = PAY && ITEM(url.searchParams.get('item')), iv = url.searchParams.get('iv') === 'year' ? 'year' : url.searchParams.get('iv') === 'month' ? 'month' : 'once';
   if (!it || (it.kind === 'subscription') === (iv === 'once') || (it.kind !== 'subscription' && iv !== 'once')) return send(req, res, 404, 'Not found', 'text/plain');
   const provider = PAY.provider === 'paypal' || (!(iv === 'year' ? it.linkYear : it.link) && it.paypalPlanId) ? 'paypal' : PAY.provider;
@@ -326,6 +326,8 @@ async function admin(req, res, url) {
 async function serveStatic(req, res, url) {
   let rel; try { rel = decodeURIComponent(url.pathname); } catch { return send(req, res, 400, 'Bad request', 'text/plain'); }
   if (rel.includes('\0')) return send(req, res, 400, 'Bad request', 'text/plain');
+  /* clean addresses: /about.html is sent to /about, /index.html to / (the page itself is still served from about.html) */
+  if ((req.method === 'GET' || req.method === 'HEAD') && /\.html$/i.test(rel) && rel !== '/404.html' && !rel.startsWith('//')) { const clean = rel.replace(/(^|\/)index\.html$/i, '$1').replace(/\.html$/i, '') || '/'; res.writeHead(301, headers(req, { Location: clean + (url.search || ''), 'Cache-Control': 'public, max-age=3600' })); return res.end(); }
   if (rel.endsWith('/')) rel += 'index.html';
   let file = path.resolve(PUB, '.' + rel); if (file !== PUB && !file.startsWith(PUB + path.sep)) return send(req, res, 403, 'Forbidden', 'text/plain');
   if (path.basename(file).startsWith('.')) return send(req, res, 404, 'Not found', 'text/plain');
@@ -333,8 +335,8 @@ async function serveStatic(req, res, url) {
   let st; try { st = fs.statSync(file); } catch { st = null; }
   if (!st || !st.isFile()) { const nf = path.join(PUB, '404.html'); return fs.existsSync(nf) ? send(req, res, 404, fs.readFileSync(nf), TYPES['.html']) : send(req, res, 404, 'Not found', 'text/plain'); }
   const name = path.relative(PUB, file).split(path.sep).join('/'); const pg = PAGES[name];
-  if (pg && pg.access === 'paid') { const u = userOf(req); if (u) await recheck(u); if (!u) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); } if (!PAY || !hasAccess(u, pg.needs)) return PAY ? payPage(req, res, u, pg.needs) : send(req, res, 403, 'This page is not available.', 'text/plain'); }
-  if (pg && pg.access === 'members' && !userOf(req)) { res.writeHead(302, headers(req, { Location: '/login.html?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); }
+  if (pg && pg.access === 'paid') { const u = userOf(req); if (u) await recheck(u); if (!u) { res.writeHead(302, headers(req, { Location: '/login?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); } if (!PAY || !hasAccess(u, pg.needs)) return PAY ? payPage(req, res, u, pg.needs) : send(req, res, 403, 'This page is not available.', 'text/plain'); }
+  if (pg && pg.access === 'members' && !userOf(req)) { res.writeHead(302, headers(req, { Location: '/login?next=' + encodeURIComponent(url.pathname), 'Cache-Control': 'no-store' })); return res.end(); }
   const ext = path.extname(file).toLowerCase(); const data = fs.readFileSync(file);
   return send(req, res, 200, data, TYPES[ext] || 'application/octet-stream', { 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600' });
 }

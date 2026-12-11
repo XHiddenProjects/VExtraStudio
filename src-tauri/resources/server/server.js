@@ -61,6 +61,10 @@ process.on('SIGTERM', () => { for (const n of Object.keys(store)) save(n); proce
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const rid = (n = 9) => crypto.randomBytes(n).toString('hex');
 const safeName = (s) => /^[a-z0-9][a-z0-9_-]{1,30}$/.test(s);
+/* One person, one account. Names that only differ in capitals, in - or _ , or in look-alike characters (0/o, 1/l/i) count as the same name, so "Anna", "anna", "an-na" and "4nna"-style copies cannot be registered next to an existing account. */
+const canon = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s_.-]+/g, '').replace(/0/g, 'o').replace(/[1il|]/g, 'l');
+const nameTaken = (name, except) => { const c = canon(name); return Object.values(store.users).some((u) => u.username !== except && (canon(u.username) === c || canon(u.display) === c)); };
+const cleanDisplay = (s, fallback) => { const t = String(s == null ? '' : s).normalize('NFKC').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim().slice(0, 40); return t || fallback; };
 const safeSlug = (s) => /^[a-z0-9][a-z0-9._-]{0,48}$/.test(s);
 function safePath(p) { p = String(p || '').replace(/\\/g, '/').replace(/^\/+/, ''); if (!p || p.length > 300 || p.split('/').some((s) => s === '..' || s === '' || s === '.')) return null; if (/[\0:*?"<>|]/.test(p)) return null; return p; }
 const projDir = (id) => path.join(DATA, 'projects', id);
@@ -125,12 +129,12 @@ const presence = {}; // pid -> user -> {file, at}
 /* ------------------------------------------------------------------ routes */
 async function api(req, res, url, ip) {
   const m = req.method, p = url.pathname, seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.4', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
+  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.5', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
 
   /* --- hosting (this computer only) --- */
   if (p.startsWith('/api/host')) {
     if (!HOST_.isAdmin(req)) return fail(res, 403, 'Hosting can only be changed from the Vextra app on the computer that runs this server');
-    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.4' });
+    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.5' });
     if (m !== 'POST') return fail(res, 405, 'Use POST');
     const b = await readJson(req);
     try {
@@ -147,12 +151,13 @@ async function api(req, res, url, ip) {
 
   /* --- accounts --- */
   if (p === '/api/register' && m === 'POST') {
-    if (!ALLOW_REGISTER) return fail(res, 403, 'Registration is closed on this server'); if (limited(ip, 'reg', 8, 3600e3)) return fail(res, 429, 'Too many sign-ups from your network, try later');
+    if (!ALLOW_REGISTER) return fail(res, 403, 'Registration is closed on this server'); if (limited(ip, 'reg', +process.env.REGISTER_PER_HOUR || 8, 3600e3)) return fail(res, 429, 'Too many sign-ups from your network, try later');
     const b = await readJson(req); const un = String(b.username || '').toLowerCase().trim(); const pw = String(b.password || '');
     if (HOST_.requireInvite(req) && !HOST_.checkInvite(b.invite)) return fail(res, 403, 'This server is shared publicly: ask the host for the invite code');
     if (!safeName(un)) return fail(res, 400, 'Username: 2–31 characters, letters, numbers, - and _ (start with a letter or number)'); if (pw.length < MIN_PASSWORD || pw.length > 200) return fail(res, 400, 'Password must be ' + MIN_PASSWORD + '–200 characters');
-    if (store.users[un]) return fail(res, 409, 'That username is taken');
-    const salt = rid(16); store.users[un] = { id: rid(6), username: un, display: String(b.displayName || un).slice(0, 40), salt, hash: hashPw(pw, salt), created: Date.now() }; dirty('users');
+    if (store.users[un] || nameTaken(un)) return fail(res, 409, 'That username is taken (names that only differ in capitals, - / _ or look-alike characters count as the same)');
+    const dn = cleanDisplay(b.displayName, un); if (nameTaken(dn)) return fail(res, 409, 'That display name is already used by another member');
+    const salt = rid(16); store.users[un] = { id: rid(6), username: un, display: dn, salt, hash: hashPw(pw, salt), created: Date.now() }; dirty('users');
     return send(res, 201, { token: newSession(un, req.headers['user-agent']), user: pub(store.users[un]) });
   }
   if (p === '/api/login' && m === 'POST') {
@@ -187,7 +192,7 @@ async function api(req, res, url, ip) {
   if (p === '/api/me') {
     const u = need(req, res); if (!u) return;
     if (m === 'GET') { const sess = Object.values(store.sessions).filter((s) => s.user === u.username).length; return send(res, 200, { user: pub(u), sessions: sess }); }
-    if (m === 'PATCH') { const b = await readJson(req); if (b.displayName !== undefined) u.display = String(b.displayName).slice(0, 40) || u.username; dirty('users'); return send(res, 200, { user: pub(u) }); }
+    if (m === 'PATCH') { const b = await readJson(req); if (b.displayName !== undefined) { const dn = cleanDisplay(b.displayName, u.username); if (nameTaken(dn, u.username)) return fail(res, 409, 'That display name is already used by another member'); u.display = dn; } dirty('users'); return send(res, 200, { user: pub(u) }); }
     if (m === 'DELETE') {
       const b = await readJson(req); if (!crypto.timingSafeEqual(Buffer.from(hashPw(String(b.password || ''), u.salt), 'hex'), Buffer.from(u.hash, 'hex'))) return fail(res, 403, 'Password is incorrect');
       for (const [k, s] of Object.entries(store.sessions)) if (s.user === u.username) delete store.sessions[k];
@@ -344,7 +349,7 @@ async function handle(req, res) {
 }
 const server = http.createServer(handle);
 const HOST = process.env.HOST || undefined; // the desktop app starts it with HOST=127.0.0.1 so only this computer can reach it
-server.listen(PORT, HOST, () => console.log(`Vextra server listening on http://${HOST || 'localhost'}:${PORT}\n  data: ${DATA}\n  sign-ups: ${ALLOW_REGISTER ? 'open' : 'closed'}`));
+server.listen(PORT, HOST, () => { try { const g = {}; for (const u of Object.values(store.users || {})) (g[canon(u.username)] = g[canon(u.username)] || []).push(u.username); const d = Object.values(g).filter((x) => x.length > 1); if (d.length) console.log('Note: these accounts have names that now count as the same name (made before duplicates were blocked): ' + d.map((x) => x.join(' / ')).join('; ') + '. They keep working; no new account can copy them.'); } catch { /* informational only */ } console.log(`Vextra server listening on http://${HOST || 'localhost'}:${PORT}\n  data: ${DATA}\n  sign-ups: ${ALLOW_REGISTER ? 'open' : 'closed'}`); });
 /* Started by the desktop app? Then leave when the app is gone (closed, crashed, being updated) so this file is never locked and no server is left behind. */
 if (process.env.VEXTRA_PARENT_PID) {
   const parent = +process.env.VEXTRA_PARENT_PID;

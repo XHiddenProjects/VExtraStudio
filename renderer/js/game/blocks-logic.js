@@ -19,8 +19,8 @@
     onInput(n, port, v, g) {
       const s = n.st; s.v = s.v || { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, value: 0 }; if (s.src !== n.p.expr) { try { s.fn = VXRT.compileExpr(n.p.expr); s.src = n.p.expr; s.err = null; } catch (e) { s.err = e.message; s.src = n.p.expr; } }
       const x = isNum(v) ? +v : v === true ? 1 : v === false ? 0 : U.num(v); if (port === 'in') port = 'eval';
-      if (port !== 'eval') { s.v[port] = x; return; } s.v.value = x; if (s.err) return g.send(n, 'error', s.err);
-      const ctx = { get: (name) => { if (name in s.v) return s.v[name]; if (name === 'time') return g.time; if (name === 'dt') return g.dt; if (name.startsWith('self.')) return U.num(g.getProp(n.owner, name.slice(5))); const gv = g.vars[name]; return gv === undefined ? 0 : U.num(gv); } };
+      if (port !== 'eval') { s.v[port] = x; (s.set = s.set || {})[port] = true; return; } s.v.value = x; if (s.err) return g.send(n, 'error', s.err);
+      const ctx = { get: (name) => { if (name === 'a' && !(s.set && s.set.a)) return s.v.value; /* nobody feeds input "a": the signal that arrived is "a" (so a * 2 works on whatever is wired in) */ if (name in s.v) return s.v[name]; if (name === 'time') return g.time; if (name === 'dt') return g.dt; if (name.startsWith('self.')) return U.num(g.getProp(n.owner, name.slice(5))); const gv = g.vars[name]; return gv === undefined ? 0 : U.num(gv); } };
       let r; try { r = s.fn(ctx); } catch (e) { return g.send(n, 'error', e.message); } if (Number.isNaN(r)) return g.send(n, 'error', 'NaN'); g.send(n, 'out', r); } });
 
   B({ id: 'customBehavior', cat: 'logic', label: 'Custom Behavior', desc: 'Run your own JavaScript. You get: value (the incoming signal), self, game, emit(port, value). Return a value to send it out.',

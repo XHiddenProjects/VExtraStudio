@@ -2,7 +2,26 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.4] — current
+## [4.9.5] — current
+
+### Fixed
+- **Starter game templates now play correctly.** The Expression block treated its `a` input as empty unless a wire was connected to port `a`, so templates using `clamp(a, …)` (Neon Breakout's paddle jumped to the left edge on every mouse move) got the wrong number. `a` now defaults to the incoming signal. This fixes the cursor/paddle position in Neon Breakout and any other template that used it.
+- **Overlapping and clipped text in games.** On-screen labels now wrap, scale down with the screen and stay inside it; HUD labels move out from under the on-screen menu button on phones.
+- **"Unfair/unusual activity" on phones as soon as a game loaded.** The anti-cheat caller check only understood Chrome-style stack traces, so Safari/iPhone and Firefox games could flag themselves. It now reads both formats, gives games a 6-second load grace, counts only real key/tap presses for the input-rate check, and skips the dev-tools check on touch devices.
+- **Duplicate accounts.** Usernames and display names are compared in a canonical form (case, spaces, `_ - .`, look-alikes such as `1`/`l`/`i` and `0`/`o`, Unicode forms), so `Alice`, `al-ice` and `a1ice` can't be registered next to `alice`. The sign-up and login forms ignore a second click while a request is running. Existing duplicate accounts are never deleted; the server prints a note at start-up listing them.
+- **Website URLs without file extensions.** Pages are now `/explore/` and `/account/`; generated sites link to `/login`, `/pricing` and so on, and the built-in site server redirects `*.html` to the clean address. Exported `.htaccess` and `nginx.conf` files include the same rules.
+
+### Security
+- Updated the Rust `cookie` crate to 0.18.3 (advisory: private cookie nonces could repeat in processes that fork).
+- Updated the `@tauri-apps/cli` build tool to 2.13.0 (now pinned to `^2.13.0` instead of `latest`), which is what Dependabot PR #6 proposed.
+
+### Added
+- Selftests for duplicate-account rules, simultaneous sign-ups and the anti-cheat stack check (641 checks, all passing). New server setting `REGISTER_PER_HOUR` (default 8).
+
+### Not tested
+- Real iPhone/Safari play, the exported nginx/Apache rules, and CI builds were not run here.
+
+## [4.9.4]
 
 ### Fixed
 - **Accounts no longer disappear when you update.** `npm run server` used to keep its accounts in a `data` folder next to the program, so unzipping a new version somewhere else started with an empty server and everybody was signed out. The server now keeps its data in your user folder (the same one the desktop app uses: `%APPDATA%\studio.vextra.app\server-data` on Windows, `~/Library/Application Support/studio.vextra.app/server-data` on macOS, `~/.local/share/studio.vextra.app/server-data` on Linux), so the app and `npm run server` share one set of accounts and every new version finds them. Data left in an old `server/data` folder is copied there the first time (the old copy stays). `DATA_DIR` and `--data` still override it, and hosted setups (Docker, systemd) are unchanged.

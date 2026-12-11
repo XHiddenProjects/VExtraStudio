@@ -19,7 +19,20 @@ DirectoryIndex ${php ? 'index.php ' : ''}index.html
   # RewriteCond %{HTTPS} off
   # RewriteCond %{HTTP_HOST} !^localhost
   # RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-${spa ? `  # Single-page app: send unknown URLs to index.html
+  # Clean URLs: /about serves about.html${php ? ' (or about.php)' : ''}, and an address that ends in .html${php ? '/.php' : ''} is sent to the clean one (GET only, so forms keep working).
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+  RewriteCond %{THE_REQUEST} \s/+(?:(.*?)/)?index\.(?:html${php ? '|php' : ''})[\s?] [NC]
+  RewriteRule ^ /%1 [R=301,L,NE]
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+  RewriteCond %{THE_REQUEST} \s/+([^\s?]+?)\.(?:html${php ? '|php' : ''})[\s?] [NC]
+  RewriteRule ^ /%1 [R=301,L,NE]
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.html -f
+  RewriteRule ^(.+?)/?$ $1.html [L]
+${php ? `  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteCond %{REQUEST_FILENAME}.php -f
+  RewriteRule ^(.+?)/?$ $1.php [L]
+` : ''}${spa ? `  # Single-page app: send unknown URLs to index.html
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ /index.html [L]` : `  # Single-page app? Uncomment to send unknown URLs to index.html:
@@ -84,8 +97,12 @@ server {
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
+    # Clean URLs: /about.html is sent to /about, /about serves about.html${php ? ' or about.php (.php addresses are not redirected, so forms that post to a .php file keep working)' : ''}.
+    if ($request_uri ~ ^/(?<vxdir>(?:[^?]*/)?)index\.html(?<vxq1>\?.*)?$) { return 301 /$vxdir$vxq1; }
+    if ($request_uri ~ ^/(?<vxclean>[^?]+?)\.html(?<vxq2>\?.*)?$) { return 301 /$vxclean$vxq2; }
+
     location / {
-        ${php ? 'try_files $uri $uri/ /index.php?$query_string;' : spa ? 'try_files $uri $uri/ /index.html;' : 'try_files $uri $uri/ =404;'}
+        ${php ? 'try_files $uri $uri.html $uri.php $uri/ /index.php?$query_string;' : spa ? 'try_files $uri $uri.html $uri/ /index.html;' : 'try_files $uri $uri.html $uri/ =404;'}
     }
 
     location ~* \\.(?:css|js|png|jpe?g|gif|webp|svg|ico|woff2?)$ {

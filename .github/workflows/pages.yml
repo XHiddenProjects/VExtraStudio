@@ -45,7 +45,7 @@ jobs:
       - name: check the site
         run: |
           test -f dist-web/index.html
-          test -f dist-web/account.html
+          test -f dist-web/account/index.html
           test -f dist-web/site-config.json
           test -f dist-web/studio/index.html
           test -f dist-web/studio/__ext/plugins

@@ -1,7 +1,7 @@
 {
   "name": "vextra-studio",
   "productName": "Vextra Studio",
-  "version": "4.9.4",
+  "version": "4.9.5",
   "description": "Vextra Studio – professional web development and 2D/3D game creation in one workspace (Tauri v2)",
   "author": "XHiddenProjects",
   "license": "AGPL-3.0-only",
@@ -28,7 +28,7 @@
     "updater:keygen": "node scripts/updater-keygen.js"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "latest",
+    "@tauri-apps/cli": "^2.13.0",
     "ace-builds": "latest",
     "esbuild": "latest",
     "postject": "latest",
