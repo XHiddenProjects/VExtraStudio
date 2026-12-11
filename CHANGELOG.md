@@ -16,6 +16,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Updated the Rust `cookie` crate to 0.18.3 (advisory: private cookie nonces could repeat in processes that fork).
 - Updated the `@tauri-apps/cli` build tool to 2.13.0 (now pinned to `^2.13.0` instead of `latest`), which is what Dependabot PR #6 proposed.
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - Selftests for duplicate-account rules, simultaneous sign-ups and the anti-cheat stack check (525 checks, all passing). New server setting `REGISTER_PER_HOUR` (default 8).
 
@@ -49,6 +52,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.9.2]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Phone and tablet apps.** A new workflow, `release-mobile`, builds the Android app (`.apk`, plus an `.aab` when a signing key is set) and the iOS app (`.ipa`) and attaches them to the release, next to the desktop installers. Android works without any secrets (debug-signed APK). iOS needs an Apple Developer account and four secrets; without them the iOS job says so and skips. Phones get no bundled server, PHP, AI singer or Blender (they are desktop programs), and update through the store or by installing the new file.
 - **Unpublish deletes from GitHub.** Unpublishing a game that is kept on your GitHub now deletes its `games/<name>/` folder from your repository (one commit; GitHub then rebuilds the site) as well as removing it from Explore. If GitHub cannot be reached you can still remove it from Explore only.
@@ -72,6 +78,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Rust warning "function `path_of` is never used" on Windows: the helper is now compiled only on Linux, where it is used.
 - CodeQL alert "Client-side URL redirect": generated sites now redirect only to fixed targets, or to a fixed prefix plus a path segment checked with a strict pattern.
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Explore shows people.** New tabs: *My creations* (yours, marked "You"), *People* (every creator with their creation count) and the usual Games / Websites filters. `/api/explore` now returns creators and, for a signed-in visitor, which items are theirs.
 - **Publish to your own GitHub.** The Studio can create a public repository (default `vextra-games`) in your GitHub account, upload your exported game to `games/<name>/`, add a GitHub Actions workflow that validates and packages every game and deploys them with GitHub Pages, and register the Pages link in Explore. Games are played at `https://<you>.github.io/<repo>/<name>/`.
@@ -89,6 +98,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Plans:** one time, monthly or yearly, each with its own product id (games) or checkout link (sites).
 - **Games – sold in the app stores** (*More ▸ 💰 Paywall*): Google Play, App Store, Steam, Microsoft Store and others through the packaged app's `window.VXStore` bridge (`purchase`, `owned`, `restore`, optional `products`), or through **RevenueCat** (Capacitor plugin, public SDK keys). The game asks the store who owns it (subscriptions count while active), supports *Restore purchase*, honours a recent confirmation for up to 7 days offline, and keeps the Paywall block and the `licensed` variable.
 - **Websites – your own Stripe or Lemon Squeezy account:** pages set to *Paying members only* are enforced by the exported server. Members without a purchase see your plans; the buy button opens your checkout with the member's id; the provider's **signed webhook** (`/api/pay/stripe`, `/api/pay/lemonsqueezy`; secrets in `STRIPE_WEBHOOK_SECRET` / `LEMONSQUEEZY_WEBHOOK_SECRET`) unlocks that member for a one-time purchase or while a monthly / yearly subscription runs. HOSTING.md explains the setup with your provider filled in.
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Integrations are organised by category** (AI & audio, 3D & art, Payments for websites, Stores & subscriptions for games) with filter chips.
@@ -114,6 +126,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.8.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Paywall for games** (*More ▸ 💰 Paywall*): sell your game. Lock the whole game, give a free preview, or lock only parts with the new **Paywall block**. Players pay through your own link (Stripe, PayPal, Gumroad, Lemon Squeezy, itch.io …) or a store in-app purchase and unlock with a **signed license key** (ECDSA P-256, checked in the game; the private key never leaves your computer). Make single keys (with optional expiry) or batches of up to 1000 as a .txt. It is part of every export, including the store packages. The variable `licensed` is 1 once unlocked.
 - **Paywall for websites** (*Site ▸ Paywall*, page setting *Paid*): paid pages are **really encrypted** in the export (AES-GCM, one PBKDF2-protected key slot per access code) and open with a code; includes a random-code button and a validation warning.
@@ -137,6 +152,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Long folder paths in the Integrations cards were cut off; they now wrap.
 
 ## [4.7.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Shortcut Keyboard add-on** (plugin 1.1.0, on by default on touch devices): a floating, draggable **on-screen keyboard that works like a real one** – full QWERTY layout with number row, Tab, **Caps**, **Shift** (letters and symbols on the keys change), Ctrl, Alt, Space, Enter, ⌫, Del, arrows, optional F-keys, plus compact *Shortcuts* layouts (Ctrl+Z / Ctrl+S / Ctrl+C / Ctrl+V …). Ctrl, Shift and Alt are sticky (tap once for the next key, twice to hold). Customizable: add your own buttons (any key + modifiers), new rows, reorder/remove keys, presets, key size, transparency, when to show it. It keeps the text focus, sends real key events (so the code editor's own shortcuts work) and falls back to the browser's editing actions for plain text boxes. **Dialogs move clear of it** instead of being covered.
@@ -170,6 +188,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.6.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Choir and human voices** (Music studio → Choir): Soprano, Mezzo-soprano, Contralto (Alto), Countertenor, Tenor, Baritone and Bass. Each voice is formant-synthesised from real vowel measurements, with vibrato that fades in, slow pitch drift, a small scoop into each note, breath noise and a choice of solo, small or large choir. A new **Choral** genre writes a part for every voice.
 - **Vocals from text:** type lyrics on any voice track (or use *Vocals from text…*) and each syllable is sung on its own note; *Sing the lyrics* writes a singable melody in the song's key and range. Vowels glide, consonants add bursts or hums. It is singing, not a speech engine.
@@ -192,6 +213,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.5.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Helpdesk (agentless):** *Cloud → Helpdesk*. Finds computers on your private network, keeps an inventory (system, hardware, disks, addresses, software; CSV export) over SSH, deploys packages (winget, Chocolatey, MSI, apt/dnf/yum/zypper, Homebrew, pkg or custom script) with dry run and per-device results, runs quick diagnostics, and includes a ticket system with SLA times, internal notes and linked devices. The server runs on Windows, macOS and Linux.
 - **Music library and studio** (Assets → Sounds): twelve genres of loopable background music, instrument kits per genre, piano roll and drum grid, audio clips from files or the microphone, and mix-down to a project sound.
@@ -209,6 +233,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Login/Sign-up pages:** a page you made called Login no longer adds a second "Log in" link and always shows its form.
 
 ## [4.4.2]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Site login / sign-up popup:** every page gets one shared popup (set in Site → *Login / sign-up popup*: link, on page load, or off), plus automatic Login and Sign-up pages that use the same form – nothing to clone twice. The password placeholder shows the minimum ("At least 10 characters").
@@ -233,6 +260,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **"Vextra failed to start: Origin header is not a valid URL":** right after the window opens the webview can briefly report an opaque origin and Tauri refuses the first native call. Native calls are now retried for a few seconds on that exact error instead of stopping the start-up.
 
 ## [4.4.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Website builder (`.vxsite`):** build a website with drag-and-drop blocks – Heading, Paragraph, Button, Image, Hero, Columns (drop blocks inside), Card, Spacer, Divider, **Form**, **List from database**, **Sign-up**, **Login**, **Who is logged in**. Pages, menu, theme (colours, font, corners, width), phone / desktop view, undo / redo, keyboard moves, a *Checks* list and a preview.
@@ -262,6 +292,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.3.1]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Edit as VXScript:** right-click a behaviour → its blocks are written as VXScript text; Apply rebuilds them. Lossy cases (loops, merged paths, list settings) are listed first.
 - **Explorer multi-select:** Ctrl/Cmd+click, Shift+click, Ctrl+A, Delete, drag several files, a menu for the selection.
@@ -274,6 +307,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Security (CodeQL, incomplete escaping):** backslashes are escaped in PHP settings values (and a value can never add a line), in database LIKE filters and in docs tables.
 
 ## [4.3.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **VXScript in the editor:** colour highlighting, auto-complete as you type (statements, triggers, keys, `block` types, settings with defaults, ports), live error markers; the 📜 window now uses the code editor.
@@ -291,6 +327,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.2.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Host & share** settings: private by default, ghost-domain tunnel, direct port forward (UPnP), self-signed certificates, invite codes, auto-stop (`server/host.js`, `/api/host/*`).
 - **Project packs (`.vxpack`)**: open to unpack and build everything (code, assets, levels); file associations for `.vxpack`, `.vxgame`, `.vxs`.
@@ -307,6 +346,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Documentation and README (comparison chart).
 
 ## [4.1.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **sql.js upgraded to 1.16.0** (built-in SQLite database tool).
@@ -337,6 +379,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.0.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **vxui (UI designer) is responsive on every device.** Exported pages and previews scale to the screen and, on phones, reflow into one column in reading order. New canvas options *Responsive layout* (Auto / Scale / Fixed) and *Stack below*; per-item *On phones* (stack, full width, hide). Hidden layers are no longer exported.
 - **Site-builder style links and pages.** Items get an *Anchor name* and a *Show on page* name; `#anchor` links scroll, `#page` links switch the visible page (one design, several pages). Navbar, Tabs and Footer accept `Label|#target`.
@@ -360,6 +405,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.12.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Signed automatic updates (desktop).** Settings → About now offers **Install and restart**: the app downloads the update, checks its signature against the public key built into the app, installs it and restarts. Windows installs passively; macOS uses the `.app.tar.gz`; Linux updates the AppImage (the .deb has to be reinstalled).
 - `npm run updater:keygen` creates the signing key pair and prints the `gh secret set` commands; commit `src-tauri/updater/pubkey.txt`.
@@ -373,6 +421,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ### Fixed
 - **Release workflow: “Signature not found for the updater JSON. Skipping upload...”** – Vextra has no auto-updater, but `tauri-action` v1 looks for updater signatures and a `latest.json` by default. The workflow now sets `uploadUpdaterJson: false` and `uploadUpdaterSignatures: false`, so the message (and the pointless step) is gone.
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **MSI uninstall with “also delete my app data”, like the .exe installer.** A new WiX fragment (`src-tauri/windows/fragments/data-removal.wxs`, wired in `tauri.conf.json`) asks *“Also delete Vextra Studio's settings, plugins, themes and local data?”* when the .msi is uninstalled with a user interface. Silent uninstalls keep the data unless you pass `REMOVEUSERDATA=1`; upgrades never ask and never delete; if anything fails nothing is deleted. It removes `%APPDATA%` and `%LOCALAPPDATA%` `studio.vextra.app` only – never your project folders. The .exe (NSIS) uninstaller already has its “Delete the application data” box.
@@ -396,6 +447,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.11.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **VR / AR games in Store Export (plugin 2.5.0):** the plugin detects VR and AR blocks (or you choose *VR / AR* yourself) and packages the game accordingly. New **Meta Quest – Meta Horizon Store** target (`meta/`): the game as an installable web app (manifest, offline cache, icons, `assetlinks.json` template), a **Bubblewrap** Quest project (`isMetaQuest`), placeholder store artwork (square, landscape, portrait, icon) and `README-META.md` covering headset testing and the Horizon Developer Dashboard submission; plus an **Android VR / AR (WebXR)** target (`xr/`) for ARCore phones – real WebXR needs a web engine, so these are the routes to real headset VR and ARCore AR. **Google Play / App Store (Capacitor)** projects now get the gyroscope / camera / ARCore entries (Android) and camera / motion usage texts (iOS) that phone VR and camera AR need (idempotent patch script). **Steam**: Electron has no WebXR, so VR / AR games start in the player's Edge / Chrome (full-screen app window, local 127.0.0.1 server, SteamVR / OpenXR), falling back to a normal window with a clear message. Checklists gained Meta Horizon, Google Play AR and Steam VR items. Store Export plugin is now 2.5.0. Exporting a VR / AR game as plain HTML now reminds you that WebXR needs https.
 - **Live Blender link:** the Blender add-on (now v1.1) runs a small local server (127.0.0.1 only, pairing key required) and Vextra's *Assets → 3D Models → 🟠 Blender* window uses it to **pull** the selection, a collection or the whole scene from Blender, **send** models to Blender (voxel / group / OBJ / glb / gltf, into a *Vextra: name* collection) and **auto-sync** linked models when they change in Blender (waits for Edit Mode and animation playback to finish, skips identical results, no echo loop). Right-click menu: *Send to Blender*, *Update from Blender*, *Unlink*. Tested against a real Blender 5.0.
@@ -410,6 +464,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - `SECURITY.md`: the supported-versions table listed 3.9.x twice; it now lists 3.11.x / 3.10.x as supported.
 
 ## [3.10.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Skeletons and animations in 3D models:** `.glb` / `.gltf` now keep their skins, bones, animation clips and morph targets (powered by three.js' own glTF loader, bundled with Vextra). The Assets preview plays the first clip.
@@ -431,6 +488,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Bluetooth in the Play tab:** the game frame did not grant the *bluetooth* permission ("Access to the feature "bluetooth" is disallowed by permissions policy"). It does now (also usb / serial / hid), and Bluetooth errors explain what to do.
 
 ## [3.9.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **GLB / glTF models:** import `.glb` (or self-contained `.gltf`) in Assets → Models. Meshes, node transforms, base colour, vertex colours, textures, normal / emissive / metal-rough maps and transparency are shown in the editor and in exported games; the model is scaled to a unit cube. Not supported (yet): skeletons, animations, Draco / Meshopt compression.
@@ -460,6 +520,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.8.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Languages:** Settings → Interface → Language – Español, Français, Deutsch, Português, Italiano, 日本語, 简体中文, 한국어, Русский, العربية (right-to-left) or Automatic. Menus, Settings, Welcome and file actions are translated; anything without a translation stays English. Plugins can add languages with `VX.i18n.register`.
 - **Accessibility (the gaps listed in ACCESSIBILITY.md):** landmarks, roles and accessible names for icon buttons and unlabeled fields; dialogs trap focus, restore it on close and are announced; a live announcer for toasts, tab changes and canvas selections; *Skip to the editor* link; visible (optionally extra-thick) keyboard focus; Enter / Space on tabs and tiles.
@@ -487,6 +550,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.7.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Loading page for every game** (Game toolbar → ⏳ Loading page): shown while a game loads in exported pages and in Play. Customize the title, subtitle, progress style (bar / spinner / dots), colours, logo (one of your sprites), rotating tips, minimum time and the percentage. It has a real progress bar (runtime → pictures → start). The game starts when it is done.
 - **Credit and copyright:** the loading page always shows “Made with Vextra Studio · © <year> XHiddenProjects” (move it top / bottom and change colours). Exported **websites** get the same line as a footer on every page (or the home page only) with alignment / style options in Export website; exported **UI designs** carry it too.
@@ -500,6 +566,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Echo Maze:** the Stalker now hears your real voice (the Voice Noise range was far too small, so only shouting next to it worked), and the “No microphone” text only appears when the microphone really cannot be opened.
 
 ## [3.6.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **`ACCESSIBILITY.md`** – what the editor supports today, known gaps, and how to make accessible games.
@@ -520,6 +589,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **3D example lights:** the Sun and Sky light of the 3D examples were created as plain point lights (their settings were dropped), so shadows and brightness were off. They are now a real directional sun and a hemisphere sky light.
 
 ## [3.5.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Ten example games** in Library → Games (open one, press Play, then edit it): 2D – Neon Breakout, Drone Swarm, Sling Smash, Hopper, Echo Pads; 3D – Echo Maze (first person, the Stalker hears your real voice), Sky Parkour (kinematic moving / crumbling platforms, checkpoints), Hyper-Real Showroom (Realism look), Core Defender (arena defence) and Marble Lanes (bowling physics).
@@ -551,6 +623,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.4.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Author** in package.json set to XHiddenProjects.
 - **Store Export uses Android Studio** (plugin 2.1.0): Android builds now run on the latest Android Studio – its bundled Java (JBR) and the project's Gradle wrapper, plus the Android SDK. New generated `scripts/android-env.js` finds Android Studio / JDK / SDK on Windows, macOS and Linux (incl. JetBrains Toolbox, `ANDROID_STUDIO`, `ANDROID_HOME`), writes `local.properties`, accepts SDK licences; `build-android.js` (debug APK, or `--aab` release bundle), `open-android.js`; new `npm run doctor:android` / `build:aab`. The automatic export checks for Android Studio first; if it is missing you get the download link, the Android build is skipped and the rest still exports.
@@ -570,6 +645,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Shader files / the realism shader could not use the game's assets on 3D objects (the asset list was not passed to the shader builder).
 
 ## [3.3.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Drag to reorder**: editor tabs, bottom-panel tabs (Console / Problems / Output) and the sidebar icons can now be moved by clicking and dragging them (a line shows where they will land; the order is remembered). Works with the pointer, so it also works inside the desktop webview.
@@ -599,6 +677,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Vextra AI: network failures now just say “⏱ The AI has timed out.”. Cloud providers get a **Reconnect** button that waits for the internet and then auto-reconnects after a 3-second countdown, resuming the request; local models get **Retry**.
 
 ## [3.2.0]
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Vextra Shield** plugin (`plugins/vextra-shield.js`): CSP with script hashes and signed saves for exported games, password policy, sign-in lockout, idle sign-out, plain-http warning, secret scan before publishing and a **Security audit** command (writes `SECURITY-AUDIT.md`). Configurable with a ⚙ button.
@@ -639,6 +720,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [3.1.0]
 
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
+
 ### Added
 - **Animation studio for sprites** (new *🎞 Animate* tab in the Sprite editor): named animations, drag-to-reorder timeline, per-frame hold, fps, loop / once / ping-pong, frame bin, large pixel-perfect preview that **starts paused** (the old auto-looping mini preview is gone), Space/←/→ shortcuts.
 - **Animation studio for 3D models** (new *🎞 Animate* tab in the Model editor): keyframe poses for the whole model or any part (move, rotate, scale), live 3D preview. Play with the Animation block (name = animation name).
@@ -654,6 +738,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - No new permissions. SECURITY.md updated with the supported-versions table for 3.1.x.
 
 ## [3.0.0] — previous release
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Library** tab: install website templates and 2D/3D games from an https URL (zip, `.vxgame`, GitHub repo or `index.json` catalog) with defaults and a confirm step. New native `http_download` command and in-app ZIP reader.
@@ -678,6 +765,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 ## [2.0.0]
 
 Everything after the first downloadable build (v1.0.0).
+
+### CI
+- Android release build: Gradle downloads are cached and the build retries up to 5 times with a pause, because Maven Central sometimes answers "429 Too Many Requests" to shared build machines.
 
 ### Added
 - **Close workspace** (explorer toolbar button and Command Palette). Closes all tabs (asking about unsaved changes), returns to the Welcome page and no longer auto-reopens the last folder.
