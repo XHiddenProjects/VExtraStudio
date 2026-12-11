@@ -4,7 +4,7 @@
   'use strict';
   var cfg = { serverUrl: '', requireLogin: false, name: 'Vextra' };
   /* folder of this script = site root, so pages in /explore/ and /account/ find the config and the other pages */
-  var BASE = (function () { try { var u = document.currentScript && document.currentScript.src; return u ? u.replace(/[^\/]*(\?.*)?$/, '') : ''; } catch (e) { return ''; } })();
+  var BASE = (function () { try { var u = document.currentScript && document.currentScript.src; return u && /^https?:/i.test(u) ? u.replace(/[^\/]*(\?.*)?$/, '') : ''; } catch (e) { return ''; } })();
   var el = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var base = function () { return String(cfg.serverUrl || '').replace(/\/+$/, ''); };
@@ -21,9 +21,11 @@
   /* header: show who is signed in */
   W.header = function () {
     var slot = el('#who'); if (!slot) return;
-    var out = function () { slot.innerHTML = '<a class="btn" href="' + BASE + 'account/">' + (cfg.serverUrl ? 'Log in / Register' : 'Account') + '</a>'; };
+    /* built with DOM calls (not HTML strings) so nothing read from the page can be reinterpreted as markup */
+    var link = function (text) { var a = document.createElement('a'); a.className = 'btn'; a.setAttribute('href', BASE + 'account/'); a.textContent = text; slot.textContent = ''; slot.appendChild(a); };
+    var out = function () { link(cfg.serverUrl ? 'Log in / Register' : 'Account'); };
     if (!cfg.serverUrl || !token()) return out();
-    api('GET', '/api/me').then(function (j) { slot.innerHTML = '<a class="btn" href="' + BASE + 'account/">' + esc((j.user && (j.user.display || j.user.username)) || 'Account') + '</a>'; }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
+    api('GET', '/api/me').then(function (j) { link((j.user && (j.user.display || j.user.username)) || 'Account'); }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
   };
 
   /* explore: everything people published, who made it, and what is yours */

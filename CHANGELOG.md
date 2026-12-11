@@ -12,11 +12,12 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Website URLs without file extensions.** Pages are now `/explore/` and `/account/`; generated sites link to `/login`, `/pricing` and so on, and the built-in site server redirects `*.html` to the clean address. Exported `.htaccess` and `nginx.conf` files include the same rules.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - Updated the Rust `cookie` crate to 0.18.3 (advisory: private cookie nonces could repeat in processes that fork).
 - Updated the `@tauri-apps/cli` build tool to 2.13.0 (now pinned to `^2.13.0` instead of `latest`), which is what Dependabot PR #6 proposed.
 
 ### Added
-- Selftests for duplicate-account rules, simultaneous sign-ups and the anti-cheat stack check (641 checks, all passing). New server setting `REGISTER_PER_HOUR` (default 8).
+- Selftests for duplicate-account rules, simultaneous sign-ups and the anti-cheat stack check (525 checks, all passing). New server setting `REGISTER_PER_HOUR` (default 8).
 
 ### Not tested
 - Real iPhone/Safari play, the exported nginx/Apache rules, and CI builds were not run here.
@@ -256,6 +257,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Hosting & collaboration:** the "server is outdated" message now refreshes itself after an update (it re-checks every few seconds, restarts the old server when allowed and shows the new version when ready); *Check now* remains.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - The exported website server and the anti-cheat server routes are covered by the self-test (validation, cross-site requests, path traversal, members-only pages, admin login, hidden e-mail fields, new field types, conditional fields, embed allow-list). See `SECURITY.md` → v4.4.0 notes.
 
 ## [4.3.1]
@@ -632,6 +634,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - `package.json` allows the `esbuild` install script by default (`allowScripts` for npm 11.16+/12, plus pnpm, Bun and Yarn), so `npm install` no longer warns about it.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - See SECURITY.md (3.2.x). New hooks run with editor privileges like any plugin; Vextra Shield adds no network access.
 
 ## [3.1.0]
@@ -647,6 +650,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Sprite editor’s draw tab shows the current frame only.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - No new permissions. SECURITY.md updated with the supported-versions table for 3.1.x.
 
 ## [3.0.0] — previous release
@@ -668,6 +672,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - Read-only notice now shows at the top of the code pane.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - The Library only downloads over https, caps size at 50 MB and sanitises archive paths. See SECURITY.md.
 
 ## [2.0.0]
@@ -699,6 +704,7 @@ Everything after the first downloadable build (v1.0.0).
 - Labels disappearing after a game reset; Timer → Camera/Label wiring; Play device frame invisibility; Expression input state; unused-variable Rust warning.
 
 ### Security
+- Website header: the "Log in / Account" link is now built with DOM calls instead of an HTML string (CodeQL "DOM text reinterpreted as HTML", alerts #24 and #25), and the script folder is only trusted when it is an http(s) address.
 - **Cross-window communication with unrestricted target origin**: all editor ⇄ preview messages now require a per-session token and a verified `source`; targets are pinned to the page origin (Play iframe uses `'*'` because it has an opaque origin, protected by the token). See `SECURITY.md`.
 - **glib `VariantStrIter` unsoundness (RUSTSEC-2024-0429)**: transitive via Tauri's GTK3 stack, unused by Vextra, Linux only; documented in `SECURITY.md` and will be resolved with the Tauri upgrade.
 
