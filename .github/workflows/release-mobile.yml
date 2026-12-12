@@ -198,6 +198,20 @@ jobs:
           printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\nPROVISIONING_PROFILE_SPECIFIER =\nCODE_SIGN_STYLE = Manual\n' > "$RUNNER_TEMP/nosign.xcconfig"
           export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
           npx tauri ios init --ci
+          # The generated Xcode project asks for automatic signing, which beats any xcconfig. Switch it off inside the project itself (project.pbxproj and project.yml).
+          python3 - <<'PY'
+          import glob, re
+          files = glob.glob('src-tauri/gen/apple/**/project.pbxproj', recursive=True) + glob.glob('src-tauri/gen/apple/project.yml')
+          for f in files:
+              t = open(f).read(); n = t
+              n = re.sub(r'CODE_SIGN_STYLE = \w+;', 'CODE_SIGN_STYLE = Manual; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; CODE_SIGN_IDENTITY = ""; PROVISIONING_PROFILE_SPECIFIER = "";', n)
+              n = re.sub(r'DEVELOPMENT_TEAM = [^;\n]*;', 'DEVELOPMENT_TEAM = "";', n)
+              n = re.sub(r'(?m)^(\s*)CODE_SIGN_STYLE: \w+', r'\1CODE_SIGN_STYLE: Manual\n\1CODE_SIGNING_ALLOWED: "NO"\n\1CODE_SIGNING_REQUIRED: "NO"\n\1CODE_SIGN_IDENTITY: ""', n)
+              n = re.sub(r'(?m)^(\s*)DEVELOPMENT_TEAM: .*$', r'\1DEVELOPMENT_TEAM: ""', n)
+              if n != t: open(f, 'w').write(n)
+              print('patched' if n != t else 'unchanged', f)
+          PY
+          grep -rn "CODE_SIGN" src-tauri/gen/apple --include=project.pbxproj | head -6 || true
           # the archive step works unsigned; the "export" step needs a certificate and is expected to stop here
           npx tauri ios build --export-method debugging || echo "::notice::tauri stopped after archiving (expected without a certificate); packaging the archive by hand"
           A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
