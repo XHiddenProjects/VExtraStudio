@@ -8,6 +8,28 @@
   const sel = (v, opts) => { const s = h('select', {}, opts.map(([a, l]) => h('option', { value: a }, l))); s.value = v; return s; };
   const KIND = [['once', 'One-time unlock'], ['consumable', 'Pack / currency (e.g. 5 gold)'], ['subscription', 'Subscription tier (monthly / yearly)']];
 
+  /* icon choice: emoji, one of the built-in line icons, or your own SVG (typed, pasted or loaded from a file) */
+  const EMOJI = ['🔓','🔒','⭐','💎','👑','🪙','💰','🎁','🛒','⚡','🔥','🚀','🏆','🛡️','⚔️','❤️','🎮','🎵','🎨','🧩','🌟','✨','🍀','🎯','🧪','🗝️','📦','🎟️'];
+  U.iconPicker = function (input, onPick) {
+    const wrap = h('div', { style: 'position:relative;display:flex;gap:6px;align-items:stretch' }), pop = h('div', { style: 'display:none;position:absolute;z-index:30;top:100%;left:0;margin-top:4px;width:min(320px,86vw);max-height:300px;overflow:auto;background:var(--bg2,#161a25);border:1px solid var(--border,#2b3246);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)' });
+    const set = (v) => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); onPick && onPick(); prev(); pop.style.display = 'none'; };
+    const cell = (inner, title, v) => { const b = h('button', { type: 'button', class: 'btn sm', title, style: 'width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:20px' }); b.innerHTML = inner; b.addEventListener('click', () => set(v)); return b; };
+    const grid = (t, items) => h('div', {}, h('div', { style: 'font-size:12px;color:var(--muted);margin:6px 0 4px' }, t), h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px' }, items));
+    const names = Object.keys((PAY().ICONS) || {});
+    pop.append(
+      grid('Icons', names.map((n) => cell(PAY().iconHtml(n), n, n))), grid('Emoji', EMOJI.map((e) => cell(e, e, e))),
+      h('div', { style: 'margin-top:8px;display:flex;gap:6px;flex-wrap:wrap' },
+        h('button', { type: 'button', class: 'btn sm', onclick: () => { const f = h('input', { type: 'file', accept: '.svg,image/svg+xml' }); f.onchange = async () => { const fl = f.files && f.files[0]; if (!fl) return; const t = await fl.text(); if (!PAY().cleanSvg(t)) { VX.ui.toast('That file is not a usable SVG (scripts and images inside it are not allowed).', 'error'); return; } set(t); }; f.click(); } }, 'Load an SVG file…'),
+        h('button', { type: 'button', class: 'btn sm', onclick: () => set('') }, 'No icon')),
+      h('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:6px' }, 'You can also paste SVG code straight into the box. Scripts and external images are removed.'));
+    const shown = h('span', { style: 'display:inline-flex;align-items:center;justify-content:center;min-width:34px;font-size:20px' });
+    const prev = () => { shown.innerHTML = input.value ? PAY().iconHtml(PAY().cleanIcon(input.value)) : ''; const sv = shown.querySelector('svg'); if (sv) { sv.setAttribute('width', '22'); sv.setAttribute('height', '22'); } };
+    input.style.flex = '1 1 auto'; input.style.minWidth = '0'; input.addEventListener('input', prev); prev();
+    const open = h('button', { type: 'button', class: 'btn sm', title: 'Pick an icon', 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); pop.style.display = pop.style.display === 'none' ? 'block' : 'none'; } }, 'Pick ▾');
+    document.addEventListener('click', (e) => { if (!wrap.contains(e.target)) pop.style.display = 'none'; });
+    wrap.append(shown, input, open, pop); return wrap;
+  };
+
   U.editor = function (catalog, opt) {
     const site = opt && opt.mode === 'site', cat = PAY().normalize(catalog || {}), items = cat.items.map((x) => JSON.parse(JSON.stringify(x)));
     const root = h('div', {}), list = h('div', {}), pv = h('div', { style: 'margin-top:8px;border:1px solid var(--border,#2b3246);border-radius:10px;padding:10px;overflow:auto;max-height:420px;background:#0b0e14' });
@@ -19,7 +41,12 @@
     };
     S.showDiscounts.checked = st.showDiscounts; S.yearlyToggle.checked = st.yearlyToggle;
     const gather = () => PAY().normalize({ currency: cur.value, items, store: { layout: S.layout.value, columns: +S.columns.value, theme: S.theme.value, accent: S.accent.value, bg: S.bg.value.trim(), text: S.text.value.trim(), radius: +S.radius.value, title: S.title.value, subtitle: S.subtitle.value, buttonText: S.buttonText.value, closeText: S.closeText.value, showDiscounts: S.showDiscounts.checked, yearlyToggle: S.yearlyToggle.checked, highlight: S.highlight.value.trim(), footer: S.footer.value, termsUrl: S.termsUrl.value.trim() } });
-    const refresh = () => { opt && opt.onChange && opt.onChange(gather()); const c = gather(); pv.innerHTML = '<style>' + PAY().css(c.store) + '</style>' + PAY().html(c, { mode: 'game', href: () => '#' }); pv.querySelectorAll('button,a').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const t = b.getAttribute('data-iv-pick'); if (t) { /* toggle preview */ pv.innerHTML = '<style>' + PAY().css(c.store) + '</style>' + PAY().html(c, { mode: 'game', interval: t }); } }; }); };
+    let pvIv = 'month';   /* which billing period the preview shows; kept between redraws so the Monthly / Yearly pill works both ways */
+    const refresh = () => {
+      opt && opt.onChange && opt.onChange(gather()); const c = gather();
+      pv.innerHTML = '<style>' + PAY().css(c.store) + '</style>' + PAY().html(c, { mode: 'game', href: () => '#', interval: pvIv });
+      pv.querySelectorAll('button,a').forEach((b) => { b.onclick = (e) => { e.preventDefault(); const t = b.getAttribute('data-iv-pick'); if (t) { pvIv = t; refresh(); } }; });
+    };
     const bind = (el, f) => { ['input', 'change'].forEach((e) => el.addEventListener(e, () => { f && f(); refresh(); })); return el; };
     const card = (x, i) => {
       const f = {
@@ -33,13 +60,14 @@
       const sync = () => {
         x.kind = f.kind.value; x.name = f.name.value; x.icon = f.icon.value; x.badge = f.badge.value; x.desc = f.desc.value; x.price = +f.price.value || 0; x.monthly = +f.monthly.value || 0; x.yearly = f.yearly.value === '' ? null : +f.yearly.value; x.yearlyOffPct = +f.off.value || 0; x.level = +f.level.value || 1;
         x.grant = { variable: f.gv.value, amount: +f.ga.value || 1 }; x.unlocks = f.unlocks.checked; x.billMonthly = f.bm.checked; x.billYearly = f.by.checked; x.on = f.on.checked; x.productId = f.pid.value; x.productIdYear = f.pidY.value; x.link = f.link.value; x.linkYear = f.linkY.value; x.paypalPlanId = f.pp.value; x.paypalPlanIdYear = f.ppY.value;
-        x.discount = { kind: f.dk.value, value: +f.dv.value || 0, label: f.dl.value, until: f.du.value.trim(), code: f.dc.value }; show();
+        x.discount = { kind: f.dk.value, value: +f.dv.value || 0, label: f.dl.value, until: f.du.value.trim(), code: f.dc.value };
       };
+      const iconBox = U.iconPicker(f.icon, () => { sync(); refresh(); });
       const row = (...c) => h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, ...c), body = h('div', {});
       const show = () => {
         const k = f.kind.value, sub = k === 'subscription', con = k === 'consumable';
         body.replaceChildren(...[
-          row(lab('Name', f.name), lab('Icon', f.icon), lab('Badge', f.badge)), lab('Description', f.desc),
+          row(lab('Name', f.name), lab('Icon', iconBox), lab('Badge', f.badge)), lab('Description', f.desc),
           sub ? row(lab('Monthly price', f.monthly), lab('Yearly price', f.yearly, 'Leave empty to convert automatically'), lab('Yearly discount %', f.off, 'Used when the yearly price is empty'), lab('Tier level (1–9)', f.level)) : row(lab('Price', f.price)),
           sub ? row(h('label', { class: 'row g6' }, f.bm, 'Offer monthly'), h('label', { class: 'row g6' }, f.by, 'Offer yearly')) : null,
           con ? row(lab('Player receives', f.ga), lab('Into game variable', f.gv, 'e.g. gold – the Store block adds the amount to it')) : h('label', { class: 'row g6' }, f.unlocks, 'Counts as "unlocked" (variable licensed / owned_' + x.id + ')'),
@@ -48,6 +76,8 @@
             : row(lab('Store product id', f.pid, 'The id you created in Google Play / App Store / Steam / RevenueCat'), sub ? lab('Yearly product id', f.pidY) : null)].filter(Boolean));
       };
       Object.values(f).forEach((e) => ['input', 'change'].forEach((ev) => e.addEventListener(ev, () => { sync(); refresh(); })));
+      /* the fields are built once and only re-arranged when the kind of item changes; re-building them on every key press took the cursor out of the box after one letter */
+      f.kind.addEventListener('change', show);
       show();
       const del = h('button', { class: 'btn sm', onclick: () => { items.splice(i, 1); draw(); refresh(); } }, 'Remove'), up = h('button', { class: 'btn sm', onclick: () => { if (i) { items.splice(i - 1, 0, items.splice(i, 1)[0]); draw(); refresh(); } } }, '↑');
       return h('div', { style: 'display:block;border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;background:var(--bg3)' }, h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, h('label', { class: 'row g6', style: 'font-weight:600;flex:1' }, f.on, 'On'), h('span', { style: 'color:var(--muted);font-size:12px' }, 'id: ' + x.id), f.kind, up, del), body);

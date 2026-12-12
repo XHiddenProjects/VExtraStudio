@@ -47,7 +47,10 @@
 
     /* touch -> mouse + gestures */
     let t0 = null, lastTap = 0, pinch0 = 0;
+    /* a finger on a button, link or text box of the game's own screens (alerts, store, menus) belongs to that control: calling preventDefault there stops the phone from turning the tap into a click, so those buttons did nothing on mobile */
+    const onControl = (e) => { const t = e.target; return !!(t && t.closest && t !== c && t.closest('button,a[href],input,select,textarea,label,[data-vx-tap]')); };
     I.listen(c, 'touchstart', (e) => {
+      if (onControl(e)) { I.audioUnlock(); return; }
       e.preventDefault(); I.audioUnlock();
       for (const t of e.changedTouches) I.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
       const t = e.touches[0]; I.updatePointer(t.clientX, t.clientY); I.mouse.down = true; I.mouse.buttons.add(0);
@@ -55,11 +58,13 @@
       t0 = { x: t.clientX, y: t.clientY, t: performance.now() }; if (e.touches.length === 2) pinch0 = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     }, { passive: false });
     I.listen(c, 'touchmove', (e) => {
+      if (onControl(e)) return;
       e.preventDefault(); for (const t of e.changedTouches) I.touches.set(t.identifier, { x: t.clientX, y: t.clientY });
       const t = e.touches[0]; I.updatePointer(t.clientX, t.clientY); I.emit('mousemove', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, touch: true });
       if (e.touches.length === 2 && pinch0) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); I.emit('gesture', { type: 'pinch', scale: d / pinch0, value: d / pinch0 }); }
     }, { passive: false });
     const tend = (e) => {
+      if (onControl(e)) return;
       for (const t of e.changedTouches) I.touches.delete(t.identifier);
       if (e.touches.length === 0) {
         I.mouse.down = false; I.mouse.buttons.delete(0); I.emit('mouseup', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: 0, touch: true }); I.emit('click', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: 0, touch: true });

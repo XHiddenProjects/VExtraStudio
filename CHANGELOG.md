@@ -2,7 +2,27 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.5] — current
+## [4.9.6] — current
+
+### Fixed
+- **Website links from the account page** (`/account/` → Studio / Explore) pointed at `/account/studio/` and gave a 404. They now go to the real `/studio/` and `/explore/` pages.
+- **Alert, store and menu buttons on phones.** The game's touch handler cancelled every tap, so the phone never turned a tap on an alert's OK button into a click. Taps on buttons, links and text boxes are now left alone.
+- **Store editor:** typing in a field no longer drops the cursor after one letter, and the Monthly / Yearly pill in the preview switches both ways.
+- **Payment layout:** the store window now adapts to its own width (cards, list, phone), buttons sit at the bottom of each card and never run off the edge, the badge ("Popular") is no longer clipped, and prices wrap neatly.
+- **Glow shader** now glows in the colour of the object itself (a red brick glows red, a cyan paddle cyan; grey / white objects glow white) with three soft layers instead of one hard halo. A colour set on purpose still wins. 3D gets a matching `glow` shader.
+- New projects, and installs that never picked a mode, start in **Simple mode** (which shows the welcome tour once).
+
+### Added
+- **The AI can ask you a question**: a popup with one button per choice plus a box for your own answer (`ask_user`; choices can be single or multiple, and you can skip).
+- **Store icons:** a picker with built-in line icons and emoji, or your own SVG (paste it or load a file). SVGs are cleaned: scripts, event handlers, external images and links are removed.
+
+### Changed
+- **Smoother, more realistic graphics:** denser 3D shapes (spheres, cylinders, cones, rings, capsules), softer and sharper shadows (4096 px on desktop), a finer and gentler surface detail map, sharper textures at an angle and a higher render resolution; 2D blur is a true Gaussian blur where the browser supports it, and the 2D shadow has a soft far shadow plus a tight contact shadow.
+
+### Not tested
+- Real phones (the tap fix was checked with touch emulation), real GPUs for the shadow quality, and CI.
+
+## [4.9.5]
 
 ### Fixed
 - **Starter game templates now play correctly.** The Expression block treated its `a` input as empty unless a wire was connected to port `a`, so templates using `clamp(a, …)` (Neon Breakout's paddle jumped to the left edge on every mouse move) got the wrong number. `a` now defaults to the incoming signal. This fixes the cursor/paddle position in Neon Breakout and any other template that used it.

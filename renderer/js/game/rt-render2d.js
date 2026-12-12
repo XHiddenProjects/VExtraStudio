@@ -66,6 +66,16 @@
   }
 
   let _bg = null; const getBg = (w, h) => { if (!_bg) _bg = document.createElement('canvas'); if (_bg.width !== w || _bg.height !== h) { _bg.width = w; _bg.height = h; } return _bg; };
+  /** the colour an object glows with: its own visible colour, made vivid */
+  let _gcv = null;
+  function glowColour(tc, W, H, o) {
+    try {
+      if (!_gcv) _gcv = document.createElement('canvas'); _gcv.width = _gcv.height = 16; const c = _gcv.getContext('2d', { willReadFrequently: true }); c.clearRect(0, 0, 16, 16); c.drawImage(tc, 0, 0, W, H, 0, 0, 16, 16);
+      const d = c.getImageData(0, 0, 16, 16).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { const a = d[i + 3]; if (a < 24) continue; r += d[i] * a; g += d[i + 1] * a; b += d[i + 2] * a; n += a; }
+      if (n) { r /= n; g /= n; b /= n; const mx = Math.max(r, g, b, 1), mn = Math.min(r, g, b), sat = (mx - mn) / mx, k = sat < 0.12 ? 1 : 255 / mx; /* grey / white objects glow white; coloured ones glow their colour at full strength */ return `rgb(${Math.round(Math.min(255, r * k))},${Math.round(Math.min(255, g * k))},${Math.round(Math.min(255, b * k))})`; }
+    } catch (e) { /* tainted canvas: fall back to the object colour */ }
+    return (o && o.color) || '#ffffff';
+  }
   function withShader(ctx, o, env, draw) {
     if (o.fx && o.fx.length && VXRT.fx && VXRT.fx.active1(o)) {
       const pad = 16, W = Math.min(1024, Math.ceil(Math.abs(o.w)) + pad * 2), H = Math.min(1024, Math.ceil(Math.abs(o.h)) + pad * 2), tc = getTmp(W, H), tx = tc.getContext('2d', { willReadFrequently: false });
@@ -91,14 +101,20 @@
       const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false; ctx.drawImage(t2, -W / 2, -H / 2, W, H); ctx.imageSmoothingEnabled = sm;
     } else if (sh.name === 'blur') {
       const s = Math.max(2, Math.round(U.num(sh.value, 4) * (0.5 + amt))); const sw = Math.max(1, Math.round(W / s)), shh = Math.max(1, Math.round(H / s)); const t2 = getTmp2(sw, shh), c2 = t2.getContext('2d'); c2.clearRect(0, 0, sw, shh); c2.imageSmoothingEnabled = true; c2.drawImage(tc, 0, 0, sw, shh);
-      ctx.imageSmoothingEnabled = true; ctx.drawImage(t2, -W / 2, -H / 2, W, H);
+      if (typeof ctx.filter === 'string') { ctx.save(); ctx.filter = 'blur(' + (s * 0.9).toFixed(1) + 'px)'; ctx.drawImage(tc, -W / 2, -H / 2); ctx.restore(); }   /* a true Gaussian blur where the browser has one: no blocky steps */
+      else { ctx.imageSmoothingEnabled = true; if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t2, -W / 2, -H / 2, W, H); }
     } else if (sh.name === 'glow') {
-      ctx.save(); ctx.shadowColor = sh.color || '#6c8cff'; ctx.shadowBlur = 18 * (0.4 + amt); ctx.drawImage(tc, -W / 2, -H / 2); ctx.drawImage(tc, -W / 2, -H / 2); ctx.restore();
+      /* the glow takes the colour of the object itself (average of its visible pixels, pushed to full brightness) unless a colour was chosen on purpose */
+      const custom = sh.colorMode === 'custom' || (sh.colorMode === undefined && sh.color && String(sh.color).toLowerCase() !== '#6c8cff');
+      const gc = custom ? sh.color : glowColour(tc, W, H, o);
+      ctx.save(); const b = 14 * (0.4 + amt);
+      ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = gc; for (const k of [3, 1.6, 0.8]) { ctx.shadowBlur = b * k; ctx.globalAlpha = 0.34 * Math.min(1, 0.45 + amt); ctx.drawImage(tc, -W / 2, -H / 2); }   /* three soft layers: wide haze, middle, tight core */
+      ctx.restore(); ctx.drawImage(tc, -W / 2, -H / 2);
     } else if (sh.name === 'outline') {
       const t2 = getTmp2(W, H), c2 = t2.getContext('2d'); c2.clearRect(0, 0, W, H); c2.drawImage(tc, 0, 0); c2.globalCompositeOperation = 'source-in'; c2.fillStyle = sh.color || '#ffffff'; c2.fillRect(0, 0, W, H); c2.globalCompositeOperation = 'source-over';
       const t = Math.max(1, Math.round(U.num(sh.value, 3))); for (let a = 0; a < 8; a++) ctx.drawImage(t2, -W / 2 + Math.cos((a * Math.PI) / 4) * t, -H / 2 + Math.sin((a * Math.PI) / 4) * t); ctx.drawImage(tc, -W / 2, -H / 2);
     } else if (sh.name === 'shadow') {
-      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 10; ctx.shadowOffsetX = 6; ctx.shadowOffsetY = 8; ctx.drawImage(tc, -W / 2, -H / 2); ctx.restore();
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowOffsetX = 9; ctx.shadowOffsetY = 12; ctx.shadowBlur = 22; ctx.drawImage(tc, -W / 2, -H / 2); ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowOffsetX = 2; ctx.shadowOffsetY = 3; ctx.shadowBlur = 5; ctx.drawImage(tc, -W / 2, -H / 2); ctx.restore();   /* soft far shadow + tight contact shadow */
     } else ctx.drawImage(tc, -W / 2, -H / 2);
   }
   VXRT.SHADERS_2D = ['none', 'grayscale', 'invert', 'sepia', 'tint', 'brightness', 'pixelate', 'blur', 'glow', 'outline', 'shadow'];

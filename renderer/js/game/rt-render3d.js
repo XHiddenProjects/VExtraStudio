@@ -1,19 +1,19 @@
 /* Vextra game runtime – 3D renderer (three.js). `VXRT.build3D` is shared with the editor viewport so both look identical. */
 (function () {
   const VXRT = window.VXRT, U = VXRT.util;
-  VXRT.SHADERS_3D = ['none', 'realism', 'toon', 'wireframe', 'unlit', 'glass', 'hologram', 'fresnel', 'gradient', 'custom'];
+  VXRT.SHADERS_3D = ['none', 'realism', 'glow', 'toon', 'wireframe', 'unlit', 'glass', 'hologram', 'fresnel', 'gradient', 'custom'];
   const PRIMS = new Set(['cube', 'sphere', 'cylinder', 'cone', 'plane', 'torus', 'capsule', 'pyramid', 'ramp']);
   VXRT.PRIMS_3D = [...PRIMS];
 
   /* ---------- geometry ---------- */
   function primGeometry(T, type) {
     switch (type) {
-      case 'sphere': return new T.SphereGeometry(0.5, 32, 20);
-      case 'cylinder': return new T.CylinderGeometry(0.5, 0.5, 1, 32);
-      case 'cone': return new T.ConeGeometry(0.5, 1, 32);
+      case 'sphere': return new T.SphereGeometry(0.5, 64, 40);
+      case 'cylinder': return new T.CylinderGeometry(0.5, 0.5, 1, 64);
+      case 'cone': return new T.ConeGeometry(0.5, 1, 64);
       case 'plane': { const g = new T.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g; }
-      case 'torus': return new T.TorusGeometry(0.35, 0.15, 16, 48);
-      case 'capsule': return new T.CapsuleGeometry(0.3, 0.4, 8, 20);
+      case 'torus': return new T.TorusGeometry(0.35, 0.15, 32, 96);
+      case 'capsule': return new T.CapsuleGeometry(0.3, 0.4, 16, 40);
       case 'pyramid': { const g = new T.ConeGeometry(0.7071, 1, 4); g.rotateY(Math.PI / 4); return g; }
       case 'ramp': { const s = new T.Shape(); s.moveTo(-0.5, -0.5); s.lineTo(0.5, -0.5); s.lineTo(0.5, 0.5); s.closePath(); const g = new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }); g.translate(0, 0, -0.5); return g; }
       default: return new T.BoxGeometry(1, 1, 1);
@@ -209,6 +209,7 @@
     const col = new T.Color(sh.color || o.color || '#6c8cff'); const U3 = { uTime: { value: 0 }, uColor: { value: col }, uColor2: { value: new T.Color(sh.color2 || '#34e1c5') }, uAmount: { value: U.num(sh.amount, 1) } };
     const mk = (frag, extra) => { const m = new T.ShaderMaterial(Object.assign({ uniforms: U3, vertexShader: VERT, fragmentShader: frag, transparent: true }, extra || {})); m.isVxShader = true; return m; };
     switch (sh.name) {
+      case 'glow': { /* lit as usual, and glows in the object's own colour (or its texture) */ const c = sh.colorMode === 'custom' && sh.color ? sh.color : (base.color ? '#' + base.color.getHexString() : (o.color || '#ffffff')); const m = new T.MeshStandardMaterial({ color: base.color || o.color || '#cccccc', map: base.map || null, vertexColors: base.vertexColors, metalness: Math.min(0.3, base.metalness || 0), roughness: 0.45, emissive: new T.Color(c), emissiveMap: base.map || null, emissiveIntensity: 0.4 + 1.6 * U.clamp(U.num(sh.amount, 1), 0, 1) }); return m; }
       case 'toon': { const m = new T.MeshToonMaterial({ color: o.color || '#cccccc', map: base.map || null, vertexColors: base.vertexColors }); return m; }
       case 'wireframe': return new T.MeshBasicMaterial({ color: sh.color || o.color || '#6c8cff', wireframe: true });
       case 'unlit': return new T.MeshBasicMaterial({ color: o.color || '#cccccc', map: base.map || null, vertexColors: base.vertexColors });

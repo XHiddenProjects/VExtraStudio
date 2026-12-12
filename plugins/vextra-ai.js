@@ -315,6 +315,7 @@ BEHAVIOURS AND WHERE THEY LIVE: a behaviour is a block-coded script and does NOT
  • "game" – rules for the WHOLE game: attached to every scene, also to scenes you add later: pause menu, background music, global lives, restart key.
 After building, call game_summary and check that every behaviour shows where it is attached; an unattached behaviour never runs.
  {"op":"add_asset","kind":"sprites|sounds|models|materials|shaders|animations","key":"<key from asset_catalog>"} – adds a ready-made asset · {"op":"add_sprite","name":"hero","rows":["..XX..","..XX.."],"palette":{"X":"#ff0000"},"scale":8} draws pixel art (rows of equal length, "." = transparent)
+ASKING THE USER: when a choice is really theirs (style, name, price, which of two designs, anything you would otherwise guess) ask instead of guessing: {"action":"ask_user","question":"Which style do you want?","options":["Neon","Retro","Minimal"],"multiple":false,"custom":true} – the person sees a popup with one button per option and a box for their own answer (custom:false hides the box; multiple:true lets them pick several). The result tells you what they chose. Do not ask about things you can decide yourself, and ask at most one question at a time.
 RULES: ALWAYS call list_blocks (and block_info for blocks you are unsure of) before writing a behaviour – use only real block ids, ports and params from the catalog. Logic is built from blocks: triggers (keyboard, collision, timer, always…) → actions (velocity, spawn, sound, loadScene, variable…). Give every object a clear name. Make games complete: player controls, goal/score, enemies or hazards, a HUD text, sounds, a win/lose rule. For 3D use a camera object or set_scene camera3d and a light. Use game_summary to check your work, fix any errors the results report, and only stop when it works. For websites: write complete, responsive, accessible HTML/CSS/JS files (separate files, relative links), open index.html when done.
 ${perm('play') !== 'deny' ? `PLAY-TEST AND LOOK (play): you can run the game and see it. {"action":"playtest","steps":[{"wait":800},{"key":"right","hold":600},{"press":"space"},{"click":{"x":0.5,"y":0.5}},{"shot":true,"label":"after jumping"}]} runs the game in a hidden window, presses keys (left, right, up, down, space, enter, esc or a letter; "hold" = milliseconds held, "press" = a tap), clicks (x and y are 0–1 of the screen) and takes screenshots. {"action":"screenshot"} is a quick look. The report lists runtime ERRORS, the variables, which objects MOVED and by how much, and warns when the picture is blank; the screenshots come back as pictures${canSee(c) ? '' : ' (this model cannot see pictures, so rely on the report)'}. For websites: {"action":"screenshot_site","path":"index.html","width":390} renders the page at that width and reports script errors, text, headings, broken images and sideways overflow (use 390 for phones, 1000 for desktop).
 WORK LIKE AN ENGINEER: after you build or change a game, play-test it: press the keys the player is told to use and check from the report that the player really moved, that there are no errors and that the screenshot shows what you intended. If something is wrong, find the cause, fix it and test again. Do not say "done" or "it works" for something you have not checked.
@@ -561,6 +562,26 @@ async function runAction(a, log) {
           case 'push': { if (!ed) return 'Open a game first.'; if (!info || !info.authorized) return how; const m = Object.values(ed.project.assets.models || {}).find((x) => x.name === a.model || slug(x.name) === slug(a.model)); if (!m) return `No model named "${a.model}" in the game.`; try { await VX.blender.push(m); return `Sent "${m.name}" to Blender.`; } catch (e) { return 'Blender push failed: ' + e.message; } }
           default: return 'blender "do" must be status, scene, pull or push.';
         }
+      }
+      case 'ask_user': { /* the AI asks the person to choose: buttons for each option plus a box for their own answer */
+        const q = String(a.question || '').trim().slice(0, 600); if (!q) return 'Error: ask_user needs a "question".';
+        const opts = (Array.isArray(a.options) ? a.options : []).map((x) => String(x == null ? '' : x).trim().slice(0, 160)).filter(Boolean).slice(0, 8);
+        const multi = !!a.multiple && opts.length > 1, allowCustom = a.custom !== false;
+        log('❓ asking you: ' + q.slice(0, 80));
+        return await new Promise((resolve) => {
+          let done = false; const picked = new Set(); let m;
+          const fin = (v) => { if (done) return; done = true; resolve(v); };
+          const box = hh('input', { class: 'big', placeholder: 'Or type your own answer…', 'aria-label': 'Your own answer', style: 'width:100%;margin-top:10px' });
+          const send = () => { const own = box.value.trim(); const parts = [...picked]; if (own) parts.push(own); if (!parts.length) { box.focus(); return; } fin('The user answered: ' + parts.join(' + ')); m.close(); };
+          const btns = opts.map((o) => { const b = hh('button', { type: 'button', class: 'btn', style: 'text-align:left;white-space:normal;justify-content:flex-start;width:100%;margin-top:6px', 'aria-pressed': 'false' }, o);
+            b.addEventListener('click', () => { if (multi) { if (picked.has(o)) picked.delete(o); else picked.add(o); b.setAttribute('aria-pressed', String(picked.has(o))); b.classList.toggle('primary', picked.has(o)); } else { picked.clear(); picked.add(o); send(); } }); return b; });
+          box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+          const body = hh('div', {}, hh('div', { style: 'white-space:pre-wrap;margin-bottom:6px' }, q), ...btns, allowCustom || !opts.length ? box : null);
+          const actions = [hh('button', { type: 'button', class: 'btn', onclick: () => { fin('The user skipped the question – use your best judgement and say what you assumed.'); m.close(); } }, 'Skip')];
+          if (multi || allowCustom || !opts.length) actions.push(hh('button', { type: 'button', class: 'btn primary', onclick: send }, 'Answer'));
+          m = VX.ui.modal({ title: 'The AI has a question', body, size: 'small', actions, onClose: () => fin('The user closed the question without answering.') });
+          setTimeout(() => { try { (btns[0] || box).focus(); } catch (e) { /* ignore */ } }, 50);
+        });
       }
       case 'list_attachments': return ATT.size ? [...ATT.values()].map(attLine).join('\n') : 'The user has not attached any files in this session.';
       case 'view_attachment': {

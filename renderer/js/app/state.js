@@ -1,7 +1,7 @@
 /* Vextra Studio – application state: settings, workspace root, recent projects. */
 (function () {
   const DEFAULTS = {
-    mode: 'advanced', linkBrowser: 'default', theme: 'vextra-dark', fontSize: 14, fontFamily: '', tabSize: 2, wrap: false, liveSuggest: false, autosave: false, formatOnSave: false,
+    mode: 'simple', linkBrowser: 'default', theme: 'vextra-dark', fontSize: 14, fontFamily: '', tabSize: 2, wrap: false, liveSuggest: false, autosave: false, formatOnSave: false,
     disabledPlugins: [], plugins: {}, recent: [], updateCheck: true, skipVersion: '', lastUpdateCheck: 0, serverUrl: '', adminServerUrl: '', adminOk: false, autoServer: false, sidebarWidth: 270, bottomHeight: 220, previewDelay: 400, lastView: 'explorer', welcome: true, language: 'auto', motion: 'system', uiZoom: 100, bigFocus: false,
   };
   const S = { root: null, settings: Object.assign({}, DEFAULTS), tabs: [], active: null, view: 'explorer' };
@@ -9,9 +9,9 @@
   const app = (VX.app = {
     S,
     get settings() { return S.settings; },
-    async loadSettings() { try { const d = await window.native.settings.load(); S.settings = Object.assign({}, DEFAULTS, d || {}); } catch (e) { console.warn('settings', e); } return S.settings; },
+    async loadSettings() { try { const d = await window.native.settings.load(); S.settings = Object.assign({}, DEFAULTS, d || {}); const st = S.settings; if (st.mode === 'advanced' && !st.modeChosen && !st.tourDone) st.mode = 'simple'; /* 'advanced' that was only ever the old default, never picked, and the tour not seen yet: start simple */ } catch (e) { console.warn('settings', e); } return S.settings; },
     saveSettings() { clearTimeout(t); t = setTimeout(() => { window.native.settings.save(S.settings).catch((e) => console.warn('save settings', e)); }, 250); },
-    set(k, v) { S.settings[k] = v; app.saveSettings(); if (k === 'mode') { document.body.dataset.mode = v; VX.emit('gameBlocks'); VX.emit('modeChanged', v); } VX.emit('settings', k, v); },
+    set(k, v) { S.settings[k] = v; if (k === 'mode') S.settings.modeChosen = true; app.saveSettings(); if (k === 'mode') { document.body.dataset.mode = v; VX.emit('gameBlocks'); VX.emit('modeChanged', v); } VX.emit('settings', k, v); },
     addRecent(path, name, kind) { const r = S.settings.recent.filter((x) => x.path !== path); r.unshift({ path, name: name || VX.path.base(path), kind: kind || 'folder', at: Date.now() }); S.settings.recent = r.slice(0, 12); app.saveSettings(); VX.emit('recent'); },
     removeRecent(path) { S.settings.recent = (S.settings.recent || []).filter((x) => x.path !== path); app.saveSettings(); VX.emit('recent'); },
     clearRecent() { S.settings.recent = []; app.saveSettings(); VX.emit('recent'); },
@@ -22,7 +22,7 @@
     },
     setRoot(path) { S.root = path; VX.emit('root', path); },
     rel: (p) => (S.root ? VX.path.rel(S.root, p) : VX.path.base(p)),
-    version: '4.9.5',
+    version: '4.9.6',
   });
   /* file classification */
   const IMG = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg', 'avif']);

@@ -293,6 +293,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         ok(!AC.callerLegit('Error\n at legit (https://x.test/g.html:1:1)\n at Object.set (https://x.test/g.html:1:2)\n at <anonymous>:1:9', here) && !AC.callerLegit('legit@https://x.test/g.html:1:1\nset@https://x.test/g.html:1:2\nglobal code@\neval code@', here), 'anti-cheat: a write typed into the console is still caught');
         ok(AC.callerLegit('legit@x\nset@x', here), 'anti-cheat: a player is not accused when the browser hides the caller');
       }
+      ok(/case 'ask_user'/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8')) && /ask_user/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8').split('RULES: ALWAYS call list_blocks')[0]), 'AI: can ask the user a question with choices and a custom answer');
+      ok(/onControl\(e\)/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-input.js'), 'utf8')), 'game input: a finger on a button is left alone so alert / store buttons work on phones');
       /* unpublish: the game folder is deleted from the user's repository in one commit; both token kinds work */
       {
         ok(GHP.tokenKind('ghp_x') === 'classic' && GHP.tokenKind('github_pat_x') === 'fine-grained' && GHP.tokenKind('nope') === 'unknown', 'github: classic and fine-grained tokens are told apart');
@@ -369,6 +371,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     /* ---- catalogue: discounts, tiers, packs, PayPal (against a pretend PayPal), per-item / per-tier page access ---- */
     {
       const PAYM = require(path.join(ROOT, 'renderer/js/game/rt-pay.js'));
+      ok(PAYM.cleanSvg('<svg viewBox="0 0 24 24"><path d="M0 0"/><script>alert(1)</script></svg>') === '' && PAYM.cleanSvg('<svg><image href="http://x/y.png"/></svg>') === '' && !/onclick|javascript/i.test(PAYM.cleanSvg('<svg viewBox="0 0 2 2"><path d="M0 0h1" onclick="x()" fill="url(javascript:1)"/></svg>')), 'store icons: an SVG with scripts, images or event handlers is cleaned or refused');
+      ok(/<svg/.test(PAYM.iconHtml('crown')) && PAYM.normalize({ items: [{ name: 'a', icon: '<svg viewBox="0 0 4 4"><circle cx="2" cy="2" r="1"/></svg>' }] }).items[0].icon.startsWith('<svg') && PAYM.iconHtml('🔓') === '🔓', 'store icons: built-in names, pasted SVG and emoji all show');
       const cat = PAYM.normalize({ items: [{ kind: 'consumable', name: '5 gold', price: 12, grant: { variable: 'gold', amount: 5 } }, { kind: 'consumable', name: '20 gold', price: 35, grant: { variable: 'gold', amount: 20 }, discount: { kind: 'percent', value: 10 } }, { kind: 'subscription', name: 'Basic', monthly: 15, yearlyOffPct: 17 }, { kind: 'subscription', name: 'Adv', monthly: 30, yearly: 300, discount: { kind: 'amount', value: 5, until: '2000-01-01' } }] });
       ok(PAYM.priceOf(cat.items[1], 'once').final === 31.5 && PAYM.priceOf(cat.items[2], 'year').final === 149.4 && PAYM.priceOf(cat.items[2], 'year').perMonth === 12.45, 'payments: percent discount and automatic yearly price');
       ok(PAYM.priceOf(cat.items[3], 'month').final === 30 && !PAYM.priceOf(cat.items[3], 'month').discounted, 'payments: an expired discount is ignored');
