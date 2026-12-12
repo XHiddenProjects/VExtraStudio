@@ -213,11 +213,28 @@ jobs:
           PY
           grep -rn "CODE_SIGN" src-tauri/gen/apple --include=project.pbxproj | head -6 || true
           # the archive step works unsigned; the "export" step needs a certificate and is expected to stop here
-          npx tauri ios build --export-method debugging || echo "::notice::tauri stopped after archiving (expected without a certificate); packaging the archive by hand"
+          # Strongest switch: put a thin "xcodebuild" first in PATH that adds the no-signing settings to every build command (command-line settings beat anything in the project).
+          mkdir -p "$RUNNER_TEMP/bin"; REAL=$(command -v xcodebuild)
+          cat > "$RUNNER_TEMP/bin/xcodebuild" <<SH
+          #!/bin/bash
+          args=()
+          for a in "\$@"; do [ "\$a" = "-allowProvisioningUpdates" ] || args+=("\$a"); done
+          case " \$* " in
+            *" -exportArchive "*) exec "$REAL" "\${args[@]}" ;;
+            *) exec "$REAL" "\${args[@]}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_STYLE=Manual ;;
+          esac
+          SH
+          chmod +x "$RUNNER_TEMP/bin/xcodebuild"; export PATH="$RUNNER_TEMP/bin:$PATH"; which xcodebuild
+          set +e; npx tauri ios build --export-method debugging -v 2>&1 | tee ios-build.log; set -e
           A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
           APP=""; [ -n "$A" ] && APP=$(find "$A/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
           if [ -z "$APP" ]; then APP=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/DerivedData" -path '*Release-iphoneos/*.app' -maxdepth 8 2>/dev/null | head -1); fi
-          test -n "$APP" || { echo "::error::No iOS app was produced (the build failed before packaging)"; exit 1; }
+          if [ -z "$APP" ]; then
+            echo "=================== WHY THE iOS BUILD FAILED (the lines that matter) ==================="
+            grep -nE "error:|error\[E|fatal error|Undefined symbols|ld: |No such file|could not find|failed to|Signing|signing|Provisioning|CodeSign" ios-build.log | grep -v "^.*warning:" | tail -40
+            echo "=== last 25 lines ==="; tail -25 ios-build.log
+            echo "::error::No iOS app was produced (the build failed before packaging) - see the lines above"; exit 1
+          fi
           rm -rf ipa && mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/ && (cd ipa && zip -qry ../unsigned.ipa Payload)
           mkdir -p src-tauri/gen/apple/build && cp unsigned.ipa src-tauri/gen/apple/build/app-unsigned.ipa
       - name: attach to the release
