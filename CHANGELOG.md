@@ -16,11 +16,13 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **The AI can ask you a question**: a popup with one button per choice plus a box for your own answer (`ask_user`; choices can be single or multiple, and you can skip).
 - **Store icons:** a picker with built-in line icons and emoji, or your own SVG (paste it or load a file). SVGs are cleaned: scripts, event handlers, external images and links are removed.
 
+- **iOS builds without certificates:** when the Apple secrets are missing, the release workflow now still produces `Vextra-Studio-<tag>-ios-unsigned.ipa` (built with code signing switched off) instead of skipping iOS. It has to be signed by you (AltStore, Sideloadly, Xcode…) before an iPhone will run it.
+
 ### Changed
 - **Smoother, more realistic graphics:** denser 3D shapes (spheres, cylinders, cones, rings, capsules), softer and sharper shadows (4096 px on desktop), a finer and gentler surface detail map, sharper textures at an angle and a higher render resolution; 2D blur is a true Gaussian blur where the browser supports it, and the 2D shadow has a soft far shadow plus a tight contact shadow.
 
 ### Not tested
-- Real phones (the tap fix was checked with touch emulation), real GPUs for the shadow quality, and CI.
+- Real phones (the tap fix was checked with touch emulation), real GPUs for the shadow quality, and CI. The unsigned iOS build needs a macOS runner and could not be run here; if the archive step differs on your Xcode version, the job log will say where it stopped.
 
 ## [4.9.5]
 

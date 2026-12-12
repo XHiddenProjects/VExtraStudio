@@ -1,6 +1,6 @@
 # Builds the phone/tablet apps and attaches them to a GitHub Release.
 #   • Android → an .apk (and an .aab for Google Play when you add a signing key)
-#   • iOS     → an .ipa, ONLY when your Apple Developer secrets are set (Apple does not allow installing unsigned apps)
+#   • iOS     → a signed .ipa when your Apple Developer secrets are set; without them an UNSIGNED .ipa (…-ios-unsigned.ipa) that you sign yourself (AltStore, Sideloadly, Xcode…) – iPhones refuse unsigned apps as they are
 # Publish a release and both start by themselves. Or run it by hand (Actions tab) with the numeric Release ID.
 #
 # Optional secrets (Settings → Secrets and variables → Actions → Repository secrets):
@@ -147,33 +147,31 @@ jobs:
           P: ${{ secrets.IOS_PROVISION_PROFILE }}
         run: |
           if [ -n "$C" ] && [ -n "$P" ] && [ -n "$APPLE_DEVELOPMENT_TEAM" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
-          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning title=iOS app not built::Apple only lets signed apps run on iPhones. Add IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_PROVISION_PROFILE and APPLE_DEVELOPMENT_TEAM (needs an Apple Developer account) to build the .ipa. Until then, on iPhone open the website and use Share → Add to Home Screen."; fi
+          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning title=iOS app is UNSIGNED::No Apple secrets found, so the .ipa is built without a certificate (name ends in -unsigned.ipa). An iPhone will not install it as it is: sign it yourself (AltStore, Sideloadly, TrollStore, or your own Apple account / Xcode). Add IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_PROVISION_PROFILE and APPLE_DEVELOPMENT_TEAM to get a signed .ipa."; fi
       - uses: actions/checkout@v7
-        if: steps.have.outputs.ok == 'true'
         with:
           ref: ${{ needs.prepare.outputs.tag }}
       - uses: actions/setup-node@v7
-        if: steps.have.outputs.ok == 'true'
         with:
           node-version: lts/*
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        if: steps.have.outputs.ok == 'true'
         with:
           targets: aarch64-apple-ios
       - uses: swatinem/rust-cache@v2
-        if: steps.have.outputs.ok == 'true'
         with:
           workspaces: src-tauri -> target
-      - name: install, import the certificate and profile
+      - name: install packages
+        run: |
+          npm ci
+          node scripts/write-managed.js
+      - name: import the certificate and profile
         if: steps.have.outputs.ok == 'true'
         env:
           C: ${{ secrets.IOS_CERTIFICATE }}
           CP: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
           P: ${{ secrets.IOS_PROVISION_PROFILE }}
         run: |
-          npm ci
-          node scripts/write-managed.js
           KC="$RUNNER_TEMP/vextra.keychain-db"; PW=$(uuidgen)
           security create-keychain -p "$PW" "$KC"; security set-keychain-settings -lut 21600 "$KC"; security unlock-keychain -p "$PW" "$KC"
           echo "$C" | base64 -d > "$RUNNER_TEMP/cert.p12"
@@ -183,16 +181,33 @@ jobs:
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           echo "$P" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/vextra.mobileprovision"
           rm -f "$RUNNER_TEMP/cert.p12"
-      - name: create the iOS project and build the .ipa
+      - name: create the iOS project and build the signed .ipa
         if: steps.have.outputs.ok == 'true'
         env:
           METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
         run: |
           npx tauri ios init --ci
           npx tauri ios build --export-method "${METHOD:-release-testing}"
-      - name: attach to the release
-        if: steps.have.outputs.ok == 'true'
+      - name: build the .ipa WITHOUT certificates
+        if: steps.have.outputs.ok != 'true'
         run: |
-          mkdir out; f=$(find src-tauri/gen/apple -name '*.ipa' | head -1); test -n "$f" || { echo "::error::No .ipa was produced"; exit 1; }
-          cp "$f" "out/Vextra-Studio-${TAG}-ios.ipa"; (cd out && shasum -a 256 * > SHA256SUMS-ios.txt)
+          # Xcode is told, through an xcconfig that applies to every xcodebuild call, not to sign anything.
+          printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\nPROVISIONING_PROFILE_SPECIFIER =\nCODE_SIGN_STYLE = Manual\n' > "$RUNNER_TEMP/nosign.xcconfig"
+          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
+          npx tauri ios init --ci || true
+          # the archive step works unsigned; the "export" step needs a certificate and is expected to stop here
+          npx tauri ios build --export-method debugging || echo "::notice::tauri stopped after archiving (expected without a certificate); packaging the archive by hand"
+          A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
+          APP=""; [ -n "$A" ] && APP=$(find "$A/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
+          if [ -z "$APP" ]; then APP=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/DerivedData" -path '*Release-iphoneos/*.app' -maxdepth 8 2>/dev/null | head -1); fi
+          test -n "$APP" || { echo "::error::No iOS app was produced (the build failed before packaging)"; exit 1; }
+          rm -rf ipa && mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/ && (cd ipa && zip -qry ../unsigned.ipa Payload)
+          mkdir -p src-tauri/gen/apple/build && cp unsigned.ipa src-tauri/gen/apple/build/app-unsigned.ipa
+      - name: attach to the release
+        run: |
+          mkdir out
+          if [ "${{ steps.have.outputs.ok }}" = "true" ]; then f=$(find src-tauri/gen/apple -name '*.ipa' ! -name '*unsigned*' | head -1); n="Vextra-Studio-${TAG}-ios.ipa"
+          else f=$(find src-tauri/gen/apple -name 'app-unsigned.ipa' | head -1); n="Vextra-Studio-${TAG}-ios-unsigned.ipa"; fi
+          test -n "$f" || { echo "::error::No .ipa was produced"; exit 1; }
+          cp "$f" "out/$n"; (cd out && shasum -a 256 * > SHA256SUMS-ios.txt)
           gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
