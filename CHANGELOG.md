@@ -13,7 +13,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - New projects, and installs that never picked a mode, start in **Simple mode** (which shows the welcome tour once).
 
 ### Security
-- CodeQL alerts #26–#29: the account-page links, the store editor's icon preview and the SVG cleaner no longer build HTML from text (links are filled in with `setAttribute`, icons are inserted as parsed nodes, and the SVG cleaner repeats its comment removal until nothing is left).
+- CodeQL alerts #26–#31: the account-page links, the store editor's icon preview and picker, and the SVG cleaner no longer build HTML from text. Links are filled in with `setAttribute`, icons are built node by node (`VXPay.iconNode`), and the SVG cleaner skips a leading `<?xml>` / comment by position and refuses any other `<!` or `<?`.
 
 ### Added
 - **The AI can ask you a question**: a popup with one button per choice plus a box for your own answer (`ask_user`; choices can be single or multiple, and you can skip).

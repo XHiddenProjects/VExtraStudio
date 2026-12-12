@@ -55,9 +55,10 @@
   const CAMEL = { viewbox: 'viewBox', lineargradient: 'linearGradient', radialgradient: 'radialGradient', gradientunits: 'gradientUnits', gradienttransform: 'gradientTransform', preserveaspectratio: 'preserveAspectRatio' };
   /** keeps only plain drawing shapes: no scripts, no event handlers, no external images or links. Returns '' when nothing usable is left. */
   function cleanSvg(src) {
-    let t = String(src == null ? '' : src), before;
-    do { before = t; t = t.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, ''); } while (t !== before);   /* repeat until nothing more is removed, so pieces cannot join up into new markup */
-    t = t.trim(); if (/<[!?]/.test(t) || t.length > 6000 || !/^<svg[\s>]/i.test(t)) return '';
+    let t = String(src == null ? '' : src).trim();
+    /* a leading <?xml …?>, <!DOCTYPE …> or <!-- … --> (files saved from drawing programs) is skipped by position; anything of that kind later on is refused */
+    for (let n = 0; n < 8 && t[0] === '<' && (t[1] === '?' || t[1] === '!'); n++) { const end = t.startsWith('<!--') ? t.indexOf('-->') + 2 : t.indexOf('>'); if (end < 2) return ''; t = t.slice(end + 1).trim(); }
+    if (t.length > 6000 || t.indexOf('<!') !== -1 || t.indexOf('<?') !== -1 || !/^<svg[\s>]/i.test(t)) return '';
     let out = '', depth = 0, sawSvg = false; const re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^<>]*?)?)(\/?)>/g; let m; const rawTagCount = (t.match(/</g) || []).length, tagCount = (t.match(/<\/?[a-zA-Z]/g) || []).length; if (rawTagCount !== tagCount) return '';
     while ((m = re.exec(t))) {
       const closing = !!m[1], name = m[2].toLowerCase(), self = !!m[4]; if (!SVG_TAGS.has(name)) return '';
@@ -75,6 +76,17 @@
   /** the icon field: a built-in icon name, an <svg>…</svg>, or a few emoji / characters */
   function cleanIcon(v) {
     const t = String(v == null ? '' : v).trim(); if (!t) return ''; if (t[0] === '<') return cleanSvg(t); if (/^[a-z]{2,12}$/.test(t) && ICONS[t]) return t; return str(t, 12);
+  }
+  /** the icon as a real DOM element (for editors): built node by node from the cleaned markup, no HTML parsing */
+  function iconNode(v, doc) {
+    doc = doc || document; const t = iconHtml(v); if (!t) return null; if (t[0] !== '<') return doc.createTextNode(t);
+    const NS = 'http://www.w3.org/2000/svg', re = /<(\/?)([a-zA-Z]+)((?:\s+[^<>]*?)?)(\/?)>/g; let m, root = null, cur = null;
+    while ((m = re.exec(t))) {
+      if (m[1]) { cur = cur && cur.parentNode && cur.parentNode.nodeType === 1 ? cur.parentNode : null; continue; }
+      const e = doc.createElementNS(NS, m[2]), ar = /([a-zA-Z:-]+)="([^"]*)"/g; let a; while ((a = ar.exec(m[3] || ''))) e.setAttribute(a[1], a[2].split('&quot;').join('"'));
+      if (cur) cur.appendChild(e); else if (!root) root = e; else return root; if (!m[4]) cur = e;
+    }
+    return root;
   }
   function iconHtml(v) {
     const t = cleanIcon(v); if (!t) return ''; if (t[0] === '<') return t.replace(/^<svg/, '<svg class="vx-svg" focusable="false"'); if (ICONS[t]) return '<svg class="vx-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">' + ICONS[t] + '</svg>'; return esc(t);
@@ -169,7 +181,7 @@
     tier: () => ({ kind: 'subscription', name: 'Basic', icon: '⭐', level: 1, monthly: 15, yearlyOffPct: 17 }),
     tierPlus: () => ({ kind: 'subscription', name: 'Advanced', icon: '💎', level: 2, monthly: 30, yearlyOffPct: 17, badge: 'Best value' })
   };
-  const api = { ICONS, cleanSvg, cleanIcon, iconHtml, KINDS, LAYOUTS, STORE, normalize, priceOf, ways, fmt, css, html, TEMPLATES, catOf, idOk };
+  const api = { iconNode, ICONS, cleanSvg, cleanIcon, iconHtml, KINDS, LAYOUTS, STORE, normalize, priceOf, ways, fmt, css, html, TEMPLATES, catOf, idOk };
   root.VXPay = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

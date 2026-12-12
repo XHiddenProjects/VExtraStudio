@@ -13,21 +13,19 @@
   U.iconPicker = function (input, onPick) {
     const wrap = h('div', { style: 'position:relative;display:flex;gap:6px;align-items:stretch' }), pop = h('div', { style: 'display:none;position:absolute;z-index:30;top:100%;left:0;margin-top:4px;width:min(320px,86vw);max-height:300px;overflow:auto;background:var(--bg2,#161a25);border:1px solid var(--border,#2b3246);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.45)' });
     const set = (v) => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); onPick && onPick(); prev(); pop.style.display = 'none'; };
-    const cell = (inner, title, v) => { const b = h('button', { type: 'button', class: 'btn sm', title, style: 'width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:20px' }); if (inner[0] === '<') { const d = new DOMParser().parseFromString(inner, 'image/svg+xml').documentElement; if (d && d.nodeName === 'svg') { d.setAttribute('width', '22'); d.setAttribute('height', '22'); b.appendChild(document.importNode(d, true)); } } else b.textContent = inner; b.addEventListener('click', () => set(v)); return b; };
+    const cell = (inner, title, v) => { const b = h('button', { type: 'button', class: 'btn sm', title, style: 'width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:20px' }); const n = inner && PAY().iconNode(inner); if (n) { if (n.nodeType === 1) { n.setAttribute('width', '22'); n.setAttribute('height', '22'); } b.appendChild(n); }  b.addEventListener('click', () => set(v)); return b; };
     const grid = (t, items) => h('div', {}, h('div', { style: 'font-size:12px;color:var(--muted);margin:6px 0 4px' }, t), h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px' }, items));
     const names = Object.keys((PAY().ICONS) || {});
     pop.append(
-      grid('Icons', names.map((n) => cell(PAY().iconHtml(n), n, n))), grid('Emoji', EMOJI.map((e) => cell(e, e, e))),
+      grid('Icons', names.map((n) => cell(n, n, n))), grid('Emoji', EMOJI.map((e) => cell(e, e, e))),
       h('div', { style: 'margin-top:8px;display:flex;gap:6px;flex-wrap:wrap' },
         h('button', { type: 'button', class: 'btn sm', onclick: () => { const f = h('input', { type: 'file', accept: '.svg,image/svg+xml' }); f.onchange = async () => { const fl = f.files && f.files[0]; if (!fl) return; const t = await fl.text(); if (!PAY().cleanSvg(t)) { VX.ui.toast('That file is not a usable SVG (scripts and images inside it are not allowed).', 'error'); return; } set(t); }; f.click(); } }, 'Load an SVG file…'),
         h('button', { type: 'button', class: 'btn sm', onclick: () => set('') }, 'No icon')),
       h('div', { style: 'font-size:11.5px;color:var(--muted);margin-top:6px' }, 'You can also paste SVG code straight into the box. Scripts and external images are removed.'));
     const shown = h('span', { style: 'display:inline-flex;align-items:center;justify-content:center;min-width:34px;font-size:20px' });
-    const prev = () => {   /* the cleaned icon is parsed as an image document and its element inserted, never written as HTML text */
-      shown.textContent = ''; const v = PAY().iconHtml(PAY().cleanIcon(input.value)); if (!v) return;
-      if (v[0] !== '<') { shown.textContent = v; return; }
-      const doc = new DOMParser().parseFromString(v, 'image/svg+xml'), sv = doc.documentElement; if (!sv || sv.nodeName.toLowerCase() !== 'svg' || doc.getElementsByTagName('parsererror').length) return;
-      sv.setAttribute('width', '22'); sv.setAttribute('height', '22'); shown.appendChild(document.importNode(sv, true));
+    const prev = () => {
+      shown.textContent = ''; const n = PAY().iconNode(PAY().cleanIcon(input.value)); if (!n) return;
+      if (n.nodeType === 1) { n.setAttribute('width', '22'); n.setAttribute('height', '22'); } shown.appendChild(n);
     };
     input.style.flex = '1 1 auto'; input.style.minWidth = '0'; input.addEventListener('input', prev); prev();
     const open = h('button', { type: 'button', class: 'btn sm', title: 'Pick an icon', 'aria-haspopup': 'true', onclick: (e) => { e.stopPropagation(); pop.style.display = pop.style.display === 'none' ? 'block' : 'none'; } }, 'Pick ▾');
