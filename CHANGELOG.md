@@ -12,6 +12,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Glow shader** now glows in the colour of the object itself (a red brick glows red, a cyan paddle cyan; grey / white objects glow white) with three soft layers instead of one hard halo. A colour set on purpose still wins. 3D gets a matching `glow` shader.
 - New projects, and installs that never picked a mode, start in **Simple mode** (which shows the welcome tour once).
 
+### Security
+- CodeQL alerts #26–#29: the account-page links, the store editor's icon preview and the SVG cleaner no longer build HTML from text (links are filled in with `setAttribute`, icons are inserted as parsed nodes, and the SVG cleaner repeats its comment removal until nothing is left).
+
 ### Added
 - **The AI can ask you a question**: a popup with one button per choice plus a box for your own answer (`ask_user`; choices can be single or multiple, and you can skip).
 - **Store icons:** a picker with built-in line icons and emoji, or your own SVG (paste it or load a file). SVGs are cleaned: scripts, event handlers, external images and links are removed.

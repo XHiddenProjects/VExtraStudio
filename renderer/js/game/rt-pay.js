@@ -55,7 +55,9 @@
   const CAMEL = { viewbox: 'viewBox', lineargradient: 'linearGradient', radialgradient: 'radialGradient', gradientunits: 'gradientUnits', gradienttransform: 'gradientTransform', preserveaspectratio: 'preserveAspectRatio' };
   /** keeps only plain drawing shapes: no scripts, no event handlers, no external images or links. Returns '' when nothing usable is left. */
   function cleanSvg(src) {
-    let t = String(src == null ? '' : src).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, '').trim(); if (t.length > 6000 || !/^<svg[\s>]/i.test(t)) return '';
+    let t = String(src == null ? '' : src), before;
+    do { before = t; t = t.replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>]*>/gi, ''); } while (t !== before);   /* repeat until nothing more is removed, so pieces cannot join up into new markup */
+    t = t.trim(); if (/<[!?]/.test(t) || t.length > 6000 || !/^<svg[\s>]/i.test(t)) return '';
     let out = '', depth = 0, sawSvg = false; const re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)((?:\s+[^<>]*?)?)(\/?)>/g; let m; const rawTagCount = (t.match(/</g) || []).length, tagCount = (t.match(/<\/?[a-zA-Z]/g) || []).length; if (rawTagCount !== tagCount) return '';
     while ((m = re.exec(t))) {
       const closing = !!m[1], name = m[2].toLowerCase(), self = !!m[4]; if (!SVG_TAGS.has(name)) return '';
