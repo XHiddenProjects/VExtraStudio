@@ -190,11 +190,14 @@ jobs:
           npx tauri ios build --export-method "${METHOD:-release-testing}"
       - name: build the .ipa WITHOUT certificates
         if: steps.have.outputs.ok != 'true'
+        env:
+          # Tauri refuses to create the Xcode project without a team id. This placeholder is never used to sign: the xcconfig below turns signing off.
+          APPLE_DEVELOPMENT_TEAM: ABCDE12345
         run: |
           # Xcode is told, through an xcconfig that applies to every xcodebuild call, not to sign anything.
           printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\nPROVISIONING_PROFILE_SPECIFIER =\nCODE_SIGN_STYLE = Manual\n' > "$RUNNER_TEMP/nosign.xcconfig"
           export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
-          npx tauri ios init --ci || true
+          npx tauri ios init --ci
           # the archive step works unsigned; the "export" step needs a certificate and is expected to stop here
           npx tauri ios build --export-method debugging || echo "::notice::tauri stopped after archiving (expected without a certificate); packaging the archive by hand"
           A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
