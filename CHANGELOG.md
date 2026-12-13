@@ -2,21 +2,44 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.6] / [4.9.7] — current
+## [4.9.8] — current
+
+This release contains everything from **4.9.6** (the Studio and game engine) and **4.9.7** (the website) below, plus the fixes here. The Studio, the apps and the website now share one version number.
+
+### Fixed
+- **Website deploy failed with "dist-web/index.html is not the home page".** The three pages were all called `index.html` (in `site/`, `site/explore/`, `site/account/`); copying or unzipping the project over an existing one can flatten those names, so the Explore page replaced the home page (this is also why the live site showed Explore at the main address and 404s for `site.js` / `site.css`). The sources are now `site/pages/home.html`, `explore.html` and `account.html`, and the build writes them to `index.html`, `explore/index.html` and `account/index.html`. Old `site/index.html`, `site/explore/` and `site/account/` leftovers are ignored. **After updating, delete `site/index.html`, `site/explore/` and `site/account/` from your copy.**
+- Website footer shows the website version (`WEBSITE_VERSION`, copied into `site-config.json`).
+
+### Changed
+- Version numbers: app and website are both 4.9.8.
+
+## [4.9.7] — website only
+
+The website (`site/`: home, Explore, Account) has its own version number, shown in its footer and in `site-config.json`. The Studio app and the desktop / mobile apps are not changed by this entry and stay at 4.9.6.
 
 ### Fixed
 - **Website links from the account page** (`/account/` → Studio / Explore) pointed at `/account/studio/` and gave a 404. They now go to the real `/studio/` and `/explore/` pages.
+
+### CI
+- The website deploy now stops with a clear message if `site/index.html`, `site/explore/index.html` or `site/account/index.html` are not the right versions (wrong page in the wrong place, or a page that loads `site.js` / `site.css` from the wrong folder). A mix-up like that showed as 404s for `site.js`, `site.css` and `icon.png` and "VXWeb is not defined". Matching selftests added.
+
+### Security
+- CodeQL alerts #27 and #28 (`site/site.js`): the "Open Studio" / "Explore" links on the account page are filled in with `setAttribute` instead of being written into HTML text.
+
+### Added
+- The footer shows the website version (`WEBSITE_VERSION` file at the top of the project; the build copies it into `site-config.json`).
+
+## [4.9.6]
+
+### Fixed
 - **Alert, store and menu buttons on phones.** The game's touch handler cancelled every tap, so the phone never turned a tap on an alert's OK button into a click. Taps on buttons, links and text boxes are now left alone.
 - **Store editor:** typing in a field no longer drops the cursor after one letter, and the Monthly / Yearly pill in the preview switches both ways.
 - **Payment layout:** the store window now adapts to its own width (cards, list, phone), buttons sit at the bottom of each card and never run off the edge, the badge ("Popular") is no longer clipped, and prices wrap neatly.
 - **Glow shader** now glows in the colour of the object itself (a red brick glows red, a cyan paddle cyan; grey / white objects glow white) with three soft layers instead of one hard halo. A colour set on purpose still wins. 3D gets a matching `glow` shader.
 - New projects, and installs that never picked a mode, start in **Simple mode** (which shows the welcome tour once).
 
-### CI
-- The website deploy now stops with a clear message if `site/index.html`, `site/explore/index.html` or `site/account/index.html` are not the right versions (wrong page in the wrong place, or a page that loads `site.js` / `site.css` from the wrong folder). A mix-up like that showed as 404s for `site.js`, `site.css` and `icon.png` and "VXWeb is not defined". Matching selftests added.
-
 ### Security
-- CodeQL alerts #26–#31: the account-page links, the store editor's icon preview and picker, and the SVG cleaner no longer build HTML from text. Links are filled in with `setAttribute`, icons are built node by node (`VXPay.iconNode`), and the SVG cleaner skips a leading `<?xml>` / comment by position and refuses any other `<!` or `<?`.
+- CodeQL alerts #26, #29, #30, #31: the store editor's icon preview and picker and the SVG cleaner no longer build HTML from text. Icons are built node by node (`VXPay.iconNode`), and the SVG cleaner skips a leading `<?xml>` / comment by position and refuses any other `<!` or `<?`.
 
 ### Added
 - **The AI can ask you a question**: a popup with one button per choice plus a box for your own answer (`ask_user`; choices can be single or multiple, and you can skip).

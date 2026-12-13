@@ -46,7 +46,15 @@ html = html.replace(/<head[^>]*>/i, (m) => m + '\n<script>window.__VX_DEMO = tru
 fs.writeFileSync(idx, html);
 
 /* the main website (site/) + its settings. VEXTRA_SERVER_URL = the Vextra server that handles accounts and sharing (empty = no accounts). */
-fs.cpSync(path.join(root, 'site'), out, { recursive: true });
+/* The three pages are kept under site/pages/ with DIFFERENT file names (home.html, explore.html, account.html) and placed here as index.html files. When all three were called index.html in different folders, copying or unzipping the project on some systems flattened them and the last one (Explore) replaced the home page. Anything else called index.html / explore / account directly in site/ is an old leftover and is ignored. */
+fs.cpSync(path.join(root, 'site'), out, { recursive: true, filter: (src) => { const r = path.relative(path.join(root, 'site'), src).split(path.sep); return !(r[0] === 'pages' || (r.length === 1 && r[0] === 'index.html') || r[0] === 'explore' || r[0] === 'account'); } });
+const PAGES = { 'home.html': 'index.html', 'explore.html': 'explore/index.html', 'account.html': 'account/index.html' };
+for (const [from, to] of Object.entries(PAGES)) {
+  const src = path.join(root, 'site', 'pages', from); let t; try { t = fs.readFileSync(src, 'utf8'); } catch { console.error('[web] missing site/pages/' + from); process.exit(1); }
+  const depth = to.split('/').length - 1, okAssets = depth === 0 ? /src="site\.js"/.test(t) && /href="site\.css"/.test(t) : /src="\.\.\/site\.js"/.test(t) && /href="\.\.\/site\.css"/.test(t);
+  if (!okAssets) { console.error('[web] site/pages/' + from + ' does not load site.js / site.css from the right folder for ' + to); process.exit(1); }
+  fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true }); fs.writeFileSync(path.join(out, to), t);
+}
 let serverUrl = String(process.env.VEXTRA_SERVER_URL || '').trim().replace(/\/+$/, '');
 if (serverUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(serverUrl)) { console.error('[web] VEXTRA_SERVER_URL must be an http(s) address'); process.exit(1); }
 /* plain http is only kept for this computer (http://localhost:8787: you run `npm run server` yourself and use the site on the same machine). Any other http address is ignored. */
@@ -55,7 +63,8 @@ if (serverUrl && process.env.CI && !/^https:\/\//i.test(serverUrl)) {
   if (local) console.log('::notice title=Server address is this computer::VEXTRA_SERVER_URL is ' + serverUrl + '. The website will only reach a server that runs on the SAME computer as the visitor (yours, with `npm run server` running). For other people use a public https address.');
   else { console.log('::warning title=Server address ignored::VEXTRA_SERVER_URL (' + serverUrl.slice(0, 60) + ') is not a public https address, so the website is built without it.'); serverUrl = ''; }
 }
-fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version }, null, 2));
+const siteVersion = (() => { try { return fs.readFileSync(path.join(root, 'WEBSITE_VERSION'), 'utf8').trim() || version; } catch { return version; } })();
+fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version, siteVersion }, null, 2));
 /* gate.js runs first in the Studio: it fixes the server for this site (everybody uses the same one, so accounts work on the web and the desktop)
    and (optionally) sends signed-out visitors to the account page. The address is not written into the user's settings. */
 fs.writeFileSync(path.join(app, 'gate.js'), `(function(){try{var x=new XMLHttpRequest();x.open('GET','../site-config.json',false);x.send();if(x.status!==200)return;var c=JSON.parse(x.responseText);if(!c.serverUrl)return;

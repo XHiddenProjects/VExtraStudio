@@ -6,6 +6,8 @@
   /* folder of this script = site root, so pages in /explore/ and /account/ find the config and the other pages */
   var BASE = (function () { try { var u = document.currentScript && document.currentScript.src; return u && /^https?:/i.test(u) ? u.replace(/[^\/]*(\?.*)?$/, '') : ''; } catch (e) { return ''; } })();
   /* links to other pages are filled in with setAttribute, never written into HTML text */
+  /* the website has its own version (WEBSITE_VERSION at build time, shown in the footer) */
+  function showVersion(cfg) { var v = cfg && cfg.siteVersion; if (!v || !/^[0-9][0-9A-Za-z.\-]{0,20}$/.test(String(v))) return; Array.prototype.forEach.call(document.querySelectorAll('footer .wrap'), function (w) { var s = document.createElement('span'); s.className = 'ver'; s.textContent = 'Website ' + v; w.appendChild(s); }); }
   function goLinks(el) { Array.prototype.forEach.call(el.querySelectorAll('[data-go]'), function (a) { a.setAttribute('href', BASE + a.getAttribute('data-go')); }); }
   var el = function (s, r) { return (r || document).querySelector(s); };
   var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -18,7 +20,7 @@
     return fetch(base() + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || j.message || 'Something went wrong (' + r.status + ')'); e.status = r.status; throw e; } return j; }); });
   }
   var W = (window.VXWeb = { cfg: cfg, api: api, token: token, setToken: setToken });
-  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; return cfg; });
+  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; });
 
   /* header: show who is signed in */
   W.header = function () {

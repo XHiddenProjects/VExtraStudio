@@ -293,9 +293,10 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         ok(!AC.callerLegit('Error\n at legit (https://x.test/g.html:1:1)\n at Object.set (https://x.test/g.html:1:2)\n at <anonymous>:1:9', here) && !AC.callerLegit('legit@https://x.test/g.html:1:1\nset@https://x.test/g.html:1:2\nglobal code@\neval code@', here), 'anti-cheat: a write typed into the console is still caught');
         ok(AC.callerLegit('legit@x\nset@x', here), 'anti-cheat: a player is not accused when the browser hides the caller');
       }
-      { const sd = (f) => fs.readFileSync(path.join(ROOT, 'site', f), 'utf8');
-        ok(/src="site\.js"/.test(sd('index.html')) && /<title>Vextra Studio – build it/.test(sd('index.html')), 'website: site/index.html is the home page and loads site.js from its own folder');
-        ok(['explore', 'account'].every((d) => /src="\.\.\/site\.js"/.test(sd(d + '/index.html')) && /href="\.\.\/site\.css"/.test(sd(d + '/index.html'))), 'website: pages in folders load ../site.js and ../site.css'); }
+      { const sd = (f) => fs.readFileSync(path.join(ROOT, 'site', 'pages', f), 'utf8');
+        ok(/src="site\.js"/.test(sd('home.html')) && /<title>Vextra Studio – build it/.test(sd('home.html')), 'website: pages/home.html is the home page and loads site.js from its own folder');
+        ok(['explore', 'account'].every((d) => /src="\.\.\/site\.js"/.test(sd(d + '.html')) && /href="\.\.\/site\.css"/.test(sd(d + '.html'))), 'website: the Explore and Account pages load ../site.js and ../site.css');
+        ok(/<title>Explore/.test(sd('explore.html')) && /<title>Account/.test(sd('account.html')), 'website: the three page sources are three different pages'); }
       ok(/case 'ask_user'/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8')) && /ask_user/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8').split('RULES: ALWAYS call list_blocks')[0]), 'AI: can ask the user a question with choices and a custom answer');
       ok(/onControl\(e\)/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-input.js'), 'utf8')), 'game input: a finger on a button is left alone so alert / store buttons work on phones');
       /* unpublish: the game folder is deleted from the user's repository in one commit; both token kinds work */

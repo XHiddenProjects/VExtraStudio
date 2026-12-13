@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.8** (see `VERSION`). This policy was last reviewed for 4.9.7.
+Current version: **4.9.8** (see `VERSION`). This policy was last reviewed for 4.9.8.
 
 ## Reporting a vulnerability
 
@@ -54,7 +54,12 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
 
-## v4.9.7 notes
+## v4.9.8 notes
+
+This release combines the app changes of 4.9.6 and the website changes of 4.9.7.
+
+- **Website build:** the three pages are built from differently named sources (`site/pages/home.html`, `explore.html`, `account.html`), and the deploy refuses to publish if one of them is the wrong page. No security impact on its own, but a wrong page at the site root could have shown the wrong sign-in page.
+- **Website version** (`WEBSITE_VERSION`) is shown in the footer; it is only displayed after a strict character check.
 
 - **Store icons** accept pasted or loaded SVG. It is passed through an allow-list cleaner (drawing shapes and gradients only; no scripts, event handlers, `style`, `use`, `image`, `foreignObject`, external references or `data:` URLs) when saved and again when shown, in games, in the editor and in generated sites. Anything that cannot be cleaned is dropped.
 - **AI `ask_user`:** the question and choices are shown as plain text; the answer goes back to the AI as the user's reply. It does not approve other actions.
