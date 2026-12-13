@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.7** (see `VERSION`). This policy was last reviewed for 4.9.7.
+Current version: **4.9.8** (see `VERSION`). This policy was last reviewed for 4.9.7.
 
 ## Reporting a vulnerability
 
