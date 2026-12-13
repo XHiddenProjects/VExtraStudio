@@ -2,7 +2,7 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.6] — current
+## [4.9.7] — current
 
 ### Fixed
 - **Website links from the account page** (`/account/` → Studio / Explore) pointed at `/account/studio/` and gave a 404. They now go to the real `/studio/` and `/explore/` pages.
@@ -11,6 +11,9 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **Payment layout:** the store window now adapts to its own width (cards, list, phone), buttons sit at the bottom of each card and never run off the edge, the badge ("Popular") is no longer clipped, and prices wrap neatly.
 - **Glow shader** now glows in the colour of the object itself (a red brick glows red, a cyan paddle cyan; grey / white objects glow white) with three soft layers instead of one hard halo. A colour set on purpose still wins. 3D gets a matching `glow` shader.
 - New projects, and installs that never picked a mode, start in **Simple mode** (which shows the welcome tour once).
+
+### CI
+- The website deploy now stops with a clear message if `site/index.html`, `site/explore/index.html` or `site/account/index.html` are not the right versions (wrong page in the wrong place, or a page that loads `site.js` / `site.css` from the wrong folder). A mix-up like that showed as 404s for `site.js`, `site.css` and `icon.png` and "VXWeb is not defined". Matching selftests added.
 
 ### Security
 - CodeQL alerts #26–#31: the account-page links, the store editor's icon preview and picker, and the SVG cleaner no longer build HTML from text. Links are filled in with `setAttribute`, icons are built node by node (`VXPay.iconNode`), and the SVG cleaner skips a leading `<?xml>` / comment by position and refuses any other `<!` or `<?`.

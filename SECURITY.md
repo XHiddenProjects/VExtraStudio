@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.6** (see `VERSION`). This policy was last reviewed for 4.9.6.
+Current version: **4.9.7** (see `VERSION`). This policy was last reviewed for 4.9.7.
 
 ## Reporting a vulnerability
 
@@ -54,7 +54,7 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
 
-## v4.9.6 notes
+## v4.9.7 notes
 
 - **Store icons** accept pasted or loaded SVG. It is passed through an allow-list cleaner (drawing shapes and gradients only; no scripts, event handlers, `style`, `use`, `image`, `foreignObject`, external references or `data:` URLs) when saved and again when shown, in games, in the editor and in generated sites. Anything that cannot be cleaned is dropped.
 - **AI `ask_user`:** the question and choices are shown as plain text; the answer goes back to the AI as the user's reply. It does not approve other actions.
