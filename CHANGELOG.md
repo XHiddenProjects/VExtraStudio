@@ -2,12 +2,7 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.8] — current
-
-### Fixed
-- **Website homepage:** restored the home page at `/`. The Explore page had accidentally replaced `site/index.html`, causing the Pages build check to fail because the root page was not the expected homepage.
-
-## [4.9.7]
+## [4.9.7] — current
 
 ### Fixed
 - **Website links from the account page** (`/account/` → Studio / Explore) pointed at `/account/studio/` and gave a 404. They now go to the real `/studio/` and `/explore/` pages.
