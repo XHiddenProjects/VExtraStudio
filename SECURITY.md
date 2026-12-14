@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.8** (see `VERSION`). This policy was last reviewed for 4.9.8.
+Current version: **4.9.9** (see `VERSION`). This policy was last reviewed for 4.9.9.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.9 notes
+
+- **Developer tools** are enabled in desktop builds (`devtools` Tauri feature, opened by F12). Anyone with access to the running app can inspect it, as with any browser; this exposes nothing that the app does not already hold in memory. On macOS the feature uses a private WebKit API, which is fine for direct distribution but may not be accepted by the Mac App Store.
+- **AI permissions.** Two new permissions, *Change app settings & switch tabs* (default *ask*) and *Search the web* (default *deny*). `app_settings` only touches primitive settings and refuses any key matching key/token/secret/pass/path/url/root/plugins. Web search sends only the search words to DuckDuckGo; results are labelled untrusted and are never followed as instructions. While the AI acts, a banner and tint make it visible and a Stop button is always available.
+- **Updates never delete user data.** Installer hooks remove data only on uninstall with “delete data” ticked.
+- **Exports** are generated locally in the browser; no data leaves the machine. The Windows/Linux/macOS bundles are unsigned launchers, not signed binaries.
 
 ## v4.9.8 notes
 

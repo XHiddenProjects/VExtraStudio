@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.513
+Block: Clipboard
+
+2
+00:00:02.513 --> 00:00:07.431
+Add the “Keyboard” block
+
+3
+00:00:07.431 --> 00:00:11.967
+Add the “Clipboard” block
+
+4
+00:00:11.967 --> 00:00:13.019
+Set “Text to copy (empty = incoming signal)” to Hello!
+
+5
+00:00:13.019 --> 00:00:14.542
+Connect the blocks
+
+6
+00:00:14.542 --> 00:00:16.361
+Add a counter and a burst effect
+
+7
+00:00:16.361 --> 00:00:52.888
+Now press Play and try it

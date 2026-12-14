@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.714 --> 00:00:02.530
+Block: Bluetooth Notify
+
+2
+00:00:02.530 --> 00:00:07.214
+Add the “Keyboard” block
+
+3
+00:00:07.214 --> 00:00:13.457
+Add the “Bluetooth Connect” block
+
+4
+00:00:13.457 --> 00:00:15.233
+Set “Device name” to band
+
+5
+00:00:15.233 --> 00:00:17.311
+Set “Services (one per line)” to heart_rate
+
+6
+00:00:17.311 --> 00:00:47.585
+Connect the blocks
+
+7
+00:00:47.585 --> 00:00:53.473
+Add the “Bluetooth Notify” block
+
+8
+00:00:53.473 --> 00:00:55.049
+Set “Device name” to band
+
+9
+00:00:55.049 --> 00:01:25.318
+Connect the blocks
+
+10
+00:01:25.318 --> 00:01:27.166
+Add a counter and a burst effect
+
+11
+00:01:27.166 --> 00:02:04.709
+Now press Play and try it

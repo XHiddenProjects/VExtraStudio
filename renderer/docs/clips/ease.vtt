@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.519
+Block: Ease
+
+2
+00:00:02.519 --> 00:00:07.046
+Add the “Keyboard” block
+
+3
+00:00:07.046 --> 00:00:11.056
+Add the “Ease” block
+
+4
+00:00:11.056 --> 00:00:41.419
+Connect the blocks
+
+5
+00:00:41.419 --> 00:00:46.524
+Add the “Alpha” block
+
+6
+00:00:46.524 --> 00:00:47.593
+Set “Values come from” to signal
+
+7
+00:00:47.593 --> 00:00:50.617
+Connect the blocks
+
+8
+00:00:50.617 --> 00:01:26.467
+Now press Play and try it

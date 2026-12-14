@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.512
+Block: AR Place
+
+2
+00:00:02.512 --> 00:00:07.553
+Add the “AR Mode” block
+
+3
+00:00:07.553 --> 00:00:08.980
+Set “Use” to camera
+
+4
+00:00:08.980 --> 00:00:14.188
+Add the “AR Surface” block
+
+5
+00:00:14.188 --> 00:00:15.671
+Set “Floor height (fallback)” to -1
+
+6
+00:00:15.671 --> 00:00:20.854
+Add the “AR Place” block
+
+7
+00:00:20.854 --> 00:00:22.321
+Set “Object / prefab” to Box
+
+8
+00:00:22.321 --> 00:00:24.161
+Add a counter and a burst effect
+
+9
+00:00:24.161 --> 00:01:05.627
+Now press Play and try it

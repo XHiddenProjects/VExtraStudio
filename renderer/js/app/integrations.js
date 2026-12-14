@@ -249,5 +249,22 @@
   const open = () => VX.tabs.open({ kind: 'page', key: 'page:integrations', title: 'Integrations', icon: 'plugin', render: renderPage });
   /** the sidebar entry only points at the tab */
   function renderPanel(c) { c.textContent = ''; c.append(h('div', { style: 'padding:12px;display:flex;flex-direction:column;gap:10px' }, h('div', { class: 'as-hint' }, 'Integrations open in their own tab, as a grid.'), h('button', { class: 'btn primary', onclick: open }, 'Open Integrations'))); open(); }
-  VX.integrations = { renderPanel, renderPage, open, progress, showLog, accounts, accountHint, setup };
+  /* ---------------- integration hub: anything that wants to be usable by the AI (and by plugins) registers here ---------------- */
+  const hubMap = new Map();
+  const hub = {
+    /** register({id, name, about, actions: { actionName: { about, args?, run: async (args) => 'text result' } }}) – returns an "unregister" function */
+    register(def) {
+      if (!def || !/^[a-z0-9][a-z0-9_-]{0,40}$/.test(String(def.id || ''))) throw new Error('An integration needs an id like "my-tool".');
+      const actions = {}; for (const [k, a] of Object.entries(def.actions || {})) if (a && typeof a.run === 'function' && /^[a-z0-9_]{1,40}$/.test(k)) actions[k] = { about: String(a.about || '').slice(0, 300), args: String(a.args || '').slice(0, 200), run: a.run };
+      hubMap.set(def.id, { id: def.id, name: String(def.name || def.id).slice(0, 60), about: String(def.about || '').slice(0, 400), actions, plugin: def.plugin || '' });
+      return () => hubMap.delete(def.id);
+    },
+    list() { return [...hubMap.values()].map((i) => ({ id: i.id, name: i.name, about: i.about, actions: Object.entries(i.actions).map(([k, a]) => ({ name: k, about: a.about, args: a.args })) })); },
+    async call(id, action, args) {
+      const i = hubMap.get(String(id)); if (!i) return 'No integration called "' + id + '". Installed: ' + ([...hubMap.keys()].join(', ') || 'none') + '.';
+      const a = i.actions[String(action)]; if (!a) return i.name + ' has no action "' + action + '". It has: ' + (Object.keys(i.actions).join(', ') || 'none') + '.';
+      try { const r = await a.run(args && typeof args === 'object' ? args : {}); return typeof r === 'string' ? r : JSON.stringify(r == null ? 'Done.' : r); } catch (e) { return i.name + ' failed: ' + (e && e.message || e); }
+    },
+  };
+  VX.integrations = { hub, renderPanel, renderPage, open, progress, showLog, accounts, accountHint, setup };
 })();

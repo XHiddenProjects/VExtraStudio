@@ -4,7 +4,6 @@
 (function () {
   const { h } = VX;
   const COLORS = ['#6c8cff', '#4ade80', '#f59e0b', '#f472b6', '#22d3ee', '#a78bfa', '#fb7185', '#facc15'];
-  const ENS = [[1, 'Solo'], [2, '2 singers'], [3, 'Small choir (3)'], [4, 'Choir (4)'], [6, 'Large choir (6)']];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const fmtTime = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0'); };
 
@@ -17,7 +16,7 @@
     const css = (v, d) => (getComputedStyle(document.body).getPropertyValue(v) || '').trim() || d;
     const colorOf = (i) => COLORS[i % COLORS.length];
     const isDrum = (t) => kits.INSTRUMENTS[t.inst] && kits.INSTRUMENTS[t.inst].type === 'drum';
-    const isVoice = (t) => !!(kits.INSTRUMENTS[t.inst] && kits.INSTRUMENTS[t.inst].voice);
+    const isSinger = (t) => !!t.singer; if (gen.migrate) gen.migrate(song());
 
     /* ---------------- history ---------------- */
     const snapshot = () => JSON.stringify({ bpm: song().bpm, bars: song().bars, key: song().key, mode: song().mode, tracks: song().tracks, clips: song().clips.map((c) => Object.assign({}, c, { data: undefined })), sel: S.sel });
@@ -30,7 +29,8 @@
     /* ---------------- transport ---------------- */
     const playBtn = h('button', { class: 'btn primary daw-play', title: 'Play / stop (Space)', onclick: () => toggle() }, '▶ Play');
     const timeEl = h('span', { class: 'daw-time', 'aria-live': 'off' }, '1.1 · 0:00.0'), meter = h('canvas', { class: 'daw-meter', width: 90, height: 10, 'aria-label': 'Output level' });
-    const renderEl = h('span', { class: 'daw-render', hidden: true }, h('i', {}), ' Rendering…');
+    const renderLbl = h('b', {}, 'Compiling…'), renderBar = h('progress', { max: 100, value: 0, 'aria-label': 'Compile progress' }), renderEl = h('span', { class: 'daw-render', hidden: true, role: 'status' }, h('i', {}), renderLbl, renderBar);
+    const compile = (opts) => gen.compileSong(song(), Object.assign({ say, warn: (m) => say(m, true), onProgress: (p) => { renderBar.value = Math.round(p.frac * 100); renderLbl.textContent = ' ' + p.label + ' ' + Math.round(p.frac * 100) + '% '; } }, opts));
     const undoBtn = h('button', { class: 'btn sm', title: 'Undo (Ctrl+Z)', onclick: undo }, '↶'), redoBtn = h('button', { class: 'btn sm', title: 'Redo (Ctrl+Y)', onclick: redo }, '↷');
     const updHist = () => { undoBtn.disabled = D.hist.length < 2; redoBtn.disabled = !D.redo.length; };
     const num = (label, get, set, min, max, step, w) => h('label', { class: 'daw-f' }, label, h('input', { type: 'number', min, max, step: step || 1, value: get(), style: w ? 'width:' + w + 'px' : '', 'aria-label': label, onchange: (e) => { const v = +e.target.value; if (!isFinite(v) || v < min || v > max) { e.target.value = get(); say(label + ' must be between ' + min + ' and ' + max, true); return; } say(''); set(v); commit(); } }));
@@ -45,8 +45,8 @@
 
     function bufReady() { return D.buf && D.bufRev === D.rev; }
     async function getBuf() {
-      if (bufReady()) return D.buf; D.rendering = true; renderEl.hidden = false; playBtn.disabled = true;
-      try { const b = await gen.renderSong(song(), { sampleRate: 22050, loop: true }); D.buf = b; D.bufRev = D.rev; return b; } finally { D.rendering = false; renderEl.hidden = true; playBtn.disabled = false; }
+      if (bufReady()) return D.buf; D.rendering = true; renderEl.hidden = false; playBtn.disabled = true; renderBar.value = 0; renderLbl.textContent = ' Compiling… ';
+      try { const b = await compile({ sampleRate: 22050, loop: true }); D.buf = b; D.bufRev = D.rev; drawTracks(); return b; } finally { D.rendering = false; renderEl.hidden = true; playBtn.disabled = false; }
     }
     function stop() { const p = D.play; if (!p) { return; } D.play = null; try { p.src.stop(); } catch { /* ended */ } cancelAnimationFrame(p.raf); playBtn.textContent = '▶ Play'; drawAll(); }
     async function toggle() {
@@ -65,55 +65,28 @@
       trackBox.textContent = ''; const ins = kits.INSTRUMENTS, groups = {}; for (const k of Object.values(ins)) (groups[k.group] = groups[k.group] || []).push(k);
       const instSel = (t, onSet) => h('select', { 'aria-label': 'Instrument for ' + t.name, onchange: (e) => onSet(e.target.value) }, Object.entries(groups).map(([g, l]) => h('optgroup', { label: g }, l.map((k) => h('option', { value: k.id, selected: t.inst === k.id }, k.name)))));
       song().tracks.forEach((t, i) => {
-        const on = i === S.sel, voice = isVoice(t);
+        const on = i === S.sel, singer = isSinger(t);
         const strip = h('div', { class: 'daw-tr' + (on ? ' on' : ''), role: 'listitem', style: '--tc:' + colorOf(i), onclick: (e) => { if (!on && !e.target.closest('input,select,button,textarea')) { S.sel = i; D.sel.clear(); drawTracks(); layout(true); drawAll(); } } },
           h('div', { class: 'tr-top' }, h('i', { class: 'tr-dot' }), h('input', { class: 'tr-name', value: t.name, 'aria-label': 'Track name', onfocus: () => { S.sel = i; }, onchange: (e) => { t.name = e.target.value || 'Track'; commit(); } }),
             h('button', { class: 'btn sm' + (t.mute ? ' on' : ''), title: 'Mute', 'aria-pressed': String(!!t.mute), onclick: () => { t.mute = !t.mute; commit(); drawTracks(); } }, 'M'), h('button', { class: 'btn sm' + (t.solo ? ' on' : ''), title: 'Solo', 'aria-pressed': String(!!t.solo), onclick: () => { t.solo = !t.solo; commit(); drawTracks(); } }, 'S'),
             h('button', { class: 'btn sm', title: 'Duplicate track', 'aria-label': 'Duplicate ' + t.name, onclick: () => { const c = JSON.parse(JSON.stringify(t)); c.name += ' copy'; song().tracks.splice(i + 1, 0, c); S.sel = i + 1; commit(); rebuildAll(); } }, '⧉'),
             h('button', { class: 'btn sm', title: 'Remove track', 'aria-label': 'Remove ' + t.name, onclick: () => { song().tracks.splice(i, 1); S.sel = 0; D.sel.clear(); commit(); rebuildAll(); } }, '✕')),
-          instSel(t, (v) => { t.inst = v; const k = ins[v]; if (k.type !== 'drum') for (const n of t.notes) { while (n.m < k.lo) n.m += 12; while (n.m > k.hi) n.m -= 12; } if (env.audition) env.audition(v, k.type === 'drum' ? 36 : 60); commit(); rebuildAll(); }),
+          instSel(t, (v) => { t.inst = v; const k = ins[v]; if (k.singer && !t.singer) t.singer = { lyrics: '', language: 'en', voice: '', mode: 'solo', size: 3, seed: 11 }; else if (!k.singer && t.singer) delete t.singer; if (k.type !== 'drum') for (const n of t.notes) { while (n.m < k.lo) n.m += 12; while (n.m > k.hi) n.m -= 12; } if (env.audition) env.audition(v, k.type === 'drum' ? 36 : 60); commit(); rebuildAll(); }),
           h('div', { class: 'tr-mix' }, h('label', {}, 'Vol', h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: t.vol, 'aria-label': 'Volume of ' + t.name, oninput: (e) => { t.vol = +e.target.value; }, onchange: commit })), h('label', {}, 'Pan', h('input', { type: 'range', min: -1, max: 1, step: 0.05, value: t.pan, 'aria-label': 'Pan of ' + t.name, oninput: (e) => { t.pan = +e.target.value; }, ondblclick: (e) => { e.target.value = 0; t.pan = 0; commit(); }, onchange: commit }))));
-        if (voice) {
-          strip.append(h('div', { class: 'tr-voice' }, h('label', {}, 'Vowel', h('select', { 'aria-label': 'Vowel', onchange: (e) => { t.vowel = e.target.value; commit(); } }, kits.VOWELS.map((v) => h('option', { value: v, selected: (t.vowel || 'a') === v }, v === 'a' ? 'ah' : v === 'e' ? 'eh' : v === 'i' ? 'ee' : v === 'o' ? 'oh' : 'oo')))), h('label', {}, 'Singers', h('select', { 'aria-label': 'Number of singers', onchange: (e) => { t.ens = +e.target.value; commit(); } }, ENS.map(([v, l]) => h('option', { value: v, selected: (t.ens == null ? 3 : t.ens) === v }, l))))));
+        if (singer) {
+          const sg = t.singer, AI = VX.aiSinger, sized = h('select', { 'aria-label': 'Choir size', disabled: sg.mode !== 'choir', onchange: (e) => { sg.size = +e.target.value; commit(); } }, (AI ? AI.CHOIRS : [['3', 'Trio']]).map(([v, l]) => h('option', { value: v, selected: String(sg.size || 3) === v }, l)));
+          strip.append(h('div', { class: 'tr-voice tr-singer' },
+            h('label', {}, 'Lyrics', h('textarea', { rows: 2, maxlength: 600, 'aria-label': 'Lyrics for ' + t.name, placeholder: 'Type the words to sing – one word or syllable per note works best', oninput: (e) => { sg.lyrics = e.target.value; }, onchange: commit }, sg.lyrics || '')),
+            h('label', {}, 'Singers', h('select', { 'aria-label': 'Solo or choir', onchange: (e) => { sg.mode = e.target.value; sized.disabled = sg.mode !== 'choir'; commit(); } }, [['solo', 'Solo'], ['choir', 'Choir']].map(([v, l]) => h('option', { value: v, selected: (sg.mode || 'solo') === v }, l))), sized),
+            h('label', {}, 'Voice', h('input', { type: 'text', maxlength: 60, value: sg.voice || '', placeholder: 'default voice', 'aria-label': 'Singer voice', onchange: (e) => { sg.voice = e.target.value.trim(); commit(); } })),
+            h('small', { class: 'tr-hint' }, !String(sg.lyrics || '').trim() ? 'Add lyrics – the singer is silent without them.' : (Array.isArray(sg.sung) && sg.key === gen.singerKey(song(), t) ? 'Sung – ready to play.' : 'Will be sung when you press Play, mix down or export.'))));
         }
         trackBox.append(strip);
       });
       const add = h('select', { class: 'tr-add', 'aria-label': 'Add an instrument' }, h('option', { value: '' }, '＋ Add instrument…'), Object.entries(groups).map(([g, l]) => h('optgroup', { label: g }, l.map((k) => h('option', { value: k.id }, k.name)))));
-      add.onchange = () => { if (!add.value) return; const k = ins[add.value]; const t = { name: k.name, inst: k.id, vol: 0.8, pan: 0, mute: false, solo: false, notes: [] }; if (k.voice) { t.vowel = 'a'; t.ens = 3; } song().tracks.push(t); S.sel = song().tracks.length - 1; if (!k.voice) gen.regenTrack(song(), t); commit(); rebuildAll(); };
-      trackBox.append(h('div', { class: 'tr-actions' }, add, h('button', { class: 'btn sm', title: 'An AI singer sings your lyrics on this track’s melody – solo or as a choir', onclick: () => singerDialog() }, '🎤 AI singer…'), VX.aiSinger && VX.aiSinger.hasManaged() ? h('button', { class: 'btn sm', title: 'Install, configure or remove the AI singer (Integrations tab)', onclick: () => VX.aiSinger.manage() }, '⚙ Singer settings…') : null));
+      add.onchange = () => { if (!add.value) return; const k = ins[add.value]; const t = { name: k.name, inst: k.id, vol: 0.8, pan: 0, mute: false, solo: false, notes: [] }; if (k.singer) t.singer = { lyrics: '', language: 'en', voice: '', mode: 'solo', size: 3, seed: 11 }; song().tracks.push(t); S.sel = song().tracks.length - 1; gen.regenTrack(song(), t); commit(); rebuildAll(); };
+      trackBox.append(h('div', { class: 'tr-actions' }, add, VX.aiSinger && VX.aiSinger.hasManaged() ? h('button', { class: 'btn sm', title: 'Install, configure or remove the AI singer (Integrations tab)', onclick: () => VX.aiSinger.manage() }, '⚙ Singer settings…') : null));
     }
-    /** AI singer: lyrics + a track's melody → sung audio clip(s). Solo = one part; choir = several parts (soprano…bass) built from the melody on the song's scale. */
-    async function singerDialog() {
-      const AI = VX.aiSinger; if (!AI) return say('The AI singer is not available.', true);
-      const s = song(), cand = s.tracks.map((x, i) => [i, x]).filter(([, x]) => x.notes.length && kits.INSTRUMENTS[x.inst] && kits.INSTRUMENTS[x.inst].type !== 'drum');
-      if (!cand.length) return say('Give the singer a melody first: add an instrument track and compose or draw some notes.', true);
-      const mg = await AI.ensureManaged(say); if (!mg.ok) return; say('');
-      const v = await VX.ui.form({ title: 'AI singer – solo or choir', intro: 'An AI singing voice (such as the open-source SoulX-Singer) sings your lyrics on the melody of a track and adds the result to the timeline as audio. In the desktop app it is installed and started for you (one-time download); otherwise it runs in a small singing bridge you start yourself – see tools/singing-bridge. Only the lyrics and the notes are sent, and only to the address below.',
-        fields: [{ key: 'mode', label: 'Singers', type: 'select', value: 'solo', options: [['solo', 'Solo – one singer'], ['choir', 'Choir – several parts in harmony']] },
-          { key: 'size', label: 'Choir size (choir only)', type: 'select', value: '4', options: AI.CHOIRS },
-          { key: 'track', label: 'Melody from track', type: 'select', value: String(cand.some(([i]) => i === S.sel) ? S.sel : cand[0][0]), options: cand.map(([i, x]) => [String(i), x.name]) },
-          { key: 'lyrics', label: 'Lyrics (up to ' + AI.MAX + ' characters)', type: 'textarea', value: 'Sing with me tonight, under the open sky', required: true, hint: 'One word or syllable per note works best; the bridge decides how to spread the words.' },
-          { key: 'language', label: 'Language', type: 'select', value: 'en', options: AI.LANGS },
-          { key: 'voice', label: 'Voice (optional)', type: 'text', value: '', placeholder: 'the name of a voice your bridge offers', hint: 'Leave empty for the bridge’s default singer.' },
-          { key: 'url', label: 'Singing bridge address', type: 'text', value: mg.managed ? mg.url : AI.getUrl(), required: true, hint: 'Default ' + AI.DEFAULT_URL + ' (this computer only). Use https:// if it is on another machine.' }], submit: 'Sing' });
-      if (!v || !String(v.lyrics || '').trim()) return;
-      let base; try { base = AI.cleanUrl(v.url); } catch (e) { return say(e.message, true); }
-      AI.setUrl(base);
-      const tr = s.tracks[+v.track]; if (!tr) return say('Pick a track with a melody.', true);
-      const parts = v.mode === 'choir' ? AI.choir(+v.size) : [{ id: 'solo', name: 'Solo', steps: 0, oct: 0, pan: 0, gain: 1 }];
-      const sc = gen.SCALES[s.mode] || gen.SCALES.major, ok = [];
-      try {
-        for (let k = 0; k < parts.length; k++) {
-          const p = parts[k]; say('Singing ' + (parts.length > 1 ? p.name + ' (' + (k + 1) + ' of ' + parts.length + ')' : 'the lyrics') + '… this can take a minute');
-          const notes = parts.length > 1 ? AI.harmonise(tr.notes, p, s.key, sc, 36, 84) : tr.notes.map((n) => ({ t: n.t, d: n.d, m: n.m }));
-          const r = await AI.sing({ url: base, lyrics: v.lyrics, language: v.language, voice: v.voice, bpm: s.bpm, part: p.id, seed: 11 + k * 7, notes });
-          ok.push([p, r]);
-        }
-      } catch (e) { return say(e && e.message ? e.message : 'The singer could not finish.', true); }
-      for (let k = 0; k < ok.length; k++) { const [p, r] = ok[k]; await addClip((parts.length > 1 ? p.name : 'Singer') + ' – ' + String(v.lyrics).trim().slice(0, 18), r.data, { start: +(Math.min(...tr.notes.map((n) => n.t)) * spb() + k * 0.012).toFixed(3), gain: p.gain * (parts.length > 1 ? 0.8 : 1), lane: k % 3 }); }
-      say(parts.length > 1 ? 'The choir was added to the timeline.' : 'The singer was added to the timeline.');
-    }
-
     /* ---------------- piano roll ---------------- */
     const scroll = h('div', { class: 'daw-scroll', tabindex: 0, role: 'application', 'aria-label': 'Note editor. Click to add a note, drag to move, drag the right edge to change length, Delete removes, arrow keys nudge.' }), sizer = h('div', { class: 'daw-sizer' }), rollCv = h('canvas', { class: 'daw-roll' });
     const rulerCv = h('canvas', { class: 'daw-ruler', title: 'Click to move the play position' }), keysCv = h('canvas', { class: 'daw-keys' }), velCv = h('canvas', { class: 'daw-vel', title: 'Velocity (drag a bar)' }), clipCv = h('canvas', { class: 'daw-cliplane' });
@@ -271,7 +244,7 @@
 
     /* ---------------- bottom: save / export ---------------- */
     const sz = h('b', {}, ''); const sizeNote = () => { sz.textContent = env.sizeNote(song()); };
-    const download = async () => { try { say('Rendering the WAV file…'); const q = QUALITY[S.quality], b = await gen.renderSong(song(), { sampleRate: q.sampleRate, mono: q.mono, loop: false }); const blob = await (await fetch(gen.toWavDataURL(b))).blob(); const where = await VX.saveFile((S.name || 'song') + '.wav', blob, { label: 'WAV audio' }); say(where ? 'Exported to ' + where : ''); if (!where) say(''); } catch (e) { say('Could not export: ' + (e && e.message || 'error'), true); } };
+    const download = async () => { try { say('Rendering the WAV file…'); const q = QUALITY[S.quality]; renderBar.value = 0; renderEl.hidden = false; let b; try { b = await compile({ sampleRate: q.sampleRate, mono: q.mono, loop: false }); } finally { renderEl.hidden = true; } drawTracks(); const blob = await (await fetch(gen.toWavDataURL(b))).blob(); const where = await VX.saveFile((S.name || 'song') + '.wav', blob, { label: 'WAV audio' }); say(where ? 'Exported to ' + where : ''); if (!where) say(''); } catch (e) { say('Could not export: ' + (e && e.message || 'error'), true); } };
     const kitSel = h('select', { 'aria-label': 'Genre kit' }, gen.GENRES.map((g) => h('option', { value: g, selected: g === song().genre }, kits.KITS[g].name)));
     const bottom = h('div', { class: 'daw-bottom' },
       h('label', { class: 'daw-f' }, 'Song', h('input', { value: S.name, 'aria-label': 'Song name', oninput: (e) => { S.name = e.target.value; } })),

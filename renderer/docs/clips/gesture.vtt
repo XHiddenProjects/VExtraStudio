@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.510
+Block: Gesture
+
+2
+00:00:02.510 --> 00:00:07.330
+Add the “Gesture” block
+
+3
+00:00:07.330 --> 00:00:12.789
+Add the “Position” block
+
+4
+00:00:12.789 --> 00:00:13.996
+Set “Mode” to add
+
+5
+00:00:13.996 --> 00:00:15.426
+Set “X” to -160
+
+6
+00:00:15.426 --> 00:00:16.836
+Set “Transition time (s, 0 = instant)” to 0.3
+
+7
+00:00:16.836 --> 00:00:19.107
+Connect the blocks
+
+8
+00:00:19.107 --> 00:00:54.955
+Now press Play and try it

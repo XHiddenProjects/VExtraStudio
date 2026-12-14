@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.508
+Block: Physics (World)
+
+2
+00:00:02.508 --> 00:00:07.443
+Add the “Keyboard” block
+
+3
+00:00:07.443 --> 00:00:12.713
+Add the “Physics (World)” block
+
+4
+00:00:12.713 --> 00:00:13.649
+Set “Gravity Y (2D: down is +, 3D: up is +)” to 900
+
+5
+00:00:13.649 --> 00:00:16.922
+Connect the blocks
+
+6
+00:00:16.922 --> 00:00:53.648
+Now press Play and try it

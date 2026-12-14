@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.709 --> 00:00:02.521
+Block: Router
+
+2
+00:00:02.521 --> 00:00:07.872
+Add the “Router” block
+
+3
+00:00:07.872 --> 00:00:09.277
+Set “Mode” to roundRobin
+
+4
+00:00:09.277 --> 00:00:13.609
+Add the “Keyboard” block
+
+5
+00:00:13.609 --> 00:00:15.981
+Connect the blocks
+
+6
+00:00:15.981 --> 00:00:20.524
+Add the “Colors” block
+
+7
+00:00:20.524 --> 00:00:21.425
+Set “Colour” to #ff4d6d
+
+8
+00:00:21.425 --> 00:00:23.501
+Connect the blocks
+
+9
+00:00:23.501 --> 00:00:28.101
+Add the “Colors” block
+
+10
+00:00:28.101 --> 00:00:28.828
+Set “Colour” to #ffd23f
+
+11
+00:00:28.828 --> 00:00:30.949
+Connect the blocks
+
+12
+00:00:30.949 --> 00:00:35.737
+Add the “Colors” block
+
+13
+00:00:35.737 --> 00:00:36.689
+Set “Colour” to #4cc38a
+
+14
+00:00:36.689 --> 00:00:39.746
+Connect the blocks
+
+15
+00:00:39.746 --> 00:01:16.491
+Now press Play and try it

@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.513
+Block: Text Sanitize
+
+2
+00:00:02.513 --> 00:00:07.764
+Add the “Keyboard” block
+
+3
+00:00:07.764 --> 00:00:13.692
+Add the “Text” block
+
+4
+00:00:13.692 --> 00:00:16.590
+Set “Text” to   <b>Hi</b>    there  
+
+5
+00:00:16.590 --> 00:00:18.923
+Connect the blocks
+
+6
+00:00:18.923 --> 00:00:23.588
+Add the “Text Sanitize” block
+
+7
+00:00:23.588 --> 00:00:25.742
+Connect the blocks
+
+8
+00:00:25.742 --> 00:00:27.576
+Add a counter and a burst effect
+
+9
+00:00:27.576 --> 00:01:03.890
+Now press Play and try it

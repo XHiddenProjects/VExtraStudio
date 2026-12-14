@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.523
+Block: Restart Game
+
+2
+00:00:02.523 --> 00:00:06.889
+Add the “Once” block
+
+3
+00:00:06.889 --> 00:00:11.832
+Add the “Velocity” block
+
+4
+00:00:11.832 --> 00:00:13.111
+Set “X” to 120
+
+5
+00:00:13.111 --> 00:00:13.914
+Set “Y” to 0
+
+6
+00:00:13.914 --> 00:00:16.119
+Connect the blocks
+
+7
+00:00:16.119 --> 00:00:20.397
+Add the “Keyboard” block
+
+8
+00:00:20.397 --> 00:00:24.858
+Add the “Restart Game” block
+
+9
+00:00:24.858 --> 00:00:27.747
+Connect the blocks
+
+10
+00:00:27.747 --> 00:01:05.095
+Now press Play and try it

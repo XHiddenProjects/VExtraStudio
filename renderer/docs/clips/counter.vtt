@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.513
+Block: Counter
+
+2
+00:00:02.513 --> 00:00:05.672
+Add the “Keyboard” block
+
+3
+00:00:05.672 --> 00:00:08.902
+Add the “Counter” block
+
+4
+00:00:08.902 --> 00:00:09.552
+Set “Target (optional)” to 3
+
+5
+00:00:09.552 --> 00:00:11.038
+Connect the blocks
+
+6
+00:00:11.038 --> 00:00:14.149
+Add the “Colors” block
+
+7
+00:00:14.149 --> 00:00:14.663
+Set “Colour” to #4cc38a
+
+8
+00:00:14.663 --> 00:00:16.094
+Connect the blocks
+
+9
+00:00:16.094 --> 00:00:17.913
+Add a counter and a burst effect
+
+10
+00:00:17.913 --> 00:00:54.257
+Now press Play and try it

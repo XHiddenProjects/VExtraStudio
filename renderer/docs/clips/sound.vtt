@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.512
+Block: Sound
+
+2
+00:00:02.512 --> 00:00:07.212
+Add the “Keyboard” block
+
+3
+00:00:07.212 --> 00:00:12.115
+Add the “Sound” block
+
+4
+00:00:12.115 --> 00:00:13.264
+Set “Sound” to snd_demo
+
+5
+00:00:13.264 --> 00:00:43.559
+Connect the blocks
+
+6
+00:00:43.559 --> 00:00:48.166
+Add the “Keyboard” block
+
+7
+00:00:48.166 --> 00:00:50.008
+Add a counter and a burst effect
+
+8
+00:00:50.008 --> 00:01:27.119
+Now press Play and try it

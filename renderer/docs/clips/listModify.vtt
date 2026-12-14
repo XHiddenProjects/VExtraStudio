@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.511
+Block: List Modify
+
+2
+00:00:02.511 --> 00:00:05.669
+Add the “Keyboard” block
+
+3
+00:00:05.669 --> 00:00:08.994
+Add the “Text” block
+
+4
+00:00:08.994 --> 00:00:09.818
+Set “Text” to kiwi
+
+5
+00:00:09.818 --> 00:00:11.178
+Connect the blocks
+
+6
+00:00:11.178 --> 00:00:14.799
+Add the “List Modify” block
+
+7
+00:00:14.799 --> 00:00:15.695
+Set “List name” to fruit
+
+8
+00:00:15.695 --> 00:00:17.090
+Connect the blocks
+
+9
+00:00:17.090 --> 00:00:18.906
+Add a counter and a burst effect
+
+10
+00:00:18.906 --> 00:00:55.820
+Now press Play and try it

@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.714 --> 00:00:02.527
+Block: To Number
+
+2
+00:00:02.527 --> 00:00:07.575
+Add the “Keyboard” block
+
+3
+00:00:07.575 --> 00:00:12.640
+Add the “Text” block
+
+4
+00:00:12.640 --> 00:00:14.237
+Set “Text” to 42 coins
+
+5
+00:00:14.237 --> 00:00:16.507
+Connect the blocks
+
+6
+00:00:16.507 --> 00:00:20.903
+Add the “To Number” block
+
+7
+00:00:20.903 --> 00:00:23.190
+Connect the blocks
+
+8
+00:00:23.190 --> 00:00:25.012
+Add a counter and a burst effect
+
+9
+00:00:25.012 --> 00:01:01.395
+Now press Play and try it

@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.718 --> 00:00:02.543
+Block: Position
+
+2
+00:00:02.543 --> 00:00:07.309
+Add the “Keyboard” block
+
+3
+00:00:07.309 --> 00:00:12.954
+Add the “Position” block
+
+4
+00:00:12.954 --> 00:00:14.054
+Set “Mode” to add
+
+5
+00:00:14.054 --> 00:00:15.249
+Set “X” to 200
+
+6
+00:00:15.249 --> 00:00:16.185
+Set “Y” to 0
+
+7
+00:00:16.185 --> 00:00:17.360
+Set “Transition time (s, 0 = instant)” to 0.6
+
+8
+00:00:17.360 --> 00:00:20.359
+Connect the blocks
+
+9
+00:00:20.359 --> 00:00:56.789
+Now press Play and try it

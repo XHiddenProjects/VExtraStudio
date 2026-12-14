@@ -26,8 +26,8 @@
   };
   const ROLE = { strings: 'chord', pad: 'chord', warmpad: 'chord', supersaw: 'chord', choir: 'chord', piano: 'chord', epiano: 'chord', acguitar: 'chord', cleanguitar: 'chord', distguitar: 'chord', drone: 'drone',
     rockbass: 'bass', synthbass: 'bass', subbass: 'bass', upright: 'bass', triangle8: 'bass', pluck: 'arp', pulse25: 'arp', harp: 'arp', pizzicato: 'arp', vibes: 'arp', fmbell: 'arp', whisper: 'fx', vinyl: 'fx',
-    synthlead: 'lead', flute: 'lead', clarinet: 'lead', sax: 'lead', fiddle: 'lead', whistle: 'lead', pulse50: 'lead', pulse12: 'lead', brass: 'lead', timpani: 'perc', v_soprano: 'lead', v_mezzo: 'part', v_contralto: 'part', v_countertenor: 'part', v_tenor: 'part', v_baritone: 'part', v_bass: 'part' };
-  const PART = { v_mezzo: 0, v_contralto: 1, v_countertenor: 2, v_tenor: 0, v_baritone: 1, v_bass: 0 };
+    synthlead: 'lead', flute: 'lead', clarinet: 'lead', sax: 'lead', fiddle: 'lead', whistle: 'lead', pulse50: 'lead', pulse12: 'lead', brass: 'lead', timpani: 'perc', singer: 'lead' };
+  const PART = {};
   const roleOf = (inst) => (/^drums-/.test(inst) ? 'drums' : ROLE[inst] || 'lead');
   const rng32 = (a) => { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -107,7 +107,13 @@
   async function decodeClip(ctx, data) { if (clipCache.has(data)) return clipCache.get(data); const bin = atob(data.split(',')[1] || ''), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); const b = await ctx.decodeAudioData(u.buffer.slice(0)); clipCache.set(data, b); return b; }
 
   /** Renders the song (all non-muted tracks + audio clips) to an AudioBuffer. loop:true folds the reverb tail onto the start so the result loops without a click. */
+  /** old songs used synthetic vowel-choir instruments (v_*); they become a real AI-singer track (silent until lyrics are added) */
+  function migrate(song) {
+    for (const t of song.tracks || []) { if (/^v_/.test(t.inst || '')) { t.inst = 'singer'; t.singer = { lyrics: '', language: 'en', voice: '', mode: (t.ens || 3) > 1 ? 'choir' : 'solo', size: Math.max(2, Math.min(4, t.ens || 3)), seed: 11 }; } delete t.vowel; delete t.ens; }
+    return song;
+  }
   async function renderSong(song, opts) {
+    migrate(song);
     opts = opts || {}; const rate = opts.sampleRate || 44100, ch = opts.mono ? 1 : 2, len = lengthSec(song), reverb = song.fx && song.fx.reverb && song.fx.reverb.wet > 0 && song.fx.reverb.time > 0 ? song.fx.reverb : null;
     const tail = opts.loop === false ? 0 : Math.min(6, (reverb ? reverb.time : 0) + 1.2), total = Math.ceil((len + tail) * rate);
     const ctx = new OfflineAudioContext(2, total, rate); K.seed(ctx, song.seed || 1);
@@ -118,8 +124,17 @@
     const anySolo = song.tracks.some((t) => t.solo), spb = secPerBeat(song);
     for (const tr of song.tracks) {
       if (tr.mute || (anySolo && !tr.solo)) continue; const g = ctx.createGain(); g.gain.value = tr.vol == null ? 0.8 : tr.vol; let node = g; if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = clamp(tr.pan || 0, -1, 1); g.connect(p); node = p; } node.connect(master);
-      const sorted = tr.notes;
-      for (let ni = 0; ni < sorted.length; ni++) { const n = sorted[ni]; const t = n.t * spb; if (t >= len) continue; K.play(tr.inst, ctx, g, t, n.d * spb, n.m, n.v, K.INSTRUMENTS[tr.inst] && K.INSTRUMENTS[tr.inst].voice ? { track: tr } : undefined); }
+      const sorted = tr.singer ? [] : tr.notes;
+      if (tr.singer && Array.isArray(tr.singer.sung) && tr.singer.key === singerKey(song, tr)) {
+        for (const sp of tr.singer.sung) {
+          let b; try { b = await decodeClip(ctx, sp.data); } catch { continue; }
+          const src = ctx.createBufferSource(); src.buffer = b; const sg = ctx.createGain(); sg.gain.value = sp.gain == null ? 1 : sp.gain; let nd = sg;
+          if (ctx.createStereoPanner) { const pp = ctx.createStereoPanner(); pp.pan.value = clamp(sp.pan || 0, -1, 1); sg.connect(pp); nd = pp; }
+          src.connect(sg); nd.connect(g); src.start(Math.max(0, sp.start || 0));
+        }
+      }
+      for (let ni = 0; ni < sorted.length; ni++) {
+        if (ni && ni % 300 === 0) await new Promise((r) => setTimeout(r, 0)); const n = sorted[ni]; const t = n.t * spb; if (t >= len) continue; K.play(tr.inst, ctx, g, t, n.d * spb, n.m, n.v, K.INSTRUMENTS[tr.inst] && K.INSTRUMENTS[tr.inst].voice ? { track: tr } : undefined); }
     }
     for (const c of song.clips || []) {
       if (!c.data || c.mute) continue; let b; try { b = await decodeClip(ctx, c.data); } catch { continue; }
@@ -133,6 +148,46 @@
     return res;
   }
 
+
+  /** a short fingerprint of everything that changes what a singer track sings; sung audio is only reused while it matches */
+  function singerKey(song, tr) {
+    const sg = tr.singer || {}, o = [sg.lyrics || '', sg.language || 'en', sg.voice || '', sg.mode || 'solo', sg.size || 1, sg.seed || 11, song.bpm, song.key, song.mode, tr.notes.map((n) => [Math.round(n.t * 1000), Math.round(n.d * 1000), n.m].join(',')).join(';')].join('|');
+    let h1 = 5381, h2 = 52711; for (let i = 0; i < o.length; i++) { const c = o.charCodeAt(i); h1 = ((h1 << 5) + h1 + c) | 0; h2 = ((h2 << 5) ^ h2 ^ c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + o.length;
+  }
+  const hasSingerWork = (tr) => !!(tr.singer && String(tr.singer.lyrics || '').trim() && tr.notes && tr.notes.length && !tr.mute);
+  /** the singer tracks that still need to be sung (their audio is missing or out of date) */
+  function pendingSingers(song) { const anySolo = song.tracks.some((t) => t.solo); return song.tracks.filter((t) => hasSingerWork(t) && (!anySolo || t.solo) && !(Array.isArray(t.singer.sung) && t.singer.key === singerKey(song, t))); }
+  /** Compiles the song: first every AI-singer track is sung (only when its lyrics or melody changed), then everything – built-in instruments and singer parts – is mixed into one AudioBuffer.
+      opts.onProgress({ frac 0..1, label }) reports one combined progress; opts.warn(msg) is told about a singer that could not be used (the song is still rendered without it). */
+  async function compileSong(song, opts) {
+    opts = opts || {}; const prog = typeof opts.onProgress === 'function' ? opts.onProgress : () => {}, warn = typeof opts.warn === 'function' ? opts.warn : () => {};
+    const AI = (typeof VX !== 'undefined' && VX.aiSinger) || null, todo = pendingSingers(song);
+    let units = 0; const plan = todo.map((t) => { const n = t.singer.mode === 'choir' && AI ? AI.choir(t.singer.size || 3).length : 1; units += n; return n; });
+    const total = units + (units ? Math.max(1, units * 0.35) : 1); let done = 0;
+    const tick = (label) => prog({ frac: Math.min(0.99, done / total), label });
+    if (todo.length) {
+      if (!AI) { for (const t of todo) warn('The AI singer is not available, so “' + t.name + '” was left out.'); }
+      else {
+        let url = null; try { url = await AI.resolveUrl(opts.say); } catch (e) { url = null; warn(e && e.message ? e.message : 'The AI singer could not be started.'); }
+        for (let ti = 0; ti < todo.length; ti++) {
+          const t = todo[ti], sg = t.singer; if (!url) { done += plan[ti]; continue; }
+          const parts = sg.mode === 'choir' ? AI.choir(sg.size || 3) : [{ id: 'solo', name: 'Solo', steps: 0, oct: 0, pan: 0, gain: 1 }], sc = SCALES[song.mode] || SCALES.major, sung = [];
+          try {
+            for (let k = 0; k < parts.length; k++) {
+              const p = parts[k]; tick('AI singer – ' + t.name + (parts.length > 1 ? ': ' + p.name + ' (' + (k + 1) + ' of ' + parts.length + ')' : '') + '…'); await new Promise((r) => setTimeout(r, 0));
+              const notes = parts.length > 1 ? AI.harmonise(t.notes, p, song.key, sc, 36, 84) : t.notes.map((n) => ({ t: n.t, d: n.d, m: n.m }));
+              const r = await AI.sing({ url, lyrics: sg.lyrics, language: sg.language || 'en', voice: sg.voice || '', bpm: song.bpm, part: p.id, seed: (sg.seed || 11) + k * 7, notes });
+              sung.push({ part: p.id, data: r.data, start: +(r.first + k * 0.012).toFixed(3), gain: p.gain * (parts.length > 1 ? 0.8 : 1), pan: p.pan || 0 }); done++;
+            }
+            sg.sung = sung; sg.key = singerKey(song, t);
+          } catch (e) { warn('“' + t.name + '” could not be sung: ' + (e && e.message ? e.message : 'unknown error')); done += parts.length - sung.length; }
+        }
+      }
+    }
+    prog({ frac: Math.min(0.99, done / total), label: 'Mixing the instruments' + (units ? ' and the singer' : '') + '…' }); await new Promise((r) => setTimeout(r, 0));
+    const buf = await renderSong(song, opts); prog({ frac: 1, label: 'Done' }); return buf;
+  }
+
   /** 16-bit PCM WAV of an AudioBuffer → data: URL (small / standard / high via opts of renderSong) */
   function toWavDataURL(buf) {
     const ch = buf.numberOfChannels, n = buf.length, rate = buf.sampleRate, data = new DataView(new ArrayBuffer(44 + n * ch * 2)); const w = (o, s) => { for (let i = 0; i < s.length; i++) data.setUint8(o + i, s.charCodeAt(i)); };
@@ -140,7 +195,7 @@
     const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c)); let o = 44; for (let i = 0; i < n; i++) for (let c = 0; c < ch; c++) { const v = clamp(chans[c][i], -1, 1); data.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2; }
     const bytes = new Uint8Array(data.buffer); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return 'data:audio/wav;base64,' + btoa(bin);
   }
-  const api = { SCALES, GENRES: Object.keys(G), PROFILES: G, MODES, SCALES, roleOf, compose, regenTrack, renderSong, toWavDataURL, lengthSec, decodeClip };
+  const api = { SCALES, GENRES: Object.keys(G), PROFILES: G, MODES, SCALES, roleOf, compose, regenTrack, renderSong, compileSong, migrate, pendingSingers, singerKey, toWavDataURL, lengthSec, decodeClip };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.VXMusicGen = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

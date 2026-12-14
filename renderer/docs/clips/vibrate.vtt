@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.515
+Block: Vibrate
+
+2
+00:00:02.515 --> 00:00:07.218
+Add the “Keyboard” block
+
+3
+00:00:07.218 --> 00:00:11.145
+Add the “Vibrate” block
+
+4
+00:00:11.145 --> 00:00:13.833
+Connect the blocks
+
+5
+00:00:13.833 --> 00:00:15.657
+Add a counter and a burst effect
+
+6
+00:00:15.657 --> 00:00:52.004
+Now press Play and try it

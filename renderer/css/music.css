@@ -34,3 +34,5 @@
 .daw-top .chk, .daw-bottom .chk { display: inline-flex; flex-direction: row; align-items: center; gap: 4px; margin: 0; white-space: nowrap; } .daw-top { gap: 6px 14px; } .daw-grp { flex-wrap: nowrap; } .daw-top .daw-grp:nth-child(2) { flex-wrap: wrap; }
 .tr-mix label { flex: 1 1 0; min-width: 0; } .tr-mix input[type=range] { width: 100%; min-width: 0; flex: 1 1 0; }
 .mus-opts .chk { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; margin: 0; } .dflt-seg { width: fit-content; max-width: 100%; }
+.daw-render progress { width: 120px; height: 8px; vertical-align: middle; margin-left: 6px; accent-color: var(--accent, #6c8cff); }
+.tr-singer { display: grid; gap: 4px; width: 100%; } .tr-singer textarea { width: 100%; resize: vertical; min-height: 40px; font: inherit; font-size: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; box-sizing: border-box; } .tr-singer .tr-hint { color: var(--muted); }

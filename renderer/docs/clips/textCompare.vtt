@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.516
+Block: Text Compare
+
+2
+00:00:02.516 --> 00:00:07.663
+Add the “Keyboard” block
+
+3
+00:00:07.663 --> 00:00:13.040
+Add the “Text” block
+
+4
+00:00:13.040 --> 00:00:15.161
+Set “Text” to Hello World
+
+5
+00:00:15.161 --> 00:00:17.782
+Connect the blocks
+
+6
+00:00:17.782 --> 00:00:23.625
+Add the “Text Compare” block
+
+7
+00:00:23.625 --> 00:00:24.586
+Set “Test” to contains
+
+8
+00:00:24.586 --> 00:00:26.270
+Set “Compare with” to World
+
+9
+00:00:26.270 --> 00:00:28.655
+Connect the blocks
+
+10
+00:00:28.655 --> 00:00:30.497
+Add a counter and a burst effect
+
+11
+00:00:30.497 --> 00:01:07.010
+Now press Play and try it

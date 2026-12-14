@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.514
+Block: Filter
+
+2
+00:00:02.514 --> 00:00:07.392
+Add the “Keyboard” block
+
+3
+00:00:07.392 --> 00:00:12.679
+Add the “Random” block
+
+4
+00:00:12.679 --> 00:00:13.824
+Set “Max” to 100
+
+5
+00:00:13.824 --> 00:00:14.428
+Set “Whole numbers only” to true
+
+6
+00:00:14.428 --> 00:00:16.733
+Connect the blocks
+
+7
+00:00:16.733 --> 00:00:21.274
+Add the “Filter” block
+
+8
+00:00:21.274 --> 00:00:22.274
+Set “Value” to 50
+
+9
+00:00:22.274 --> 00:00:24.220
+Connect the blocks
+
+10
+00:00:24.220 --> 00:00:26.062
+Add a counter and a burst effect
+
+11
+00:00:26.062 --> 00:01:03.589
+Now press Play and try it

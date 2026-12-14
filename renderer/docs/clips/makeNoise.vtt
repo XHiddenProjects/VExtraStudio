@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.517
+Block: Make Noise
+
+2
+00:00:02.517 --> 00:00:08.371
+Add the “Keyboard” block
+
+3
+00:00:08.371 --> 00:00:09.962
+Set “Key” to m
+
+4
+00:00:09.962 --> 00:00:16.388
+Add the “Make Noise” block
+
+5
+00:00:16.388 --> 00:00:17.858
+Set “Range (units)” to 900
+
+6
+00:00:17.858 --> 00:00:21.354
+Connect the blocks
+
+7
+00:00:21.354 --> 00:00:59.050
+Now press Play and try it

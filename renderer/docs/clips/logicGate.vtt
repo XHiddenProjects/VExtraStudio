@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.703 --> 00:00:02.511
+Block: Logic Gate
+
+2
+00:00:02.511 --> 00:00:07.301
+Add the “Logic Gate” block
+
+3
+00:00:07.301 --> 00:00:12.589
+Add the “Keyboard” block
+
+4
+00:00:12.589 --> 00:00:13.883
+Set “Key” to a
+
+5
+00:00:13.883 --> 00:00:18.006
+Add the “Number” block
+
+6
+00:00:18.006 --> 00:00:20.233
+Connect the blocks
+
+7
+00:00:20.233 --> 00:00:22.681
+Connect the blocks
+
+8
+00:00:22.681 --> 00:00:28.304
+Add the “Keyboard” block
+
+9
+00:00:28.304 --> 00:00:29.717
+Set “Key” to b
+
+10
+00:00:29.717 --> 00:00:34.207
+Add the “Number” block
+
+11
+00:00:34.207 --> 00:00:36.497
+Connect the blocks
+
+12
+00:00:36.497 --> 00:00:38.836
+Connect the blocks
+
+13
+00:00:38.836 --> 00:00:40.669
+Add a counter and a burst effect
+
+14
+00:00:40.669 --> 00:01:16.540
+Now press Play and try it

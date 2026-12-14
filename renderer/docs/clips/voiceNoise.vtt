@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.511
+Block: Voice Noise
+
+2
+00:00:02.511 --> 00:00:06.519
+Add the “Voice Noise” block
+
+3
+00:00:06.519 --> 00:00:07.735
+Set “Loudest range (units)” to 900
+
+4
+00:00:07.735 --> 00:00:09.561
+Add a counter and a burst effect
+
+5
+00:00:09.561 --> 00:00:46.519
+Now press Play and try it

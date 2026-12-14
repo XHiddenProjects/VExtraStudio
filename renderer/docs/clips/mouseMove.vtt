@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.510
+Block: Mouse Move
+
+2
+00:00:02.510 --> 00:00:07.626
+Add the “Mouse Move” block
+
+3
+00:00:07.626 --> 00:00:13.168
+Add the “Position” block
+
+4
+00:00:13.168 --> 00:00:14.322
+Set “Values come from” to signalXY
+
+5
+00:00:14.322 --> 00:00:17.619
+Connect the blocks
+
+6
+00:00:17.619 --> 00:00:54.180
+Now press Play and try it

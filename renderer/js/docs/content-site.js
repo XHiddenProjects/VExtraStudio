@@ -93,7 +93,7 @@ A browser or app game runs on the *player's* device, so a determined cheater can
 | Check | Catches |
 |---|---|
 | **Speed / time manipulation** | tools that speed up or slow down the game clock |
-| **Variable limits** | your own rules, one per line: \`variable | min | max | most it may rise per second\` – for example \`score | | 100000 | 500\` |
+| **Variable limits** | your own rules, one per line: \`variable \\| min \\| max \\| most it may rise per second\` – for example \`score \\| \\| 100000 \\| 500\` |
 | **Outside edits** | a variable changed by something that is not part of your game (browser console, injected script) |
 | **Automated input** | scripts that press keys or click, impossible inputs per second |
 | **Developer tools open** | window-size heuristic, off by default |

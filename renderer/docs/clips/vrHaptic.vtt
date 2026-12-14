@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.517
+Block: VR Haptics
+
+2
+00:00:02.517 --> 00:00:07.747
+Add the “VR Mode” block
+
+3
+00:00:07.747 --> 00:00:09.026
+Set “Use” to stereo
+
+4
+00:00:09.026 --> 00:00:14.214
+Add the “Keyboard” block
+
+5
+00:00:14.214 --> 00:00:19.770
+Add the “VR Haptics” block
+
+6
+00:00:19.770 --> 00:00:21.000
+Set “Hand” to both
+
+7
+00:00:21.000 --> 00:00:23.297
+Connect the blocks
+
+8
+00:00:23.297 --> 00:00:25.118
+Add a counter and a burst effect
+
+9
+00:00:25.118 --> 00:01:06.635
+Now press Play and try it

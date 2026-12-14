@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.513
+Block: Spawn
+
+2
+00:00:02.513 --> 00:00:06.908
+Add the “Keyboard” block
+
+3
+00:00:06.908 --> 00:00:11.981
+Add the “Spawn” block
+
+4
+00:00:11.981 --> 00:00:13.013
+Set “Object to spawn” to Coin
+
+5
+00:00:13.013 --> 00:00:14.016
+Set “Random X ±” to 40
+
+6
+00:00:14.016 --> 00:00:15.004
+Set “Lifetime (s, 0 = forever)” to 2
+
+7
+00:00:15.004 --> 00:00:16.098
+Set “Launch speed (along direction)” to 220
+
+8
+00:00:16.098 --> 00:00:16.885
+Set “Launch direction” to up
+
+9
+00:00:16.885 --> 00:00:19.789
+Connect the blocks
+
+10
+00:00:19.789 --> 00:00:56.642
+Now press Play and try it

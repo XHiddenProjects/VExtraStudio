@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.709 --> 00:00:02.520
+Block: Color Tracker
+
+2
+00:00:02.520 --> 00:00:07.863
+Add the “Color Tracker” block
+
+3
+00:00:07.863 --> 00:00:08.592
+Set “Colour to follow” to #ffee00
+
+4
+00:00:08.592 --> 00:00:09.805
+Set “Colour tolerance (°)” to 40
+
+5
+00:00:09.805 --> 00:00:11.628
+Add a counter and a burst effect
+
+6
+00:00:11.628 --> 00:00:48.899
+Now press Play and try it

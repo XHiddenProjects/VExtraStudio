@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.512
+Block: In View
+
+2
+00:00:02.512 --> 00:00:05.626
+Add the “Once” block
+
+3
+00:00:05.626 --> 00:00:09.682
+Add the “Velocity” block
+
+4
+00:00:09.682 --> 00:00:11.159
+Set “X” to 330
+
+5
+00:00:11.159 --> 00:00:11.810
+Set “Y” to 0
+
+6
+00:00:11.810 --> 00:00:13.594
+Connect the blocks
+
+7
+00:00:13.594 --> 00:00:18.081
+Add the “In View” block
+
+8
+00:00:18.081 --> 00:00:19.068
+Set “When” to leave
+
+9
+00:00:19.068 --> 00:00:20.915
+Add a counter and a burst effect
+
+10
+00:00:20.915 --> 00:00:57.893
+Now press Play and try it

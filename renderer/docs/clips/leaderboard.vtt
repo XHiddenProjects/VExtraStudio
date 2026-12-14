@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.709 --> 00:00:02.517
+Block: Leaderboard
+
+2
+00:00:02.517 --> 00:00:07.563
+Add the “Keyboard” block
+
+3
+00:00:07.563 --> 00:00:12.750
+Add the “Leaderboard” block
+
+4
+00:00:12.750 --> 00:00:13.870
+Set “Score (empty = incoming number)” to 120
+
+5
+00:00:13.870 --> 00:00:14.863
+Set “Player name” to You
+
+6
+00:00:14.863 --> 00:00:16.937
+Connect the blocks
+
+7
+00:00:16.937 --> 00:00:21.616
+Add the “Keyboard” block
+
+8
+00:00:21.616 --> 00:00:23.206
+Set “Key” to l
+
+9
+00:00:23.206 --> 00:00:28.034
+Add the “Leaderboard” block
+
+10
+00:00:28.034 --> 00:00:28.770
+Set “When "in" arrives” to show
+
+11
+00:00:28.770 --> 00:00:31.938
+Connect the blocks
+
+12
+00:00:31.938 --> 00:01:08.937
+Now press Play and try it

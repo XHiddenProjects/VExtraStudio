@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.517
+Block: Voice Command
+
+2
+00:00:02.517 --> 00:00:09.217
+Add the “Voice Command” block
+
+3
+00:00:09.217 --> 00:00:10.744
+Set “Start automatically” to false
+
+4
+00:00:10.744 --> 00:00:16.023
+Add the “Keyboard” block
+
+5
+00:00:16.023 --> 00:00:21.283
+Add the “Text” block
+
+6
+00:00:21.283 --> 00:00:22.565
+Set “Text” to jump
+
+7
+00:00:22.565 --> 00:00:24.798
+Connect the blocks
+
+8
+00:00:24.798 --> 00:00:27.110
+Connect the blocks
+
+9
+00:00:27.110 --> 00:00:28.953
+Add a counter and a burst effect
+
+10
+00:00:28.953 --> 00:01:05.213
+Now press Play and try it

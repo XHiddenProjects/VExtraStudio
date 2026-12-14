@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.709 --> 00:00:02.517
+Block: Mailbox
+
+2
+00:00:02.517 --> 00:00:07.302
+Add the “Keyboard” block
+
+3
+00:00:07.302 --> 00:00:12.799
+Add the “Message” block
+
+4
+00:00:12.799 --> 00:00:13.966
+Set “Payload (empty = the incoming value)” to hi
+
+5
+00:00:13.966 --> 00:00:16.238
+Connect the blocks
+
+6
+00:00:16.238 --> 00:00:21.021
+Add the “Mailbox” block
+
+7
+00:00:21.021 --> 00:00:22.882
+Add a counter and a burst effect
+
+8
+00:00:22.882 --> 00:00:59.130
+Now press Play and try it

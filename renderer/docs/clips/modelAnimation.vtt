@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.520
+Block: Model Animation
+
+2
+00:00:02.520 --> 00:00:08.003
+Add the “Model Animation” block
+
+3
+00:00:08.003 --> 00:00:09.355
+Set “Clip name or number” to Wave
+
+4
+00:00:09.355 --> 00:00:10.705
+Set “Blend time (s)” to 0.3
+
+5
+00:00:10.705 --> 00:00:15.569
+Add the “Keyboard” block
+
+6
+00:00:15.569 --> 00:00:17.272
+Connect the blocks
+
+7
+00:00:17.272 --> 00:00:24.123
+Add the “Model Animation” block
+
+8
+00:00:24.123 --> 00:00:25.666
+Set “Clip name or number” to Nod
+
+9
+00:00:25.666 --> 00:00:27.332
+Set “Blend time (s)” to 0.3
+
+10
+00:00:27.332 --> 00:00:33.060
+Add the “Keyboard” block
+
+11
+00:00:33.060 --> 00:00:34.523
+Set “Key” to n
+
+12
+00:00:34.523 --> 00:00:37.171
+Connect the blocks
+
+13
+00:00:37.171 --> 00:00:38.998
+Add a counter and a burst effect
+
+14
+00:00:38.998 --> 00:01:20.238
+Now press Play and try it

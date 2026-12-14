@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.528
+Block: Message
+
+2
+00:00:02.528 --> 00:00:07.616
+Add the “Keyboard” block
+
+3
+00:00:07.616 --> 00:00:12.648
+Add the “Message” block
+
+4
+00:00:12.648 --> 00:00:13.584
+Set “Send to” to tag:friend
+
+5
+00:00:13.584 --> 00:00:14.576
+Set “Payload (empty = the incoming value)” to hi
+
+6
+00:00:14.576 --> 00:00:17.411
+Connect the blocks
+
+7
+00:00:17.411 --> 00:00:54.586
+Now press Play and try it

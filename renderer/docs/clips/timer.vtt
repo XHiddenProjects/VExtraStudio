@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.510
+Block: Timer
+
+2
+00:00:02.510 --> 00:00:06.391
+Add the “Timer” block
+
+3
+00:00:06.391 --> 00:00:07.634
+Set “Interval (s)” to 0.8
+
+4
+00:00:07.634 --> 00:00:09.451
+Add a counter and a burst effect
+
+5
+00:00:09.452 --> 00:00:46.563
+Now press Play and try it

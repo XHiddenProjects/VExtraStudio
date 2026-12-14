@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.530
+Block: Mouse Click
+
+2
+00:00:02.530 --> 00:00:06.907
+Add the “Mouse Click” block
+
+3
+00:00:06.907 --> 00:00:08.012
+Set “Where” to self
+
+4
+00:00:08.012 --> 00:00:09.843
+Add a counter and a burst effect
+
+5
+00:00:09.843 --> 00:00:45.949
+Now press Play and try it

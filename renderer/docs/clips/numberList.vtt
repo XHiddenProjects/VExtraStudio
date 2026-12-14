@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.526
+Block: Number List
+
+2
+00:00:02.526 --> 00:00:07.558
+Add the “Keyboard” block
+
+3
+00:00:07.558 --> 00:00:13.533
+Add the “Number List” block
+
+4
+00:00:13.533 --> 00:00:14.569
+Set “Mode” to range
+
+5
+00:00:14.569 --> 00:00:15.507
+Set “Start” to 1
+
+6
+00:00:15.507 --> 00:00:16.616
+Set “End” to 5
+
+7
+00:00:16.616 --> 00:00:19.039
+Connect the blocks
+
+8
+00:00:19.039 --> 00:00:20.874
+Add a counter and a burst effect
+
+9
+00:00:20.874 --> 00:00:57.242
+Now press Play and try it

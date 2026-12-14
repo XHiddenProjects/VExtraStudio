@@ -1,0 +1,61 @@
+WEBVTT
+
+1
+00:00:00.712 --> 00:00:02.521
+Block: Label
+
+2
+00:00:02.521 --> 00:00:08.931
+Add the “Global Variable” block
+
+3
+00:00:08.931 --> 00:00:10.403
+Set “Amount (when the signal has no number)” to 0
+
+4
+00:00:10.403 --> 00:00:15.510
+Add the “Label” block
+
+5
+00:00:15.510 --> 00:00:17.228
+Set “Label id” to score
+
+6
+00:00:17.228 --> 00:00:18.151
+Set “Anchor” to top
+
+7
+00:00:18.151 --> 00:00:19.037
+Set “X offset” to 0
+
+8
+00:00:19.037 --> 00:00:20.266
+Set “Y offset” to 20
+
+9
+00:00:20.266 --> 00:00:21.373
+Set “Size” to 40
+
+10
+00:00:21.373 --> 00:00:22.370
+Set “Colour” to #ffd23f
+
+11
+00:00:22.370 --> 00:00:26.767
+Add the “Keyboard” block
+
+12
+00:00:26.767 --> 00:00:32.398
+Add the “Global Variable” block
+
+13
+00:00:32.398 --> 00:00:33.287
+Set “Operation” to add
+
+14
+00:00:33.287 --> 00:00:36.277
+Connect the blocks
+
+15
+00:00:36.277 --> 00:01:13.428
+Now press Play and try it

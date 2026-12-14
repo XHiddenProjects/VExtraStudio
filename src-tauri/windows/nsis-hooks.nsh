@@ -19,9 +19,12 @@
   Sleep 600
 !macroend
 
-; A real uninstall (not the silent "uninstall the old version" step of an update) removes what the Integrations tab installed (AI singer, portable Blender). Nothing is installed at install time.
+; Updating NEVER removes anything of yours. A real uninstall (not the silent "uninstall the old version" step of an update) removes the AI singer and the portable Blender (and the local server data) ONLY when the
+; "Delete the application data" box of the uninstaller is ticked; unticked, your data, voices and accounts stay for the next install.
 !macro NSIS_HOOK_POSTUNINSTALL
   ${If} $UpdateMode <> 1
+  ${AndIf} $DeleteAppDataCheckboxState = 1
+    RMDir /r "$LOCALAPPDATA\studio.vextra.app\server-data"
     RMDir /r "$LOCALAPPDATA\studio.vextra.app\singer"
     RMDir /r "$LOCALAPPDATA\studio.vextra.app\blender"
   ${EndIf}

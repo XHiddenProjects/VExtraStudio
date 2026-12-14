@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.516
+Block: Pause Game
+
+2
+00:00:02.516 --> 00:00:07.887
+Add the “Spin Motor” block
+
+3
+00:00:07.887 --> 00:00:09.239
+Set “Speed (°/s)” to 120
+
+4
+00:00:09.239 --> 00:00:10.150
+Set “3D axis” to z
+
+5
+00:00:10.150 --> 00:00:15.873
+Add the “Keyboard” block
+
+6
+00:00:15.873 --> 00:00:17.311
+Set “Key” to p
+
+7
+00:00:17.311 --> 00:00:21.574
+Add the “Pause Game” block
+
+8
+00:00:21.574 --> 00:00:24.470
+Connect the blocks
+
+9
+00:00:24.470 --> 00:01:01.312
+Now press Play and try it

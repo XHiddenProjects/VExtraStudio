@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.514
+Block: Once
+
+2
+00:00:02.514 --> 00:00:06.683
+Add the “Once” block
+
+3
+00:00:06.683 --> 00:00:07.668
+Set “Delay (s)” to 0.8
+
+4
+00:00:07.668 --> 00:00:09.488
+Add a counter and a burst effect
+
+5
+00:00:09.488 --> 00:00:45.322
+Now press Play and try it

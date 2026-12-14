@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.520
+Block: Calendar
+
+2
+00:00:02.520 --> 00:00:08.116
+Add the “Calendar” block
+
+3
+00:00:08.116 --> 00:00:09.322
+Set “What "out" sends” to time
+
+4
+00:00:09.322 --> 00:00:10.614
+Set “Also send every N seconds (0 = off)” to 1
+
+5
+00:00:10.614 --> 00:00:12.434
+Add a counter and a burst effect
+
+6
+00:00:12.434 --> 00:00:48.913
+Now press Play and try it

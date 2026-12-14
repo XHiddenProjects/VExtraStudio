@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.508
+Block: Wrap
+
+2
+00:00:02.508 --> 00:00:05.573
+Add the “Keyboard” block
+
+3
+00:00:05.573 --> 00:00:08.921
+Add the “Number” block
+
+4
+00:00:08.921 --> 00:00:09.736
+Set “Value” to 370
+
+5
+00:00:09.736 --> 00:00:11.218
+Connect the blocks
+
+6
+00:00:11.218 --> 00:00:13.728
+Add the “Wrap” block
+
+7
+00:00:13.728 --> 00:00:15.324
+Connect the blocks
+
+8
+00:00:15.324 --> 00:00:17.141
+Add a counter and a burst effect
+
+9
+00:00:17.141 --> 00:00:52.487
+Now press Play and try it

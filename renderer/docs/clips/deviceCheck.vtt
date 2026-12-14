@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.518
+Block: Device Check
+
+2
+00:00:02.518 --> 00:00:07.277
+Add the “Keyboard” block
+
+3
+00:00:07.277 --> 00:00:13.247
+Add the “Device Check” block
+
+4
+00:00:13.247 --> 00:00:14.540
+Set “Check” to isDesktop
+
+5
+00:00:14.540 --> 00:00:17.093
+Connect the blocks
+
+6
+00:00:17.093 --> 00:00:22.171
+Add the “Colors” block
+
+7
+00:00:22.171 --> 00:00:22.752
+Set “Colour” to #4cc38a
+
+8
+00:00:22.752 --> 00:00:24.357
+Connect the blocks
+
+9
+00:00:24.357 --> 00:00:26.186
+Add a counter and a burst effect
+
+10
+00:00:26.186 --> 00:01:02.982
+Now press Play and try it

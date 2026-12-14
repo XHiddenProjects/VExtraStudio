@@ -1,0 +1,69 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.518
+Block: Game Save
+
+2
+00:00:02.518 --> 00:00:08.222
+Add the “Keyboard” block
+
+3
+00:00:08.222 --> 00:00:10.545
+Set “Key” to arrowright
+
+4
+00:00:10.545 --> 00:00:16.201
+Add the “Position” block
+
+5
+00:00:16.201 --> 00:00:17.397
+Set “Mode” to add
+
+6
+00:00:17.397 --> 00:00:18.673
+Set “X” to 120
+
+7
+00:00:18.673 --> 00:00:19.831
+Set “Y” to 0
+
+8
+00:00:19.831 --> 00:00:21.046
+Set “Transition time (s, 0 = instant)” to 0.2
+
+9
+00:00:21.046 --> 00:00:23.523
+Connect the blocks
+
+10
+00:00:23.523 --> 00:00:29.203
+Add the “Game Save” block
+
+11
+00:00:29.203 --> 00:00:34.862
+Add the “Keyboard” block
+
+12
+00:00:34.862 --> 00:00:35.919
+Set “Key” to s
+
+13
+00:00:35.919 --> 00:00:38.324
+Connect the blocks
+
+14
+00:00:38.324 --> 00:00:43.250
+Add the “Keyboard” block
+
+15
+00:00:43.250 --> 00:00:44.180
+Set “Key” to l
+
+16
+00:00:44.180 --> 00:00:47.009
+Connect the blocks
+
+17
+00:00:47.009 --> 00:01:24.109
+Now press Play and try it

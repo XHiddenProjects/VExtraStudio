@@ -1,0 +1,53 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.523
+Block: Touch Look
+
+2
+00:00:02.523 --> 00:00:07.744
+Add the “Touch Look” block
+
+3
+00:00:07.744 --> 00:00:08.527
+Set “Mode” to drag
+
+4
+00:00:08.527 --> 00:00:09.829
+Set “Show” to always
+
+5
+00:00:09.829 --> 00:00:14.903
+Add the “Expression” block
+
+6
+00:00:14.903 --> 00:00:16.503
+Set “Expression” to round(a)
+
+7
+00:00:16.503 --> 00:00:19.244
+Connect the blocks
+
+8
+00:00:19.244 --> 00:00:23.660
+Add the “Position” block
+
+9
+00:00:23.660 --> 00:00:24.584
+Set “Mode” to add
+
+10
+00:00:24.584 --> 00:00:25.743
+Set “Values come from” to signalX
+
+11
+00:00:25.743 --> 00:00:28.305
+Connect the blocks
+
+12
+00:00:28.305 --> 00:00:30.127
+Add a counter and a burst effect
+
+13
+00:00:30.127 --> 00:01:06.334
+Now press Play and try it

@@ -1,0 +1,113 @@
+WEBVTT
+
+1
+00:00:00.715 --> 00:00:02.522
+Block: List Each
+
+2
+00:00:02.522 --> 00:00:07.997
+Add the “Once” block
+
+3
+00:00:07.997 --> 00:00:09.522
+Set “Delay (s)” to 0.1
+
+4
+00:00:09.522 --> 00:00:14.261
+Add the “Text” block
+
+5
+00:00:14.261 --> 00:00:15.656
+Set “Text” to pear
+
+6
+00:00:15.656 --> 00:00:17.904
+Connect the blocks
+
+7
+00:00:17.904 --> 00:00:23.421
+Add the “List Modify” block
+
+8
+00:00:23.421 --> 00:00:25.001
+Set “List name” to fruit
+
+9
+00:00:25.001 --> 00:00:27.649
+Connect the blocks
+
+10
+00:00:27.649 --> 00:00:33.207
+Add the “Text” block
+
+11
+00:00:33.207 --> 00:00:34.777
+Set “Text” to apple
+
+12
+00:00:34.777 --> 00:00:37.304
+Connect the blocks
+
+13
+00:00:37.304 --> 00:00:43.021
+Add the “List Modify” block
+
+14
+00:00:43.021 --> 00:00:44.527
+Set “List name” to fruit
+
+15
+00:00:44.527 --> 00:00:47.052
+Connect the blocks
+
+16
+00:00:47.052 --> 00:00:52.261
+Add the “Text” block
+
+17
+00:00:52.261 --> 00:00:53.458
+Set “Text” to fig
+
+18
+00:00:53.458 --> 00:00:56.137
+Connect the blocks
+
+19
+00:00:56.137 --> 00:01:01.945
+Add the “List Modify” block
+
+20
+00:01:01.945 --> 00:01:03.488
+Set “List name” to fruit
+
+21
+00:01:03.488 --> 00:01:06.208
+Connect the blocks
+
+22
+00:01:06.208 --> 00:01:11.619
+Add the “Keyboard” block
+
+23
+00:01:11.619 --> 00:01:17.625
+Add the “List Each” block
+
+24
+00:01:17.625 --> 00:01:18.999
+Set “Interval (s, 0 = all at once)” to 0.5
+
+25
+00:01:18.999 --> 00:01:20.403
+Set “Named list (used when no list arrives)” to fruit
+
+26
+00:01:20.403 --> 00:01:23.289
+Connect the blocks
+
+27
+00:01:23.289 --> 00:01:25.124
+Add a counter and a burst effect
+
+28
+00:01:25.124 --> 00:02:02.165
+Now press Play and try it

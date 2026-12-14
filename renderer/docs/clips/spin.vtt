@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.527
+Block: Spin
+
+2
+00:00:02.527 --> 00:00:06.914
+Add the “Keyboard” block
+
+3
+00:00:06.914 --> 00:00:11.019
+Add the “Spin” block
+
+4
+00:00:11.019 --> 00:00:11.887
+Set “3D axis” to z
+
+5
+00:00:11.887 --> 00:00:14.472
+Connect the blocks
+
+6
+00:00:14.472 --> 00:00:50.743
+Now press Play and try it

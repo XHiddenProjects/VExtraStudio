@@ -707,6 +707,15 @@ fn clean_link(url: &str) -> Res<String> {
     Ok(u.to_string())
 }
 
+/// Opens the browser inspector (Elements, Console, Network, Sources …) for this window. Desktop only; the `devtools` feature keeps it available in release builds.
+#[tauri::command]
+fn open_devtools(window: tauri::WebviewWindow) -> Res<()> {
+    #[cfg(desktop)]
+    { window.open_devtools(); Ok(()) }
+    #[cfg(not(desktop))]
+    { let _ = window; Err("The inspector is only available in the desktop app.".into()) }
+}
+
 /// Opens a link in the browser you chose in Settings (Chrome, Edge, Brave, Firefox, Opera, Vivaldi, Safari) or the system default.
 /// If the chosen browser is not installed the default browser is used. Returns the browser that was used ("default" or its id).
 #[tauri::command]
@@ -2100,7 +2109,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            fs_open_folder, fs_open_file, fs_save_as, fs_pick_files, fs_read_dir, fs_read_file, fs_read_base64, fs_write_file,
+            open_devtools, fs_open_folder, fs_open_file, fs_save_as, fs_pick_files, fs_read_dir, fs_read_file, fs_read_base64, fs_write_file,
             fs_write_base64, fs_create, fs_remove, fs_rename, fs_exists, fs_mtime, fs_reveal, fs_list_files, fs_search, ext_list, ext_save,
             ext_remove, ext_import, ext_open_dir, settings_load, settings_save, secret_get, secret_set, app_info, app_clean,
             http_request, http_download, run_start, run_poll, run_cancel, term_start, term_write, term_shells, php_status, php_log, db_detect, db_cli, open_url, list_browsers, php_check, php_start, php_stop, serve_start, serve_stop, server_start, server_status, server_stop,

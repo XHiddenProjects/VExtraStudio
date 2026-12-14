@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.524
+Block: Extractor
+
+2
+00:00:02.524 --> 00:00:07.805
+Add the “Keyboard” block
+
+3
+00:00:07.805 --> 00:00:12.621
+Add the “Extractor” block
+
+4
+00:00:12.621 --> 00:00:14.847
+Connect the blocks
+
+5
+00:00:14.847 --> 00:00:16.683
+Add a counter and a burst effect
+
+6
+00:00:16.683 --> 00:00:52.906
+Now press Play and try it

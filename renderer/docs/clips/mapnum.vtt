@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.513
+Block: Map Range
+
+2
+00:00:02.513 --> 00:00:05.710
+Add the “Keyboard” block
+
+3
+00:00:05.710 --> 00:00:09.002
+Add the “Number” block
+
+4
+00:00:09.002 --> 00:00:09.673
+Set “Value” to 75
+
+5
+00:00:09.673 --> 00:00:11.133
+Connect the blocks
+
+6
+00:00:11.133 --> 00:00:14.712
+Add the “Map Range” block
+
+7
+00:00:14.712 --> 00:00:15.468
+Set “To max” to 10
+
+8
+00:00:15.468 --> 00:00:17.028
+Connect the blocks
+
+9
+00:00:17.028 --> 00:00:18.845
+Add a counter and a burst effect
+
+10
+00:00:18.845 --> 00:00:54.265
+Now press Play and try it

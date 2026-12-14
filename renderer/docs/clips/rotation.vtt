@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.539
+Block: Rotation
+
+2
+00:00:02.539 --> 00:00:07.660
+Add the “Keyboard” block
+
+3
+00:00:07.660 --> 00:00:12.562
+Add the “Rotation” block
+
+4
+00:00:12.562 --> 00:00:13.248
+Set “Mode” to add
+
+5
+00:00:13.248 --> 00:00:14.003
+Set “3D axis” to z
+
+6
+00:00:14.003 --> 00:00:15.123
+Set “Transition time (s, 0 = instant)” to 0.5
+
+7
+00:00:15.123 --> 00:00:17.835
+Connect the blocks
+
+8
+00:00:17.835 --> 00:00:54.469
+Now press Play and try it

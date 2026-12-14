@@ -17,7 +17,7 @@
   };
 
   const VXHost = {
-    version: '4.9.8',
+    version: '4.9.9',
     host: {},                 // filled in by app.js
     commands: new Map(),      // id -> {id,title,run,plugin}
     statusItems: new Map(),   // id -> {id,text,align,onClick,plugin}
@@ -108,6 +108,12 @@
           const e = def.props?.emoji;
           return VX.game.registerObjectType({ type: def.type, label: def.label, icon: def.icon, dim: '2d', category: def.category || 'Plugins', w: def.w, h: def.h, props: def.props, schema: def.schema, draw: (ctx, o) => { const t = o.props.emoji ?? e ?? '◻'; ctx.font = Math.min(o.w, o.h) * 0.78 + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, 0, 2); } }, pluginId, track, note);
         },
+      },
+      integrations: {
+        /** Make a tool usable by the AI assistant (and other plugins): register({id, name, about, actions: {doIt: {about, args, run: async (args) => 'result text'}}}). */
+        register(def) { const off = VX.integrations.hub.register(Object.assign({}, def, { plugin: pluginId })); note('integrations', def.name || def.id); track(off); return off; },
+        list: () => VX.integrations.hub.list(),
+        call: (id, action, args) => VX.integrations.hub.call(id, action, args),
       },
       game: {
         /** Add a custom logic block. `init` / `onInput` etc. must be self-contained functions (they are copied into exported games). See Docs → Plugins → Custom blocks. */

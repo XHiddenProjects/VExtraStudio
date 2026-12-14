@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.511
+Block: Collision
+
+2
+00:00:02.511 --> 00:00:05.089
+Add the “Once” block
+
+3
+00:00:05.089 --> 00:00:08.262
+Add the “Velocity” block
+
+4
+00:00:08.262 --> 00:00:08.975
+Set “X” to 260
+
+5
+00:00:08.975 --> 00:00:09.526
+Set “Y” to 0
+
+6
+00:00:09.526 --> 00:00:10.809
+Connect the blocks
+
+7
+00:00:10.809 --> 00:00:13.967
+Add the “Collision” block
+
+8
+00:00:13.967 --> 00:00:14.713
+Set “Collides with” to tag:wall
+
+9
+00:00:14.713 --> 00:00:16.532
+Add a counter and a burst effect
+
+10
+00:00:16.532 --> 00:00:52.403
+Now press Play and try it

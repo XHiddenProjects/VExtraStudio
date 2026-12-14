@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.535
+Block: VR Head
+
+2
+00:00:02.535 --> 00:00:08.570
+Add the “VR Mode” block
+
+3
+00:00:08.570 --> 00:00:09.975
+Set “Use” to stereo
+
+4
+00:00:09.975 --> 00:00:15.063
+Add the “VR Head” block
+
+5
+00:00:15.063 --> 00:00:16.882
+Add a counter and a burst effect
+
+6
+00:00:16.882 --> 00:00:58.755
+Now press Play and try it

@@ -1,0 +1,45 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.515
+Block: Ray Cast
+
+2
+00:00:02.515 --> 00:00:07.592
+Add the “Keyboard” block
+
+3
+00:00:07.592 --> 00:00:13.511
+Add the “Ray Cast” block
+
+4
+00:00:13.511 --> 00:00:14.632
+Set “Direction” to right
+
+5
+00:00:14.632 --> 00:00:15.932
+Set “Max distance” to 600
+
+6
+00:00:15.932 --> 00:00:18.707
+Connect the blocks
+
+7
+00:00:18.707 --> 00:00:24.337
+Add the “Colors” block
+
+8
+00:00:24.337 --> 00:00:25.304
+Set “Colour” to #ffd23f
+
+9
+00:00:25.304 --> 00:00:27.468
+Connect the blocks
+
+10
+00:00:27.468 --> 00:00:29.320
+Add a counter and a burst effect
+
+11
+00:00:29.320 --> 00:01:05.513
+Now press Play and try it

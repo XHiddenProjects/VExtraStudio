@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.520
+Block: bundleOutput
+
+2
+00:00:02.520 --> 00:00:07.910
+Add the “New Bundle” block
+
+3
+00:00:07.910 --> 00:00:09.614
+Set “Name” to Double it
+
+4
+00:00:09.614 --> 00:00:10.615
+Tick the “in1” port
+
+5
+00:00:10.615 --> 00:00:11.675
+Tick the “out1” port
+
+6
+00:00:11.675 --> 00:00:16.340
+Add the “Keyboard” block
+
+7
+00:00:16.340 --> 00:00:22.091
+Add the “Number” block
+
+8
+00:00:22.091 --> 00:00:22.936
+Set “Value” to 21
+
+9
+00:00:22.936 --> 00:00:25.552
+Connect the blocks
+
+10
+00:00:25.552 --> 00:00:55.862
+Connect the blocks
+
+11
+00:00:55.862 --> 00:00:57.736
+Add a counter and a burst effect
+
+12
+00:00:57.736 --> 00:01:34.550
+Now press Play and try it

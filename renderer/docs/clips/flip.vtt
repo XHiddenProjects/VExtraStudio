@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.513
+Block: Flip
+
+2
+00:00:02.513 --> 00:00:07.267
+Add the “Keyboard” block
+
+3
+00:00:07.267 --> 00:00:12.301
+Add the “Flip” block
+
+4
+00:00:12.301 --> 00:00:13.365
+Set “Flip horizontally” to toggle
+
+5
+00:00:13.365 --> 00:00:16.625
+Connect the blocks
+
+6
+00:00:16.625 --> 00:00:54.122
+Now press Play and try it

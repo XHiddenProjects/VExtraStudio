@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.518
+Block: AR Pinch & Turn
+
+2
+00:00:02.518 --> 00:00:07.414
+Add the “AR Mode” block
+
+3
+00:00:07.414 --> 00:00:08.659
+Set “Use” to camera
+
+4
+00:00:08.659 --> 00:00:13.879
+Add the “AR Pinch & Turn” block
+
+5
+00:00:13.879 --> 00:00:15.145
+Set “Smallest scale” to 0.4
+
+6
+00:00:15.145 --> 00:00:16.213
+Set “Biggest scale” to 3
+
+7
+00:00:16.213 --> 00:00:18.036
+Add a counter and a burst effect
+
+8
+00:00:18.036 --> 00:00:59.227
+Now press Play and try it

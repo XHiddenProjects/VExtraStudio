@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.712 --> 00:00:02.519
+Block: VR Grab
+
+2
+00:00:02.519 --> 00:00:07.644
+Add the “VR Mode” block
+
+3
+00:00:07.644 --> 00:00:09.024
+Set “Use” to stereo
+
+4
+00:00:09.024 --> 00:00:13.942
+Add the “VR Grab” block
+
+5
+00:00:13.942 --> 00:00:15.360
+Set “Reach (units)” to 3
+
+6
+00:00:15.360 --> 00:00:17.178
+Add a counter and a burst effect
+
+7
+00:00:17.178 --> 00:00:58.772
+Now press Play and try it

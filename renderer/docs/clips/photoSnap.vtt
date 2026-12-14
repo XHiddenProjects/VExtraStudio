@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.515
+Block: Photo
+
+2
+00:00:02.515 --> 00:00:07.426
+Add the “Camera Feed” block
+
+3
+00:00:07.426 --> 00:00:12.262
+Add the “Keyboard” block
+
+4
+00:00:12.262 --> 00:00:16.396
+Add the “Photo” block
+
+5
+00:00:16.396 --> 00:00:46.736
+Connect the blocks
+
+6
+00:00:46.736 --> 00:00:48.593
+Add a counter and a burst effect
+
+7
+00:00:48.593 --> 00:01:25.529
+Now press Play and try it

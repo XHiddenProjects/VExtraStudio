@@ -98,7 +98,12 @@
   }
   /** opens the Integrations tab, where the singer is installed, configured and removed */
   function manage() { if (VX.integrations && VX.integrations.open) VX.integrations.open(); else if (VX.sidebar && VX.sidebar.show) VX.sidebar.show('integrations'); }
+  /** the address to sing with: starts the built-in singer on desktop (asks to install it the first time), otherwise uses the saved bridge address; throws a readable message if nothing answers */
+  async function resolveUrl(say) {
+    const say2 = typeof say === 'function' ? say : () => {}, mg = await ensureManaged(say2); if (!mg.ok) throw new Error('The AI singer is not set up.');
+    const base = cleanUrl(mg.managed ? mg.url : getUrl()); await health(base, 8000); return base;
+  }
   /** the choir parts for a count (2–4) */
   const choir = (n) => PARTS.slice(0, Math.max(2, Math.min(4, n | 0)));
-  VX.aiSinger = { DEFAULT_URL, LANGS, PARTS, CHOIRS, MAX, getUrl, setUrl, cleanUrl, health, sing, choir, ensureManaged, installWithUI, manage, hasManaged: () => !!nat(), harmonise, _t: { snap, degree, toRequest } };
+  VX.aiSinger = { DEFAULT_URL, LANGS, PARTS, CHOIRS, MAX, getUrl, setUrl, cleanUrl, health, sing, choir, ensureManaged, resolveUrl, installWithUI, manage, hasManaged: () => !!nat(), harmonise, _t: { snap, degree, toRequest } };
 })();

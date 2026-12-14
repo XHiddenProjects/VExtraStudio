@@ -1,0 +1,69 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.511
+Block: Mouse Wheel
+
+2
+00:00:02.511 --> 00:00:05.717
+Add the “Mouse Wheel” block
+
+3
+00:00:05.717 --> 00:00:06.792
+Tick the “up” port
+
+4
+00:00:06.792 --> 00:00:08.102
+Tick the “down” port
+
+5
+00:00:08.102 --> 00:00:11.279
+Add the “Size” block
+
+6
+00:00:11.279 --> 00:00:11.864
+Set “Mode” to add
+
+7
+00:00:11.864 --> 00:00:12.542
+Set “Width” to 30
+
+8
+00:00:12.542 --> 00:00:13.207
+Set “Height” to 30
+
+9
+00:00:13.207 --> 00:00:14.042
+Set “Transition time (s, 0 = instant)” to 0.15
+
+10
+00:00:14.042 --> 00:00:15.545
+Connect the blocks
+
+11
+00:00:15.545 --> 00:00:18.852
+Add the “Size” block
+
+12
+00:00:18.852 --> 00:00:19.425
+Set “Mode” to add
+
+13
+00:00:19.425 --> 00:00:20.226
+Set “Width” to -30
+
+14
+00:00:20.226 --> 00:00:20.909
+Set “Height” to -30
+
+15
+00:00:20.909 --> 00:00:21.715
+Set “Transition time (s, 0 = instant)” to 0.15
+
+16
+00:00:21.715 --> 00:00:23.860
+Connect the blocks
+
+17
+00:00:23.860 --> 00:00:59.622
+Now press Play and try it

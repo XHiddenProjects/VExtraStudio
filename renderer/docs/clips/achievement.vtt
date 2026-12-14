@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.518
+Block: Achievement
+
+2
+00:00:02.518 --> 00:00:07.794
+Add the “Keyboard” block
+
+3
+00:00:07.794 --> 00:00:12.868
+Add the “Achievement” block
+
+4
+00:00:12.868 --> 00:00:14.951
+Set “Achievement id” to first-press
+
+5
+00:00:14.951 --> 00:00:16.440
+Set “Title” to First press!
+
+6
+00:00:16.440 --> 00:00:18.375
+Set “Description” to You pressed Space
+
+7
+00:00:18.375 --> 00:00:21.197
+Connect the blocks
+
+8
+00:00:21.197 --> 00:00:57.758
+Now press Play and try it

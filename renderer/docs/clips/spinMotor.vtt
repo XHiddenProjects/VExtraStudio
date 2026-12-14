@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.518
+Block: Spin Motor
+
+2
+00:00:02.518 --> 00:00:07.135
+Add the “Spin Motor” block
+
+3
+00:00:07.135 --> 00:00:08.196
+Set “Speed (°/s)” to 150
+
+4
+00:00:08.196 --> 00:00:09.839
+Set “3D axis” to z
+
+5
+00:00:09.839 --> 00:00:46.278
+Now press Play and try it

@@ -1,0 +1,57 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.514
+Block: Bluetooth Write
+
+2
+00:00:02.514 --> 00:00:07.588
+Add the “Keyboard” block
+
+3
+00:00:07.588 --> 00:00:13.108
+Add the “Bluetooth Connect” block
+
+4
+00:00:13.108 --> 00:00:14.704
+Set “Device name” to band
+
+5
+00:00:14.704 --> 00:00:16.875
+Set “Services (one per line)” to battery_service
+
+6
+00:00:16.875 --> 00:00:47.162
+Connect the blocks
+
+7
+00:00:47.163 --> 00:00:53.219
+Add the “Number” block
+
+8
+00:00:53.219 --> 00:00:54.495
+Set “Value” to 128
+
+9
+00:00:54.495 --> 00:00:56.773
+Connect the blocks
+
+10
+00:00:56.773 --> 00:01:02.441
+Add the “Bluetooth Write” block
+
+11
+00:01:02.441 --> 00:01:03.872
+Set “Device name” to band
+
+12
+00:01:03.872 --> 00:01:06.457
+Connect the blocks
+
+13
+00:01:06.457 --> 00:01:08.276
+Add a counter and a burst effect
+
+14
+00:01:08.276 --> 00:01:44.191
+Now press Play and try it

@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.511
+Block: Custom Behavior
+
+2
+00:00:02.511 --> 00:00:06.490
+Add the “Keyboard” block
+
+3
+00:00:06.490 --> 00:00:11.325
+Add the “Number” block
+
+4
+00:00:11.325 --> 00:00:12.267
+Set “Value” to 4
+
+5
+00:00:12.267 --> 00:00:14.501
+Connect the blocks
+
+6
+00:00:14.501 --> 00:00:19.893
+Add the “Custom Behavior” block
+
+7
+00:00:19.893 --> 00:00:22.390
+Set “JavaScript” to return value * value;
+
+8
+00:00:22.390 --> 00:00:24.278
+Connect the blocks
+
+9
+00:00:24.278 --> 00:00:26.117
+Add a counter and a burst effect
+
+10
+00:00:26.117 --> 00:01:02.525
+Now press Play and try it

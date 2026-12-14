@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.513
+Block: Stopwatch
+
+2
+00:00:02.513 --> 00:00:06.163
+Add the “Stopwatch” block
+
+3
+00:00:06.163 --> 00:00:06.987
+Set “Auto start” to true
+
+4
+00:00:06.987 --> 00:00:08.804
+Add a counter and a burst effect
+
+5
+00:00:08.804 --> 00:00:44.609
+Now press Play and try it

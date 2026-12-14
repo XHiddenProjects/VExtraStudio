@@ -10,7 +10,7 @@ One workspace for **websites** and **2D / 3D games**: a code editor with live pr
 |---|---|
 | **Build sites** | Code editor (Ace) with live preview and device frames, or the **website builder**: drag blocks, add a database and members, export a ready-to-host site. |
 | **Make games** | 2D and 3D scenes, 100+ logic blocks, a VXScript text view that stays in sync with the blocks, a music studio, sprite and model editors, play-testing on simulated devices. |
-| **Ship them** | Single HTML file, public hosting, or Steam / Google Play / App Store packages (Store Export plugin). |
+| **Ship them** | Single HTML file, public hosting, **Export to Godot / Unity / Unreal / Windows-Linux-macOS bundles**, or Steam / Google Play / App Store packages (Store Export plugin). |
 | **Sell them** | **Paywall**: games through the app stores or RevenueCat, websites through your own Stripe or Lemon Squeezy account. One time, monthly or yearly. |
 | **Extend** | Plugins and themes with in-app docs; optional **Integrations** (AI singer, Blender link). |
 | **Work together** | Accounts, collaboration and hosting through the bundled sharing server. |

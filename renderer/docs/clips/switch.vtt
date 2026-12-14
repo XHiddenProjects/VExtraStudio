@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.509
+Block: Switch
+
+2
+00:00:02.509 --> 00:00:07.537
+Add the “Switch” block
+
+3
+00:00:07.537 --> 00:00:12.414
+Add the “Keyboard” block
+
+4
+00:00:12.414 --> 00:00:14.983
+Connect the blocks
+
+5
+00:00:14.983 --> 00:00:20.368
+Add the “Keyboard” block
+
+6
+00:00:20.368 --> 00:00:21.660
+Set “Key” to a
+
+7
+00:00:21.660 --> 00:00:24.181
+Connect the blocks
+
+8
+00:00:24.181 --> 00:00:29.857
+Add the “Keyboard” block
+
+9
+00:00:29.857 --> 00:00:30.903
+Set “Key” to s
+
+10
+00:00:30.903 --> 00:00:33.168
+Connect the blocks
+
+11
+00:00:33.168 --> 00:00:35.035
+Add a counter and a burst effect
+
+12
+00:00:35.035 --> 00:01:11.797
+Now press Play and try it

@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.715 --> 00:00:02.530
+Block: Push Motor
+
+2
+00:00:02.530 --> 00:00:07.640
+Add the “Keyboard” block
+
+3
+00:00:07.640 --> 00:00:13.435
+Add the “Push Motor” block
+
+4
+00:00:13.435 --> 00:00:14.651
+Set “Speed / force” to 180
+
+5
+00:00:14.651 --> 00:00:15.666
+Set “Direction” to right
+
+6
+00:00:15.666 --> 00:00:18.656
+Connect the blocks
+
+7
+00:00:18.656 --> 00:00:55.601
+Now press Play and try it

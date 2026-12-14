@@ -2,7 +2,27 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.8] — current
+## [4.9.9] — current
+
+### Added
+- **Export tab (game editor → 📦 Export…).** One window with a tab per target: **Godot 4** (real `.tscn` scenes, project.godot, script stubs, extracted sprites/sounds/models), **Unity** (scene YAML, a `VextraObject` C# component, Assets folder layout), **Unreal Engine** (level JSON + a Python importer you run inside the editor — Unreal cannot read hand-made `.uasset` files), and **Windows / Linux / macOS** play bundles (game page + launcher that opens it as an app window). Scenes, objects, colours, text, sprites, sounds, lights and cameras carry over; **block logic is not translated** (listed as stubs; the full project is included as JSON). The desktop bundles are *not* compiled native programs, and the Unity/Unreal exports have not been opened in the real engines yet.
+- **AI singer is now a block (a track) in the Music studio.** Add the *AI singer* instrument, type lyrics, choose Solo or a Choir and draw the melody. When you press Play, mix down or export, the song is *compiled*: the AI sings each part (only again when lyrics/melody/key/tempo changed) and it is mixed with the built-in instruments. A single progress bar shows the music plus each singing part. If the singer is not installed the song still renders without it and says so.
+- **Block-editor demo videos (153).** The documentation clips are recorded in the real block editor: the block is searched in the palette, dropped on the canvas, its settings typed in, wires dragged, then the game is run in Play. Subtitles are burned into the video and a `.vtt` text track is included (`tools/block-demos/editor-build.js`).
+- **Inspect element (developer tools).** F12 or Ctrl/Cmd+Shift+I, or the command palette. Desktop builds enable the WebView inspector; in a browser it reminds you to press F12.
+- **AI can change the app, not just the game.** New `switch_tab` (Scene / Logic / Assets / Play, or a panel) and `app_settings` (read or change safe app settings; secrets, paths and tokens are off limits) actions, each under a new permission *Change app settings & switch tabs*.
+- **“The AI is using your device” overlay.** While the AI edits things, a violet tint surrounds the window and a banner shows what it is doing and has a **Stop** button. It switches to the Logic / Assets / Scene tab live and steps through each change it makes before applying it.
+- **AI web search (optional, off by default).** New permission *Search the web*; when allowed, the AI can search (DuckDuckGo) with only the query words sent. Results are treated as untrusted text.
+- **Integrations hub for the AI.** The AI can list and call any registered integration (`list_integrations`, `integration`); plugins register theirs with `vx.integrations.register`. Permission renamed *Use design editors & integrations*.
+
+### Changed
+- **Updating the app keeps your data.** The Windows installer (NSIS and MSI) only removes user data on an uninstall where “Delete application data” is ticked; an update never removes anything, including the AI singer and Blender helpers.
+- **Removed the synthetic “ah / oh” vowel choir** and its Vowel/Singers controls. Old songs with those tracks become empty AI-singer tracks (add lyrics). The *Choral* genre now uses an AI-singer choir track plus real instruments.
+- Docs table cell containing `|` in a code span no longer splits the cell (`\|` is supported).
+
+### Fixed
+- **The app “not responding” while the singer generated.** Compiling now yields to the interface between parts and during note rendering, and shows progress.
+
+## [4.9.8]
 
 This release contains everything from **4.9.6** (the Studio and game engine) and **4.9.7** (the website) below, plus the fixes here. The Studio, the apps and the website now share one version number.
 

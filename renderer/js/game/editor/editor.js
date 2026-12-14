@@ -160,7 +160,7 @@
       };
       return [b([VX.icon('undo', 14), 'Undo'], () => this.undo(), '', 'Ctrl+Z'), b([VX.icon('redo', 14), 'Redo'], () => this.redo(), '', 'Ctrl+Shift+Z'), h('span', { class: 'sep' }),
         h('span', { class: 'tag' }, this.project.settings.title), h('span', { class: 'spacer' }),
-        b('⚙ Game settings', () => this.gameSettings()), b('⬇ Export HTML', () => this.exportHTML()), b('🌐 Publish', () => VX.cloudUI && VX.cloudUI.publish(), '', 'Host it on a public URL'), moreMenu(),
+        b('⚙ Game settings', () => this.gameSettings()), b('⬇ Export HTML', () => this.exportHTML()), b('📦 Export…', () => VX.engineExport && VX.engineExport.open(this.project), '', 'Export to Godot, Unity, Unreal Engine, or a Windows / Linux / macOS bundle'), b('🌐 Publish', () => VX.cloudUI && VX.cloudUI.publish(), '', 'Host it on a public URL'), moreMenu(),
         b([VX.icon('play', 13), 'Play'], () => this.play(), 'primary tb-play', 'Run the game')];
     }
     play() { this.setView('play'); }

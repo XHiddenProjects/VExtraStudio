@@ -1,0 +1,65 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.521
+Block: Object Variable
+
+2
+00:00:02.521 --> 00:00:07.335
+Add the “Keyboard” block
+
+3
+00:00:07.335 --> 00:00:12.141
+Add the “Object Variable” block
+
+4
+00:00:12.141 --> 00:00:13.051
+Set “Operation” to subtract
+
+5
+00:00:13.051 --> 00:00:14.259
+Set “Amount” to 10
+
+6
+00:00:14.259 --> 00:00:16.243
+Connect the blocks
+
+7
+00:00:16.243 --> 00:00:20.879
+Add the “Label” block
+
+8
+00:00:20.879 --> 00:00:21.623
+Set “Label id” to hp
+
+9
+00:00:21.623 --> 00:00:23.287
+Set “Text” to health: {value}
+
+10
+00:00:23.287 --> 00:00:23.781
+Set “Anchor” to top
+
+11
+00:00:23.781 --> 00:00:24.337
+Set “X offset” to 0
+
+12
+00:00:24.337 --> 00:00:25.124
+Set “Y offset” to 20
+
+13
+00:00:25.124 --> 00:00:25.834
+Set “Size” to 34
+
+14
+00:00:25.834 --> 00:00:26.366
+Set “Colour” to #ff7b9c
+
+15
+00:00:26.366 --> 00:00:28.538
+Connect the blocks
+
+16
+00:00:28.538 --> 00:01:05.291
+Now press Play and try it

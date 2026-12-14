@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.526
+Block: Toggle Switch
+
+2
+00:00:02.526 --> 00:00:07.748
+Add the “Toggle Switch” block
+
+3
+00:00:07.748 --> 00:00:12.140
+Add the “Keyboard” block
+
+4
+00:00:12.140 --> 00:00:14.279
+Connect the blocks
+
+5
+00:00:14.279 --> 00:00:16.382
+Connect the blocks
+
+6
+00:00:16.382 --> 00:00:20.957
+Add the “Colors” block
+
+7
+00:00:20.957 --> 00:00:21.710
+Set “Colour” to #ff4d6d
+
+8
+00:00:21.710 --> 00:00:23.739
+Connect the blocks
+
+9
+00:00:23.739 --> 00:00:28.075
+Add the “Colors” block
+
+10
+00:00:28.075 --> 00:00:28.764
+Set “Colour” to #4db8ff
+
+11
+00:00:28.764 --> 00:00:31.503
+Connect the blocks
+
+12
+00:00:31.503 --> 00:01:08.937
+Now press Play and try it

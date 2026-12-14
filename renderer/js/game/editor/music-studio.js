@@ -17,7 +17,7 @@
     const A = ctx.project.assets; A.music = A.music || {}; A.sounds = A.sounds || {};
     return {
       A, async toAsset(song, name) {
-        const gen = MG(), q = QUALITY[S.quality]; say('Mixing down…'); const buf = await gen.renderSong(song, { sampleRate: q.sampleRate, mono: q.mono, loop: S.loop }); const data = gen.toWavDataURL(buf);
+        const gen = MG(), q = QUALITY[S.quality]; say('Mixing down…'); const buf = await gen.compileSong(song, { sampleRate: q.sampleRate, mono: q.mono, loop: S.loop, say, warn: (m) => say(m, true), onProgress: (p) => say(p.label + ' ' + Math.round(p.frac * 100) + '%') }); const data = gen.toWavDataURL(buf);
         if (data.length > 6e6) VX.ui.toast('This track is ' + fmtSize(data.length) + ' – it will make the project file large. Try the Small quality or fewer bars.', 'warn');
         const a = { id: uid('snd'), name: (name || song.name || 'Music').slice(0, 60) + (S.loop ? ' (loop)' : ''), kind: 'sample', data, loop: !!S.loop, music: true }; A.sounds[a.id] = a; ctx.onChange(); ctx.refresh && ctx.refresh(); say(''); VX.ui.toast('“' + a.name + '” added to this project → Assets → Sounds (' + fmtSize(data.length) + ', stored inside the project file)', 'success'); return a;
       },
@@ -33,7 +33,7 @@
     if (!kits || !gen) { body.append(h('p', {}, 'The music engine did not load.')); return { destroy() {} }; }
     function stop() { const p = S.playing; if (!p) return; S.playing = null; try { p.src.stop(); } catch { /* ended */ } if (p.btn) p.btn.textContent = '▶ Preview'; }
     async function play(song, btn, card) {
-      stop(); btn.disabled = true; say('Rendering… this can take a few seconds'); let buf; try { buf = await gen.renderSong(song, { sampleRate: 22050, loop: true }); } catch (e) { btn.disabled = false; return say('Could not render: ' + (e && e.message || 'error'), true); } say(''); btn.disabled = false;
+      stop(); btn.disabled = true; say('Rendering… this can take a few seconds'); let buf; try { buf = await gen.compileSong(song, { sampleRate: 22050, loop: true, say, warn: (m) => say(m, true), onProgress: (p) => say(p.label + ' ' + Math.round(p.frac * 100) + '%') }); } catch (e) { btn.disabled = false; return say('Could not render: ' + (e && e.message || 'error'), true); } say(''); btn.disabled = false;
       const c = audio(); if (c.state === 'suspended') await c.resume(); const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(c.destination); const p = S.playing = { src, btn, card }; src.start(); btn.textContent = '■ Stop';
     }
     const sel = (opts, get, set, label) => h('select', { 'aria-label': label, onchange: (e) => set(e.target.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(get()) === String(v) }, l)));

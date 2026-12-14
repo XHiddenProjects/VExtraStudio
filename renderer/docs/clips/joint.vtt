@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.509
+Block: Joint
+
+2
+00:00:02.509 --> 00:00:07.369
+Add the “Keyboard” block
+
+3
+00:00:07.369 --> 00:00:12.920
+Add the “Joint” block
+
+4
+00:00:12.920 --> 00:00:14.258
+Set “Distance (0 = current)” to 180
+
+5
+00:00:14.258 --> 00:00:15.621
+Set “Stiffness” to 0.9
+
+6
+00:00:15.621 --> 00:00:18.757
+Connect the blocks
+
+7
+00:00:18.757 --> 00:00:55.820
+Now press Play and try it

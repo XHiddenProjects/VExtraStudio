@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.508
+Block: Sound Detector
+
+2
+00:00:02.508 --> 00:00:07.969
+Add the “Sound Detector” block
+
+3
+00:00:07.969 --> 00:00:09.337
+Set “Clap sharpness (%)” to 40
+
+4
+00:00:09.337 --> 00:00:10.700
+Set “Shout above (%)” to 55
+
+5
+00:00:10.700 --> 00:00:12.539
+Add a counter and a burst effect
+
+6
+00:00:12.539 --> 00:00:50.140
+Now press Play and try it

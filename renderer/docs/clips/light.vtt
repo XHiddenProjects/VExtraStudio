@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.518
+Block: Light
+
+2
+00:00:02.518 --> 00:00:07.663
+Add the “Keyboard” block
+
+3
+00:00:07.663 --> 00:00:13.235
+Add the “Light” block
+
+4
+00:00:13.235 --> 00:00:14.335
+Set “Target” to tag:lamp
+
+5
+00:00:14.335 --> 00:00:15.468
+Set “Brightness” to 3
+
+6
+00:00:15.468 --> 00:00:17.180
+Set “Colour (blank = keep)” to #ffb84d
+
+7
+00:00:17.180 --> 00:00:20.361
+Connect the blocks
+
+8
+00:00:20.361 --> 00:01:00.992
+Now press Play and try it

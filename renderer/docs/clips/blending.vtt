@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.529
+Block: Blending
+
+2
+00:00:02.529 --> 00:00:07.757
+Add the “Keyboard” block
+
+3
+00:00:07.757 --> 00:00:13.910
+Add the “Blending” block
+
+4
+00:00:13.910 --> 00:00:15.150
+Set “Blend mode” to add
+
+5
+00:00:15.150 --> 00:00:18.150
+Connect the blocks
+
+6
+00:00:18.150 --> 00:00:54.623
+Now press Play and try it

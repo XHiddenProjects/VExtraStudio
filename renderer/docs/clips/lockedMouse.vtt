@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.703 --> 00:00:02.510
+Block: Locked Mouse
+
+2
+00:00:02.510 --> 00:00:06.402
+Add the “Locked Mouse” block
+
+3
+00:00:06.402 --> 00:00:10.205
+Add the “Rotation” block
+
+4
+00:00:10.205 --> 00:00:10.885
+Set “Mode” to add
+
+5
+00:00:10.885 --> 00:00:11.492
+Set “3D axis” to z
+
+6
+00:00:11.492 --> 00:00:12.088
+Set “Values come from” to signal
+
+7
+00:00:12.089 --> 00:00:13.812
+Connect the blocks
+
+8
+00:00:13.812 --> 00:00:15.633
+Add a counter and a burst effect
+
+9
+00:00:15.633 --> 00:00:51.172
+Now press Play and try it

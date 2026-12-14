@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.709 --> 00:00:02.520
+Block: Custom Trigger
+
+2
+00:00:02.520 --> 00:00:08.188
+Add the “Custom Trigger” block
+
+3
+00:00:08.188 --> 00:00:16.514
+Set “Setup code” to const id = setInterval(() => fire(Math.r
+
+4
+00:00:16.514 --> 00:00:18.360
+Add a counter and a burst effect
+
+5
+00:00:18.360 --> 00:00:55.573
+Now press Play and try it

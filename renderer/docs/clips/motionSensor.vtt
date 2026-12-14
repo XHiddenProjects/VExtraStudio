@@ -1,0 +1,21 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.512
+Block: Motion Sensor
+
+2
+00:00:02.512 --> 00:00:08.157
+Add the “Motion Sensor” block
+
+3
+00:00:08.157 --> 00:00:09.529
+Set “Pixel sensitivity” to 20
+
+4
+00:00:09.529 --> 00:00:11.353
+Add a counter and a burst effect
+
+5
+00:00:11.353 --> 00:00:48.855
+Now press Play and try it

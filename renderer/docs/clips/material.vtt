@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.714 --> 00:00:02.526
+Block: Material
+
+2
+00:00:02.526 --> 00:00:07.270
+Add the “Keyboard” block
+
+3
+00:00:07.270 --> 00:00:12.708
+Add the “Material” block
+
+4
+00:00:12.708 --> 00:00:14.361
+Set “Color (#hex)” to #ff3366
+
+5
+00:00:14.361 --> 00:00:15.586
+Set “Metalness 0–1” to 0.9
+
+6
+00:00:15.586 --> 00:00:16.835
+Set “Roughness 0–1” to 0.15
+
+7
+00:00:16.835 --> 00:00:19.899
+Connect the blocks
+
+8
+00:00:19.899 --> 00:01:00.950
+Now press Play and try it

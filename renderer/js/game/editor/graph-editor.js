@@ -58,7 +58,7 @@
         const defs = Object.values(VXRT.blocks).filter((b) => !simpleHide(b) && b.cat === cat.id && (!q || b.label.toLowerCase().includes(q) || b.id.toLowerCase().includes(q) || (b.desc || '').toLowerCase().includes(q))); if (!defs.length) continue;
         const open = q || this._open?.[cat.id] !== false; const head = h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, defs.length));
         el.append(head); if (!open) continue;
-        for (const d of defs) { const it = h('div', { class: 'ge-item', title: d.desc, onclick: () => !this.readOnly && this.addBlockCenter(d.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, VXRT.blockIcon(d)), d.label); VX.dnd.draggable(it, () => ({ kind: 'block', type: d.id }), d.label); el.append(it); }
+        for (const d of defs) { const it = h('div', { class: 'ge-item', 'data-block': d.id, title: d.desc, onclick: () => !this.readOnly && this.addBlockCenter(d.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, VXRT.blockIcon(d)), d.label); VX.dnd.draggable(it, () => ({ kind: 'block', type: d.id }), d.label); el.append(it); }
       }
     }
     quickAdd(cx, cy) {

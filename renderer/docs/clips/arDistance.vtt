@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.518
+Block: AR Distance
+
+2
+00:00:02.518 --> 00:00:07.832
+Add the “AR Mode” block
+
+3
+00:00:07.832 --> 00:00:09.153
+Set “Use” to camera
+
+4
+00:00:09.153 --> 00:00:14.022
+Add the “AR Distance” block
+
+5
+00:00:14.022 --> 00:00:15.283
+Set “"Near" within” to 4
+
+6
+00:00:15.283 --> 00:00:17.102
+Add a counter and a burst effect
+
+7
+00:00:17.102 --> 00:00:58.896
+Now press Play and try it

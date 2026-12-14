@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.516
+Block: AR Surface
+
+2
+00:00:02.516 --> 00:00:07.410
+Add the “AR Mode” block
+
+3
+00:00:07.410 --> 00:00:08.609
+Set “Use” to camera
+
+4
+00:00:08.609 --> 00:00:13.314
+Add the “AR Surface” block
+
+5
+00:00:13.314 --> 00:00:14.323
+Set “Floor height (fallback)” to -1
+
+6
+00:00:14.323 --> 00:00:15.232
+Set “Ring colour” to #4db8ff
+
+7
+00:00:15.232 --> 00:00:17.071
+Add a counter and a burst effect
+
+8
+00:00:17.071 --> 00:00:58.461
+Now press Play and try it

@@ -1,0 +1,85 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.514
+Block: Bar
+
+2
+00:00:02.514 --> 00:00:09.078
+Add the “Global Variable” block
+
+3
+00:00:09.078 --> 00:00:10.976
+Set “Name” to health
+
+4
+00:00:10.976 --> 00:00:11.994
+Set “Amount (when the signal has no number)” to 0
+
+5
+00:00:11.994 --> 00:00:13.724
+Set “Initial value” to 100
+
+6
+00:00:13.724 --> 00:00:18.706
+Add the “Bar” block
+
+7
+00:00:18.706 --> 00:00:19.833
+Set “Bar id” to hp
+
+8
+00:00:19.833 --> 00:00:21.176
+Set “Bind to global variable (optional)” to health
+
+9
+00:00:21.176 --> 00:00:21.949
+Set “Anchor” to top
+
+10
+00:00:21.949 --> 00:00:22.904
+Set “X offset” to 0
+
+11
+00:00:22.904 --> 00:00:23.825
+Set “Y offset” to 24
+
+12
+00:00:23.825 --> 00:00:25.050
+Set “Width” to 320
+
+13
+00:00:25.050 --> 00:00:26.192
+Set “Height” to 26
+
+14
+00:00:26.192 --> 00:00:30.342
+Add the “Keyboard” block
+
+15
+00:00:30.342 --> 00:00:35.706
+Add the “Global Variable” block
+
+16
+00:00:35.706 --> 00:00:37.162
+Set “Name” to health
+
+17
+00:00:37.162 --> 00:00:37.908
+Set “Operation” to subtract
+
+18
+00:00:37.908 --> 00:00:38.800
+Set “Amount (when the signal has no number)” to 20
+
+19
+00:00:38.800 --> 00:00:39.876
+Set “Initial value” to 100
+
+20
+00:00:39.876 --> 00:00:42.615
+Connect the blocks
+
+21
+00:00:42.615 --> 00:01:19.482
+Now press Play and try it

@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.519
+Block: Alpha
+
+2
+00:00:02.519 --> 00:00:07.788
+Add the “Keyboard” block
+
+3
+00:00:07.788 --> 00:00:13.159
+Add the “Alpha” block
+
+4
+00:00:13.159 --> 00:00:14.631
+Set “Value” to 0.25
+
+5
+00:00:14.631 --> 00:00:15.961
+Set “Transition time (s, 0 = instant)” to 0.6
+
+6
+00:00:15.961 --> 00:00:19.059
+Connect the blocks
+
+7
+00:00:19.059 --> 00:00:55.453
+Now press Play and try it

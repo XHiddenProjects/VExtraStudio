@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.707 --> 00:00:02.511
+Block: Clamp
+
+2
+00:00:02.511 --> 00:00:05.737
+Add the “Keyboard” block
+
+3
+00:00:05.737 --> 00:00:08.995
+Add the “Random” block
+
+4
+00:00:08.995 --> 00:00:09.724
+Set “Max” to 100
+
+5
+00:00:09.724 --> 00:00:10.274
+Set “Whole numbers only” to true
+
+6
+00:00:10.274 --> 00:00:11.678
+Connect the blocks
+
+7
+00:00:11.678 --> 00:00:14.921
+Add the “Clamp” block
+
+8
+00:00:14.921 --> 00:00:15.663
+Set “Min” to 20
+
+9
+00:00:15.663 --> 00:00:16.331
+Set “Max” to 60
+
+10
+00:00:16.331 --> 00:00:17.852
+Connect the blocks
+
+11
+00:00:17.852 --> 00:00:19.670
+Add a counter and a burst effect
+
+12
+00:00:19.670 --> 00:00:56.053
+Now press Play and try it

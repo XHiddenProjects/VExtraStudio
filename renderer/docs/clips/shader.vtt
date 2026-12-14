@@ -1,0 +1,25 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.531
+Block: Shader
+
+2
+00:00:02.531 --> 00:00:07.101
+Add the “Keyboard” block
+
+3
+00:00:07.101 --> 00:00:11.585
+Add the “Shader” block
+
+4
+00:00:11.585 --> 00:00:12.553
+Set “Type” to wavy
+
+5
+00:00:12.553 --> 00:00:15.302
+Connect the blocks
+
+6
+00:00:15.302 --> 00:00:51.807
+Now press Play and try it

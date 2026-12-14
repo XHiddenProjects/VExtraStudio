@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.521
+Block: Fetch URL
+
+2
+00:00:02.521 --> 00:00:07.692
+Add the “Keyboard” block
+
+3
+00:00:07.692 --> 00:00:13.481
+Add the “Fetch URL” block
+
+4
+00:00:13.481 --> 00:00:14.840
+Set “Pick value (path)” to zen
+
+5
+00:00:14.840 --> 00:00:17.497
+Connect the blocks
+
+6
+00:00:17.497 --> 00:00:19.326
+Add a counter and a burst effect
+
+7
+00:00:19.326 --> 00:00:56.156
+Now press Play and try it

@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.708 --> 00:00:02.514
+Block: Enabled
+
+2
+00:00:02.514 --> 00:00:07.525
+Add the “Keyboard” block
+
+3
+00:00:07.525 --> 00:00:12.690
+Add the “Enabled” block
+
+4
+00:00:12.690 --> 00:00:13.827
+Set “Target” to tag:friend
+
+5
+00:00:13.827 --> 00:00:14.813
+Set “When "in" arrives” to toggle
+
+6
+00:00:14.813 --> 00:00:17.856
+Connect the blocks
+
+7
+00:00:17.856 --> 00:00:55.682
+Now press Play and try it

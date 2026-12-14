@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.518
+Block: Cooldown
+
+2
+00:00:02.518 --> 00:00:05.723
+Add the “Keyboard” block
+
+3
+00:00:05.723 --> 00:00:09.459
+Add the “Cooldown” block
+
+4
+00:00:09.459 --> 00:00:10.237
+Set “Wait (seconds)” to 1.5
+
+5
+00:00:10.237 --> 00:00:11.670
+Connect the blocks
+
+6
+00:00:11.670 --> 00:00:14.970
+Add the “Colors” block
+
+7
+00:00:14.970 --> 00:00:15.542
+Set “Colour” to #4cc38a
+
+8
+00:00:15.542 --> 00:00:16.963
+Connect the blocks
+
+9
+00:00:16.963 --> 00:00:20.305
+Add the “Colors” block
+
+10
+00:00:20.305 --> 00:00:20.821
+Set “Colour” to #ff4d6d
+
+11
+00:00:20.821 --> 00:00:22.865
+Connect the blocks
+
+12
+00:00:22.865 --> 00:00:59.067
+Now press Play and try it

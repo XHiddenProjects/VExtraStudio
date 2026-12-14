@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.523
+Block: Text Length
+
+2
+00:00:02.523 --> 00:00:07.684
+Add the “Keyboard” block
+
+3
+00:00:07.684 --> 00:00:13.278
+Add the “Text” block
+
+4
+00:00:13.278 --> 00:00:15.855
+Set “Text” to The quick brown fox
+
+5
+00:00:15.855 --> 00:00:18.606
+Connect the blocks
+
+6
+00:00:18.606 --> 00:00:24.445
+Add the “Text Length” block
+
+7
+00:00:24.445 --> 00:00:25.772
+Set “Count” to words
+
+8
+00:00:25.772 --> 00:00:28.581
+Connect the blocks
+
+9
+00:00:28.581 --> 00:00:30.416
+Add a counter and a burst effect
+
+10
+00:00:30.416 --> 00:01:06.651
+Now press Play and try it

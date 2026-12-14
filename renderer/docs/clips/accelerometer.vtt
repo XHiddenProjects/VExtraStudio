@@ -1,0 +1,33 @@
+WEBVTT
+
+1
+00:00:00.710 --> 00:00:02.512
+Block: Accelerometer
+
+2
+00:00:02.512 --> 00:00:09.057
+Add the “Accelerometer” block
+
+3
+00:00:09.057 --> 00:00:10.480
+Set “Scale” to 3
+
+4
+00:00:10.480 --> 00:00:16.315
+Add the “Velocity” block
+
+5
+00:00:16.315 --> 00:00:17.423
+Set “Y” to 0
+
+6
+00:00:17.423 --> 00:00:18.725
+Set “Values come from” to signalX
+
+7
+00:00:18.725 --> 00:00:22.001
+Connect the blocks
+
+8
+00:00:22.001 --> 00:00:58.485
+Now press Play and try it

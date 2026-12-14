@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.509
+Block: Expression
+
+2
+00:00:02.509 --> 00:00:07.051
+Add the “Keyboard” block
+
+3
+00:00:07.051 --> 00:00:12.159
+Add the “Number” block
+
+4
+00:00:12.159 --> 00:00:13.045
+Set “Value” to 5
+
+5
+00:00:13.045 --> 00:00:15.113
+Connect the blocks
+
+6
+00:00:15.113 --> 00:00:18.680
+Add the “Expression” block
+
+7
+00:00:18.680 --> 00:00:21.236
+Connect the blocks
+
+8
+00:00:21.236 --> 00:00:23.056
+Add a counter and a burst effect
+
+9
+00:00:23.056 --> 00:00:59.068
+Now press Play and try it

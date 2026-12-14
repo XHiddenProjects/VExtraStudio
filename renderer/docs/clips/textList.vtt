@@ -1,0 +1,39 @@
+WEBVTT
+
+1
+00:00:00.706 --> 00:00:02.513
+Block: Text List
+
+2
+00:00:02.513 --> 00:00:07.563
+Add the “Keyboard” block
+
+3
+00:00:07.563 --> 00:00:13.002
+Add the “Text” block
+
+4
+00:00:13.002 --> 00:00:15.793
+Set “Text” to apple
+banana
+cherry
+
+5
+00:00:15.793 --> 00:00:18.441
+Connect the blocks
+
+6
+00:00:18.441 --> 00:00:22.797
+Add the “Text List” block
+
+7
+00:00:22.797 --> 00:00:25.116
+Connect the blocks
+
+8
+00:00:25.116 --> 00:00:26.961
+Add a counter and a burst effect
+
+9
+00:00:26.961 --> 00:01:03.230
+Now press Play and try it

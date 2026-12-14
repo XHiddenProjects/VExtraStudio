@@ -1,0 +1,49 @@
+WEBVTT
+
+1
+00:00:00.704 --> 00:00:02.519
+Block: Case Switch
+
+2
+00:00:02.519 --> 00:00:07.094
+Add the “Keyboard” block
+
+3
+00:00:07.094 --> 00:00:11.997
+Add the “Text” block
+
+4
+00:00:11.997 --> 00:00:12.899
+Set “Text” to b
+
+5
+00:00:12.899 --> 00:00:15.099
+Connect the blocks
+
+6
+00:00:15.099 --> 00:00:19.959
+Add the “Case Switch” block
+
+7
+00:00:19.959 --> 00:00:22.687
+Connect the blocks
+
+8
+00:00:22.687 --> 00:00:28.051
+Add the “Colors” block
+
+9
+00:00:28.051 --> 00:00:28.887
+Set “Colour” to #4cc38a
+
+10
+00:00:28.887 --> 00:00:31.156
+Connect the blocks
+
+11
+00:00:31.156 --> 00:00:33.004
+Add a counter and a burst effect
+
+12
+00:00:33.004 --> 00:01:09.185
+Now press Play and try it

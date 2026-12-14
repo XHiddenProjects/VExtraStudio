@@ -1,0 +1,29 @@
+WEBVTT
+
+1
+00:00:00.705 --> 00:00:02.524
+Block: User Info
+
+2
+00:00:02.524 --> 00:00:07.078
+Add the “Keyboard” block
+
+3
+00:00:07.078 --> 00:00:12.167
+Add the “User Info” block
+
+4
+00:00:12.167 --> 00:00:13.076
+Set “Field” to platform
+
+5
+00:00:13.076 --> 00:00:15.424
+Connect the blocks
+
+6
+00:00:15.424 --> 00:00:17.258
+Add a counter and a burst effect
+
+7
+00:00:17.258 --> 00:00:53.267
+Now press Play and try it

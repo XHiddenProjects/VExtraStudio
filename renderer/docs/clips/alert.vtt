@@ -1,0 +1,37 @@
+WEBVTT
+
+1
+00:00:00.703 --> 00:00:02.510
+Block: Alert
+
+2
+00:00:02.510 --> 00:00:07.607
+Add the “Keyboard” block
+
+3
+00:00:07.607 --> 00:00:12.576
+Add the “Alert” block
+
+4
+00:00:12.576 --> 00:00:13.519
+Set “Kind” to success
+
+5
+00:00:13.519 --> 00:00:15.215
+Set “Title” to Nice!
+
+6
+00:00:15.215 --> 00:00:17.545
+Set “Message” to You pressed Space
+
+7
+00:00:17.545 --> 00:00:18.448
+Set “Toast time (s)” to 2
+
+8
+00:00:18.448 --> 00:00:21.306
+Connect the blocks
+
+9
+00:00:21.306 --> 00:00:58.063
+Now press Play and try it
