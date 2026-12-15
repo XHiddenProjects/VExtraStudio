@@ -1,17 +1,21 @@
 WEBVTT
 
 1
-00:00:00.711 --> 00:00:02.526
+00:00:00.706 --> 00:00:02.519
 Block: Shake
 
 2
-00:00:02.526 --> 00:00:07.286
+00:00:02.519 --> 00:00:06.598
 Add the “Shake” block
 
 3
-00:00:07.286 --> 00:00:09.105
+00:00:06.598 --> 00:00:08.435
 Add a counter and a burst effect
 
 4
-00:00:09.105 --> 00:00:45.509
+00:00:08.435 --> 00:00:12.458
 Now press Play and try it
+
+5
+00:00:12.458 --> 00:00:15.737
+Shake fires when the phone is shaken (on a computer press H to test). Use it for “shake to reset” or dice rolls.

@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.519
+00:00:00.705 --> 00:00:02.511
 Block: Cursor
 
 2
-00:00:02.519 --> 00:00:08.234
+00:00:02.511 --> 00:00:06.162
 Add the “Cursor” block
 
 3
-00:00:08.234 --> 00:00:09.403
+00:00:06.162 --> 00:00:07.438
 Set “Size” to 38
 
 4
-00:00:09.403 --> 00:00:10.910
+00:00:07.438 --> 00:00:08.991
 Set “Colour” to #ffd23f
 
 5
-00:00:10.910 --> 00:00:47.851
+00:00:08.991 --> 00:00:13.871
 Now press Play and try it
+
+6
+00:00:13.871 --> 00:00:17.739
+Cursor replaces the mouse pointer with a ring, cross, emoji or your own image while playing.

@@ -1,7 +1,10 @@
-/** @vx-plugin {"id":"vextra-ai","name":"Vextra AI","version":"2.2.0","description":"Chat with the AI model of your choice (Claude, OpenAI, Gemini, Groq, Ollama, LM Studio, OpenRouter or any OpenAI-compatible server) from a side panel. It can build whole games (scenes, objects, sprites, block-coded behaviours) and websites (files and folders) for you. Every ability has its own Deny / Ask / Allow permission. Has a ⚙ Configure button."} */
+/** @vx-plugin {"id":"vextra-ai","name":"Vextra AI","version":"2.3.0","description":"Chat with the AI model of your choice (Claude, OpenAI, Gemini, Groq, Ollama, LM Studio, OpenRouter or any OpenAI-compatible server) from a side panel. It can build whole games (scenes, objects, sprites, block-coded behaviours) and websites (files and folders) for you. Every ability has its own Deny / Ask / Allow permission. Has a ⚙ Configure button."} */
 /** @vx-docs
  * ## Vextra AI
  * Open the **AI** panel in the sidebar, type a request and press **Send**. Choose the model and the permissions under **⚙ Configure** (a `plugin:Vextra AI` tab).
+ *
+ * ### Switch model or provider quickly
+ * Click the model name above the chat to pick another provider (Ollama – with the models installed on your computer –, Claude, OpenAI/Codex models, OpenCode Zen, Gemini …) and model. Each provider keeps its own key. Claude Code, Codex and OpenCode are separate command-line programs that Vextra cannot run itself; this switches to their providers instead.
  *
  * ### What you see while it works
 The AI first writes a short **Plan**, then does the work, then posts a **Done** summary (what now exists and how to try it). Grey lines are the individual steps (📄 read, ✏️ edited, 🎮 game change). **✨ thinking…** with a running timer stays on screen for as long as the model is working. Any code in an answer is shown in a **code block** (language label, line numbers, Copy). Press **?** in the panel for the short guide.
@@ -76,6 +79,7 @@ const PROVIDERS = {
   ollama: { label: 'Ollama (local)', proto: 'ollama', url: 'http://localhost:11434', model: 'llama3.1', key: false, local: true },
   ollamacloud: { label: 'Ollama Cloud', proto: 'ollama', url: 'https://ollama.com', model: 'gpt-oss:120b', key: true },
   lmstudio: { label: 'LM Studio (local)', proto: 'openai', url: 'http://localhost:1234/v1', model: 'local-model', key: false, local: true },
+  opencode: { label: 'OpenCode (Zen)', proto: 'openai', url: 'https://opencode.ai/zen/v1', model: '', key: true },
   custom: { label: 'Custom (OpenAI-compatible)', proto: 'openai', url: '', model: '', key: true },
   customanthropic: { label: 'Custom (Anthropic-compatible)', proto: 'anthropic', url: '', model: '', key: true },
 };
@@ -358,7 +362,7 @@ async function liveOps(ed, ops) {
 const SECRET_KEY = /key|token|secret|pass|recent|path|root|url|admin|plugins|serverUrl/i;
 function webParse(html) {
   const out = [], re = /<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g; let m;
-  const strip = (x) => String(x || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  const strip = (x) => String(x || '').replace(/<[^>]+>/g, '').replace(/&(amp|quot|lt|gt|#x27|#39);/g, (m, e) => ({ amp: '&', quot: '"', lt: '<', gt: '>', '#x27': "'", '#39': "'" }[e])).replace(/\s+/g, ' ').trim(); /* one pass, so "&amp;lt;" stays "&lt;" (no double unescaping) */
   const hits = []; while ((m = re.exec(html))) hits.push({ m, at: m.index + m[0].length });
   for (let i = 0; i < hits.length && out.length < 6; i++) { const { m: mm, at } = hits[i], seg = html.slice(at, i + 1 < hits.length ? hits[i + 1].m.index : at + 4000), sn = /class="result__snippet"[^>]*>([\s\S]*?)<\/a>/.exec(seg);
     let u = mm[1].replace(/&amp;/g, '&'); const q = /[?&]uddg=([^&]+)/.exec(u); if (q) { try { u = decodeURIComponent(q[1]); } catch { continue; } } else if (u.startsWith('//')) u = 'https:' + u; if (!/^https?:\/\//.test(u)) continue; out.push({ title: strip(mm[2]).slice(0, 140), url: u.slice(0, 300), snippet: strip(sn && sn[1]).slice(0, 300) }); }
@@ -864,6 +868,13 @@ vx.on('pluginSetting', (id) => { if (id === 'vextra-ai' && live()) { view.sync()
 vx.on('configSaved', (id) => { if (id === 'vextra-ai' && live()) { view.sync(); if (!history.length) view.renderLog(); } });
 const GUIDE_EXAMPLES = ['Build me a 2D platformer with a player, coins, spikes and a score.', 'Make a 3D maze game with a first-person camera.', 'Create a portfolio website with a gallery and a contact form.', 'Explain the file I have open and fix any bugs in it.'];
 
+
+/* ---- quick switch: provider + model without opening ⚙ (Ollama's installed models, Claude, OpenAI/Codex models, OpenCode, …). Each provider keeps its own key. ---- */
+function switchProvider(to, model) {
+  const cur = vx.settings.get('provider') || DEF.provider, ring = Object.assign({}, vx.settings.get('keyBy') || {}), by = Object.assign({}, vx.settings.get('modelBy') || {});
+  if (cur !== to) { const k = String(vx.settings.get('apiKey') || ''); if (k) ring[cur] = k; vx.settings.set('keyBy', ring); vx.settings.set('apiKey', ring[to] || ''); by[cur] = vx.settings.get('model') || by[cur] || ''; }
+  by[to] = model || by[to] || ''; vx.settings.set('modelBy', by); vx.settings.set('provider', to); vx.settings.set('model', model || by[to] || '');
+}
 vx.panels.register({ id: 'chat', title: 'AI', icon: 'bot', render(el) {
   const h = hh; const c = cfg();
   const log = h('div', { style: 'flex:1;min-height:120px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px' });
@@ -872,7 +883,21 @@ vx.panels.register({ id: 'chat', title: 'AI', icon: 'bot', render(el) {
   const input = h('textarea', { rows: 3, placeholder: 'Ask the AI… (Ctrl+Enter to send)', style: 'width:100%;resize:vertical' }); const send = h('button', { class: 'btn primary sm' }, 'Send'), stop = h('button', { class: 'btn sm', style: 'display:none', onclick: () => { requestStop(); } }, '■ Stop');
   let lockTimer = null; const askPh = input.placeholder; const lockBox = h('div', { style: 'display:none;font-size:11.5px;padding:6px 9px;border-radius:8px;background:rgba(232,163,61,.18);color:var(--text)' }), cpBox = h('div', { style: 'display:none;gap:6px;align-items:center;font-size:11.5px;padding:5px 8px;border-radius:8px;background:rgba(127,127,127,.15)' });
   const bar = h('div', { style: 'height:6px;border-radius:3px;background:rgba(127,127,127,.25);overflow:hidden' }, h('div', { style: 'height:100%;width:0;transition:width .3s' })), tok = h('div', { style: 'font-size:11px;color:var(--muted)' });
-  const modelLbl = h('div', { style: 'font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis', title: 'Change in ⚙ Configure' });
+  const modelLbl = h('button', { class: 'btn sm ghost', style: 'font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0;padding:2px 6px', title: 'Switch provider or model', onclick: () => toggleSwitch() });
+  const swBox = h('div', { style: 'display:none;flex-direction:column;gap:6px;font-size:12px;padding:8px;border-radius:8px;background:rgba(127,127,127,.12)' });
+  const toggleSwitch = () => {
+    if (swBox.style.display !== 'none') { swBox.style.display = 'none'; return; }
+    const c0 = cfg(), prov = h('select', { 'aria-label': 'Provider', style: 'width:100%' }, Object.keys(PROVIDERS).map((id) => h('option', { value: id, selected: id === c0.provider }, PROVIDERS[id].label))), mod = h('select', { 'aria-label': 'Model', style: 'width:100%' }, h('option', { value: '' }, 'Loading models…')), note = h('div', { style: 'color:var(--muted)' });
+    const load = async () => {
+      const id = prov.value, P = PROVIDERS[id], ring = vx.settings.get('keyBy') || {}, key = id === c0.provider ? c0.apiKey : (ring[id] || ''), want = id === c0.provider ? c0.model : (((vx.settings.get('modelBy') || {})[id]) || P.model || '');
+      mod.textContent = ''; mod.append(h('option', { value: '' }, 'Loading models…')); note.textContent = P.key && !key && !P.local ? '🔑 No ' + P.label + ' key saved yet – after switching, add it in ⚙ Configure.' : '';
+      try { const r = await listModels(Object.assign({}, c0, { provider: id, apiKey: key, baseUrl: id === c0.provider ? c0.baseUrl : '' })), ids = (Array.isArray(r) ? r : (r && r.options) || []).map((o) => (typeof o === 'string' ? o : Array.isArray(o) ? o[0] : o.value || o.id)).filter(Boolean); mod.textContent = ''; const all = ids.includes(want) || !want ? ids : [want, ...ids]; if (!all.length) mod.append(h('option', { value: '' }, '(no models found)')); for (const m of all) mod.append(h('option', { value: m, selected: m === want }, m)); }
+      catch (e) { mod.textContent = ''; if (want) mod.append(h('option', { value: want }, want)); mod.append(h('option', { value: '' }, '(could not list models)')); note.textContent = String(e && e.message || e).slice(0, 160); }
+    };
+    prov.onchange = load;
+    swBox.textContent = ''; swBox.append(h('label', {}, 'Provider', prov), h('label', {}, 'Model', mod), note, h('div', { style: 'display:flex;gap:6px' }, h('button', { class: 'btn sm primary', onclick: () => { switchProvider(prov.value, mod.value); swBox.style.display = 'none'; view.sync(); vx.ui.toast('Now using ' + PROVIDERS[prov.value].label + (mod.value ? ' · ' + mod.value : ''), 'ok'); } }, 'Use this'), h('button', { class: 'btn sm', onclick: () => { swBox.style.display = 'none'; } }, 'Cancel')), h('div', { style: 'color:var(--muted);font-size:11px' }, 'Ollama lists the models installed on your computer. Claude Code, Codex and OpenCode are separate command-line programs that Vextra cannot run itself – pick their providers here instead (Claude = Anthropic, Codex = OpenAI, OpenCode = OpenCode Zen).'));
+    swBox.style.display = 'flex'; load();
+  };
   const runBox = h('div', { style: 'display:none;font-size:11.5px;padding:5px 9px;border-radius:8px;background:rgba(108,140,255,.16)' }, '⚙ The AI is working. You can switch tabs – it keeps going in the tab it started in.');
   /* AI answers: prose + real code blocks (language label, line numbers, Copy) */
   const rich = (text) => {
@@ -945,7 +970,7 @@ vx.panels.register({ id: 'chat', title: 'AI', icon: 'bot', render(el) {
   view = ui; el.classList.add('vx-ai');
   ui.refreshHistory(); renderLog(); ui.sync(); ui.checkpoint(); if (busy) ui.busy(true); if (isLocked()) ui.lock();
   el.style.cssText = 'display:flex;flex-direction:column;height:100%;gap:6px;padding:6px';
-  el.append(style, h('div', { style: 'display:flex;gap:6px;align-items:center' }, hist, h('button', { class: 'btn sm', title: 'Delete this chat', onclick: () => { if (busy || !cur) return; const k = chats.indexOf(cur); if (k >= 0) chats.splice(k, 1); cur = null; persist(); if (chats.length) openChat(chats[0].id); else newChat(); ui.refreshHistory(); renderLog(); ui.usage(); ui.checkpoint(); } }, '🗑'), h('button', { class: 'btn sm', title: 'Start a new chat', onclick: () => { if (busy) return; newChat(); ui.refreshHistory(); renderLog(); ui.usage(); ui.checkpoint(); } }, 'New')), h('div', { style: 'display:flex;gap:6px;align-items:center' }, preset, modelLbl, h('button', { class: 'btn sm', title: 'How the AI works', onclick: () => { const g = log.querySelector('[data-guide]'); if (g) g.remove(); else log.prepend(guide()); } }, '?'), h('button', { class: 'btn sm', title: 'Provider, model and permissions', onclick: () => vx.config.open() }, '⚙')), runBox, log, cpBox, lockBox, h('div', { style: 'display:flex;flex-direction:column;gap:3px' }, bar, tok), chips, input, h('div', { style: 'display:flex;gap:6px;justify-content:flex-end' }, pick, attachBtn, stop, send)); drawChips();
+  el.append(style, swBox, h('div', { style: 'display:flex;gap:6px;align-items:center' }, hist, h('button', { class: 'btn sm', title: 'Delete this chat', onclick: () => { if (busy || !cur) return; const k = chats.indexOf(cur); if (k >= 0) chats.splice(k, 1); cur = null; persist(); if (chats.length) openChat(chats[0].id); else newChat(); ui.refreshHistory(); renderLog(); ui.usage(); ui.checkpoint(); } }, '🗑'), h('button', { class: 'btn sm', title: 'Start a new chat', onclick: () => { if (busy) return; newChat(); ui.refreshHistory(); renderLog(); ui.usage(); ui.checkpoint(); } }, 'New')), h('div', { style: 'display:flex;gap:6px;align-items:center' }, preset, modelLbl, h('button', { class: 'btn sm', title: 'How the AI works', onclick: () => { const g = log.querySelector('[data-guide]'); if (g) g.remove(); else log.prepend(guide()); } }, '?'), h('button', { class: 'btn sm', title: 'Provider, model and permissions', onclick: () => vx.config.open() }, '⚙')), runBox, log, cpBox, lockBox, h('div', { style: 'display:flex;flex-direction:column;gap:3px' }, bar, tok), chips, input, h('div', { style: 'display:flex;gap:6px;justify-content:flex-end' }, pick, attachBtn, stop, send)); drawChips();
 } });
 vx.commands.register({ id: 'configure', title: 'AI: Configure…', run: () => vx.config.open() });
 vx.commands.register({ id: 'ask', title: 'AI: Ask about the open file…', async run() { const q = await vx.ui.prompt('Ask the AI about the open file'); if (!q) return; vx.ui.toast('Open the AI panel to see the answer.'); await converse(q + '\n\n(Use get_editor if you need the file.)', out); } });

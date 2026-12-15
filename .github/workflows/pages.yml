@@ -47,9 +47,8 @@ jobs:
           test -f dist-web/index.html
           test -f dist-web/account/index.html
           test -f dist-web/site-config.json
-          test -f dist-web/studio/index.html
-          test -f dist-web/studio/__ext/plugins
-          test -d dist-web/studio/vendor/three
+          test -f dist-web/icon.png
+          test ! -e dist-web/studio   # the editor is not part of the website
           # each page must load its own files from the right place (a page in a folder reaches site.js / site.css with ../)
           grep -q 'src="site.js"' dist-web/index.html && grep -q '<title>Vextra Studio – build it' dist-web/index.html || { echo "::error::dist-web/index.html is not the home page (site/index.html was replaced by another page?)"; exit 1; }
           for d in explore account; do grep -q 'src="../site.js"' dist-web/$d/index.html && grep -q 'href="../site.css"' dist-web/$d/index.html || { echo "::error::dist-web/$d/index.html does not load ../site.js and ../site.css (is site/$d/index.html the current version?)"; exit 1; }; done

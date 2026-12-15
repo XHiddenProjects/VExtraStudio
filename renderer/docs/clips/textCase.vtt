@@ -1,37 +1,41 @@
 WEBVTT
 
 1
-00:00:00.707 --> 00:00:02.519
+00:00:00.703 --> 00:00:02.507
 Block: Text Case
 
 2
-00:00:02.519 --> 00:00:07.670
+00:00:02.507 --> 00:00:05.961
 Add the “Keyboard” block
 
 3
-00:00:07.670 --> 00:00:12.345
+00:00:05.961 --> 00:00:10.455
 Add the “Text” block
 
 4
-00:00:12.345 --> 00:00:14.374
+00:00:10.455 --> 00:00:12.447
 Set “Text” to hello big world
 
 5
-00:00:14.374 --> 00:00:16.637
+00:00:12.447 --> 00:00:14.875
 Connect the blocks
 
 6
-00:00:16.637 --> 00:00:21.234
+00:00:14.875 --> 00:00:18.859
 Add the “Text Case” block
 
 7
-00:00:21.234 --> 00:00:23.576
+00:00:18.859 --> 00:00:21.113
 Connect the blocks
 
 8
-00:00:23.576 --> 00:00:25.425
+00:00:21.113 --> 00:00:22.947
 Add a counter and a burst effect
 
 9
-00:00:25.425 --> 00:01:01.915
+00:00:22.947 --> 00:00:27.221
 Now press Play and try it
+
+10
+00:00:27.221 --> 00:00:30.650
+Text Case converts upper/lower/title/camel/snake case. “hello big world” becomes “HELLO BIG WORLD”.

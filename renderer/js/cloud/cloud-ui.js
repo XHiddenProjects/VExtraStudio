@@ -66,8 +66,8 @@
       return;
     }
     const u = C.user;
-    c.append(h('div', { class: 'card' }, h('div', { style: 'display:flex;gap:12px;align-items:center' }, h('div', { class: 'avatar lg' }, u.username[0].toUpperCase()), h('div', { style: 'flex:1;min-width:0' }, h('b', {}, u.displayName), h('div', { style: 'color:var(--muted)' }, '@' + u.username))),
-      h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => account() }, 'Manage account'), h('button', { class: 'btn sm', onclick: async () => { await C.logout(); redraw(); } }, 'Sign out'))));
+    c.append(h('div', { class: 'card' }, h('div', { style: 'display:flex;gap:12px;align-items:center' }, U.avatarEl(u, 'lg'), h('div', { style: 'flex:1;min-width:0' }, h('b', {}, u.displayName), h('div', { style: 'color:var(--muted)' }, '@' + u.username))),
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn sm', onclick: () => account() }, 'Manage account'), h('button', { class: 'btn sm', title: 'Change your profile picture – it is shown in the app, on the website and in Explore', onclick: () => U.pictureDialog().then(redraw) }, 'Profile picture…'), h('button', { class: 'btn sm', title: 'Open the Vextra website already signed in as you', onclick: () => U.openWebsite() }, 'Open website'), h('button', { class: 'btn sm', onclick: async () => { await C.logout(); redraw(); } }, 'Sign out'))));
 
     
     /* publishing */
@@ -78,8 +78,7 @@
       for (const s of list) sites.append(h('div', { class: 'card' }, h('h4', {}, s.title, h('span', { class: 'tag acc' }, s.kind)), h('div', { class: 'url-box' }, h('input', { readonly: true, value: s.url }), h('button', { class: 'btn sm', title: 'Copy link', onclick: () => copy(s.url) }, VX.icon('link', 13)), h('button', { class: 'btn sm', title: 'Open', onclick: () => openUrl(s.url) }, VX.icon('globe', 13))),
         h('div', { class: 'row', style: 'margin-top:8px' }, h('small', { style: 'color:var(--muted)' }, new Date(s.updated).toLocaleString()), h('span', { class: 'spacer' }), h('button', { class: 'btn sm danger', onclick: () => U.unpublish(s).then((ok) => ok && redraw()) }, 'Unpublish'))));
     }).catch((e) => { sites.textContent = ''; sites.append(h('div', { class: 'empty' }, e.message)); });
-    c.append(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: () => U.publish().then(redraw) }, VX.icon('globe', 14), 'Publish current project…'),
-      h('button', { class: 'btn block', style: 'margin-top:6px', title: 'Store and host a game on your own GitHub (GitHub Pages)', onclick: () => U.publishGitHub().then(redraw) }, VX.icon('globe', 14), 'Publish a game to my GitHub…'));
+    c.append(h('button', { class: 'btn primary block', style: 'margin-top:8px', onclick: () => U.publish().then(redraw) }, VX.icon('globe', 14), 'Publish current project…'));
 
     /* collaboration */
     c.append(h('div', { class: 'group-title' }, 'Collaboration'));
@@ -150,17 +149,49 @@
     }
   };
 
+
+  /* ---------- profile picture + "open the website as me" ---------- */
+  const SITE = 'https://xhiddenprojects.github.io/VExtraStudio/';
+  /** the round picture (or the first letter) for an account; `u` is { username, displayName, avatar } as the server sends it */
+  U.avatarEl = function (u, size) {
+    const box = h('div', { class: 'avatar ' + (size || '') }, String((u.displayName || u.username || '?')[0] || '?').toUpperCase());
+    if (u.avatar) { const im = new Image(); im.alt = ''; im.decoding = 'async'; im.onload = () => { box.textContent = ''; box.append(im); box.style.padding = '0'; box.style.overflow = 'hidden'; im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%;display:block'; }; im.src = VX.cloud.base() + '/api/avatar/' + encodeURIComponent(u.username) + '?v=' + encodeURIComponent(u.avatar); }
+    return box;
+  };
+  /** any picture → a 192×192 centred crop, WebP/JPEG under 140 KB */
+  async function shrink(file) {
+    const bmp = await createImageBitmap(file), S = 192, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), k = Math.min(bmp.width, bmp.height);
+    g.drawImage(bmp, (bmp.width - k) / 2, (bmp.height - k) / 2, k, k, 0, 0, S, S); if (bmp.close) bmp.close();
+    for (const type of ['image/webp', 'image/jpeg']) for (const q of [0.9, 0.8, 0.65, 0.5, 0.35]) { const url = c.toDataURL(type, q); if (url.startsWith('data:' + type) && url.length < 140 * 1024 * 1.33 - 100) return url; }
+    throw new Error('That picture could not be made small enough.');
+  }
+  U.pictureDialog = async function () {
+    const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
+    const prev = h('div', { style: 'display:flex;justify-content:center;margin:8px 0' }, U.avatarEl(C.user, 'lg')), msg = h('div', { class: 'form-error hidden' });
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true });
+    const done = () => { m.close(); };
+    const upload = async (f) => { try { msg.classList.add('hidden'); const image = await shrink(f), r = await C.request('PUT', '/api/me/avatar', { image }); C.user = r.user; prev.textContent = ''; prev.append(U.avatarEl(C.user, 'lg')); VX.ui.toast('Profile picture updated – the website shows it too.', 'success'); } catch (e) { msg.textContent = e.message || 'Could not upload the picture.'; msg.classList.remove('hidden'); } };
+    file.onchange = () => { if (file.files[0]) upload(file.files[0]); };
+    const m = VX.ui.modal({ title: 'Profile picture', size: 'small', body: h('div', {}, prev, h('p', { style: 'color:var(--muted);text-align:center;margin:0' }, 'Shown next to your name in the app, on the website and in Explore. It is cropped to a square.'), msg, file),
+      actions: [h('button', { class: 'btn danger', onclick: async () => { try { const r = await C.request('DELETE', '/api/me/avatar'); C.user = r.user; prev.textContent = ''; prev.append(U.avatarEl(C.user, 'lg')); } catch (e) { msg.textContent = e.message; msg.classList.remove('hidden'); } } }, 'Remove'), h('button', { class: 'btn primary', onclick: () => file.click() }, 'Choose a picture…'), h('button', { class: 'btn', onclick: done }, 'Done')] });
+    await new Promise((res) => { const t = setInterval(() => { if (!document.body.contains(prev)) { clearInterval(t); res(); } }, 300); });
+  };
+  /** opens the website signed in as the current account (one-time ticket in the #fragment – never sent to a server) */
+  U.openWebsite = async function () {
+    const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
+    try { const r = await C.request('POST', '/api/sync/ticket'); const site = (VX.app.settings.siteUrl && /^https:\/\//.test(VX.app.settings.siteUrl)) ? VX.app.settings.siteUrl.replace(/\/*$/, '/') : SITE; openUrl(site + '#sync=' + encodeURIComponent(r.ticket) + '&server=' + encodeURIComponent(C.base())); }
+    catch (e) { VX.ui.toast(e.message || 'Could not open the website.', 'error'); }
+  };
+
   /* ---------- publish to the user's own GitHub (storage + hosting on GitHub Pages) ---------- */
   U.publishGitHub = async function () {
     const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
     const t = VX.tabs.active(); if (!(t && t.kind === 'game' && t.ctl)) return VX.ui.toast('Open a game first – this publishes games.', 'warn');
-    const proj = t.ctl.project, saved = (await window.native.secret.get('githubToken').catch(() => '')) || '';
-    const v = await VX.ui.form({ title: 'Publish to my GitHub', submit: 'Publish', intro: 'Your game is saved in a public repository on YOUR GitHub account and played from GitHub Pages: https://YOU.github.io/REPOSITORY/NAME/ . GitHub stores and hosts it, and it appears in Explore.',
-      fields: [{ key: 'title', label: 'Title', value: proj.settings.title || 'My game', required: true }, { key: 'slug', label: 'Address name', value: VXGitHub.slugOf(proj.settings.title), required: true }, { key: 'repo', label: 'Repository name', value: (VX.app.settings.githubRepo || 'vextra-games'), required: true, hint: 'Created for you if it does not exist.' }, { key: 'description', label: 'Short description (optional)', value: '' },
-        { key: 'token', label: 'GitHub token', type: 'password', value: saved, required: true, hint: 'Either kind works. Classic token: scopes “public_repo” and “workflow”. Fine-grained token: Contents, Pages and Workflows (read and write), plus Administration if Vextra should create the repository. Kept on this computer and only sent to github.com.' }],
-      validate: (x) => (!VXGitHub.repoOk(x.repo) ? 'The repository name can only use letters, numbers, - _ .' : VXGitHub.tokenKind(x.token) !== 'unknown' ? '' : 'That does not look like a GitHub token (it starts with ghp_ or github_pat_).') });
-    if (!v) return;
-    await window.native.secret.set('githubToken', v.token.trim()).catch(() => {}); VX.app.set('githubRepo', v.repo);
+    const proj = t.ctl.project, saved = (await window.native.secret.get('githubToken').catch(() => '')) || '', repoSaved = VX.app.settings.githubRepo || '';
+    if (!saved || !repoSaved) { VX.ui.toast('Set up GitHub Pages in the Integrations tab first.', 'warn'); VX.integrations && VX.integrations.open && VX.integrations.open(); return; }
+    const v = await VX.ui.form({ title: 'Publish to GitHub Pages', submit: 'Publish', intro: 'Your game is saved in the public repository “' + repoSaved + '” on YOUR GitHub account (set up in Integrations) and played from GitHub Pages. GitHub stores and hosts it, and it appears in Explore.',
+      fields: [{ key: 'title', label: 'Title', value: proj.settings.title || 'My game', required: true }, { key: 'slug', label: 'Address name', value: VXGitHub.slugOf(proj.settings.title), required: true }, { key: 'description', label: 'Short description (optional)', value: '' }] });
+    if (!v) return; v.token = saved; v.repo = repoSaved;
     const log = h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px' }), m = VX.ui.modal({ title: 'Publishing to GitHub', size: 'small', body: log, actions: [] });
     const say = (t2) => { log.append(h('li', {}, t2)); };
     try {

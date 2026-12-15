@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.512
+00:00:00.704 --> 00:00:02.510
 Block: Sound
 
 2
-00:00:02.512 --> 00:00:07.212
+00:00:02.510 --> 00:00:06.157
 Add the “Keyboard” block
 
 3
-00:00:07.212 --> 00:00:12.115
+00:00:06.157 --> 00:00:10.045
 Add the “Sound” block
 
 4
-00:00:12.115 --> 00:00:13.264
+00:00:10.045 --> 00:00:10.890
 Set “Sound” to snd_demo
 
 5
-00:00:13.264 --> 00:00:43.559
+00:00:10.890 --> 00:00:41.297
 Connect the blocks
 
 6
-00:00:43.559 --> 00:00:48.166
+00:00:41.297 --> 00:00:45.884
 Add the “Keyboard” block
 
 7
-00:00:48.166 --> 00:00:50.008
+00:00:45.884 --> 00:00:47.720
 Add a counter and a burst effect
 
 8
-00:00:50.008 --> 00:01:27.119
+00:00:47.720 --> 00:00:52.321
 Now press Play and try it
+
+9
+00:00:52.321 --> 00:00:56.275
+Sound plays a sound (or stops / mutes it). Add sounds in the Assets tab; here the box pulses while it plays.

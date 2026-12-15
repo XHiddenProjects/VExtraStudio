@@ -5,29 +5,33 @@ WEBVTT
 Block: Gesture
 
 2
-00:00:02.510 --> 00:00:07.330
+00:00:02.510 --> 00:00:06.675
 Add the “Gesture” block
 
 3
-00:00:07.330 --> 00:00:12.789
+00:00:06.675 --> 00:00:10.876
 Add the “Position” block
 
 4
-00:00:12.789 --> 00:00:13.996
+00:00:10.876 --> 00:00:11.516
 Set “Mode” to add
 
 5
-00:00:13.996 --> 00:00:15.426
+00:00:11.516 --> 00:00:12.546
 Set “X” to -160
 
 6
-00:00:15.426 --> 00:00:16.836
+00:00:12.546 --> 00:00:13.478
 Set “Transition time (s, 0 = instant)” to 0.3
 
 7
-00:00:16.836 --> 00:00:19.107
+00:00:13.478 --> 00:00:16.208
 Connect the blocks
 
 8
-00:00:19.107 --> 00:00:54.955
+00:00:16.208 --> 00:00:20.226
 Now press Play and try it
+
+9
+00:00:20.226 --> 00:00:23.291
+Gesture recognises a swipe, tap, double tap or pinch with mouse or finger. A swipe left pushes the box left.

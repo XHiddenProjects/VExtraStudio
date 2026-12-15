@@ -7,7 +7,9 @@
     /** ctx: { project(), onLog(level,text), onStop() } */
     constructor(ctx) {
       this.ctx = ctx; this.device = 'fit'; this.muted = false; this.paused = false; this.debug = false; this.token = 0;
-      this.frame = h('iframe', { class: 'play-frame', sandbox: 'allow-scripts allow-pointer-lock allow-modals allow-popups allow-forms', allow: 'autoplay; fullscreen; gamepad; accelerometer; gyroscope; microphone; camera; xr-spatial-tracking; speech-recognition; bluetooth; usb; serial; hid' });
+      this.frame = h('iframe', { class: 'play-frame', sandbox: 'allow-scripts allow-pointer-lock allow-modals allow-popups allow-forms', allow: 'autoplay; fullscreen; clipboard-write; clipboard-read; gamepad; accelerometer; gyroscope; microphone; camera; xr-spatial-tracking; speech-recognition; bluetooth; usb; serial; hid' });
+      /* keys only reach the game while its frame has focus: take it back whenever the pointer is over the game (after using a toolbar button, say) */
+      this.frame.addEventListener('mouseenter', () => { try { this.frame.focus(); } catch { /* ignore */ } }); this.frame.addEventListener('load', () => { try { this.frame.focus(); } catch { /* ignore */ } });
       this.loadBar = h('i', {}); this.loadTxt = h('span', {}, 'Loading…');
       this.loadEl = h('div', { class: 'play-load', role: 'progressbar', 'aria-label': 'Starting the game', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', hidden: true }, h('div', { class: 'pl-card' }, h('b', {}, 'Starting your game'), h('div', { class: 'pl-bar' }, this.loadBar), this.loadTxt));
       this.tiltWrap = h('div', { class: 'play-tilt' }, this.frame); this.stage = h('div', { class: 'play-stage' }, this.tiltWrap, this.loadEl);

@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.707 --> 00:00:02.524
+00:00:00.705 --> 00:00:02.519
 Block: Extractor
 
 2
-00:00:02.524 --> 00:00:07.805
+00:00:02.519 --> 00:00:05.990
 Add the “Keyboard” block
 
 3
-00:00:07.805 --> 00:00:12.621
+00:00:05.990 --> 00:00:10.118
 Add the “Extractor” block
 
 4
-00:00:12.621 --> 00:00:14.847
+00:00:10.118 --> 00:00:12.182
 Connect the blocks
 
 5
-00:00:14.847 --> 00:00:16.683
+00:00:12.182 --> 00:00:14.012
 Add a counter and a burst effect
 
 6
-00:00:16.683 --> 00:00:52.906
+00:00:14.012 --> 00:00:18.303
 Now press Play and try it
+
+7
+00:00:18.303 --> 00:00:21.542
+Extractor reads a property of an object (x, y, angle, size…) and sends it out. Press Space to read the box’s x.

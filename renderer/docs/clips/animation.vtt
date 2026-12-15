@@ -1,29 +1,33 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.540
+00:00:00.704 --> 00:00:02.512
 Block: Animation
 
 2
-00:00:02.540 --> 00:00:07.276
+00:00:02.512 --> 00:00:07.302
 Add the “Keyboard” block
 
 3
-00:00:07.276 --> 00:00:12.492
+00:00:07.302 --> 00:00:11.902
 Add the “Animation” block
 
 4
-00:00:12.492 --> 00:00:13.452
+00:00:11.902 --> 00:00:12.952
 Set “Action” to preset
 
 5
-00:00:13.452 --> 00:00:14.225
+00:00:12.952 --> 00:00:13.920
 Set “Preset” to pulse
 
 6
-00:00:14.225 --> 00:00:17.111
+00:00:13.920 --> 00:00:16.429
 Connect the blocks
 
 7
-00:00:17.111 --> 00:00:53.902
+00:00:16.429 --> 00:00:21.154
 Now press Play and try it
+
+8
+00:00:21.154 --> 00:00:25.366
+Animation plays a sprite animation – or a ready-made preset like bounce or pulse that works on any object. Space star…

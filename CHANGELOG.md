@@ -4,6 +4,28 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 ## [4.9.9] — current
 
+### Follow-up changes (same release)
+
+#### Added
+- **Website: signed-in user instead of Login / Register.** Create your account in the app; open **Cloud → Open website** and the website signs you in (a one-time link, valid 2 minutes). The header shows your picture and name; the account page is a read-only profile. Names are global – nobody can take a name that already exists (case-insensitive).
+- **Profile picture.** Change it in the app (**Cloud → Profile picture…**, cropped to a square and shrunk automatically, max 150 KB); it shows in the app and on the website (header, account, Explore).
+- **Download tab on the front page.** It detects your device (Windows, macOS, Linux, Android, iOS) and offers the matching download from the latest release, with the other platforms listed below. If a release has no file for your device it opens the releases page.
+- **GitHub Pages in Integrations.** Set up GitHub Pages once (token + repository) in **Integrations → GitHub Pages**; the *Publish a game to GitHub…* button only appears there after setup.
+- **AI: switch model or provider in the chat.** Click the model name above the chat: pick any provider (Ollama local/cloud with the models installed on your computer, Claude, OpenAI/Codex models, OpenCode Zen, Gemini, Groq, …) and a model, then *Use this*. Each provider remembers its own key and last model. New provider preset **OpenCode (Zen)**. *Claude Code, Codex and OpenCode themselves are command-line programs – Vextra cannot run them inside the app; you switch to the models/providers they use.*
+
+#### Fixed
+- **Block demo videos.** The caption used to cover the bottom of the game, so HUD labels (“Result: …”) were hidden, and keys did not always reach the game, so nothing happened. Captions now sit at the top while the game plays, the game window is focused before keys are pressed, and every clip is checked after recording (the demonstrated block must be on the canvas, no label may still show `{value}`).
+- **Wrong demos.** *Expression* (and the bundle and Touch Look demos using it) fed the `a` input, which by design only stores a value – the formula runs on **eval**; *To Number* was shown with text it can't convert. Both demos now show the real behaviour.
+- **Clipboard block in the Play preview** was blocked by the browser (the preview frame lacked clipboard permission).
+- **Play preview focus.** After using a toolbar button the keys no longer reached the game; the game takes the keyboard back whenever the pointer is over it.
+- **Security (CodeQL):** double unescape of HTML entities in the AI web-search parser (see SECURITY.md).
+
+#### Changed
+- The website no longer contains the Studio; the Studio is the app.
+
+---
+
+
 ### Added
 - **Export tab (game editor → 📦 Export…).** One window with a tab per target: **Godot 4** (real `.tscn` scenes, project.godot, script stubs, extracted sprites/sounds/models), **Unity** (scene YAML, a `VextraObject` C# component, Assets folder layout), **Unreal Engine** (level JSON + a Python importer you run inside the editor — Unreal cannot read hand-made `.uasset` files), and **Windows / Linux / macOS** play bundles (game page + launcher that opens it as an app window). Scenes, objects, colours, text, sprites, sounds, lights and cameras carry over; **block logic is not translated** (listed as stubs; the full project is included as JSON). The desktop bundles are *not* compiled native programs, and the Unity/Unreal exports have not been opened in the real engines yet.
 - **AI singer is now a block (a track) in the Music studio.** Add the *AI singer* instrument, type lyrics, choose Solo or a Choir and draw the melody. When you press Play, mix down or export, the song is *compiled*: the AI sings each part (only again when lyrics/melody/key/tempo changed) and it is mixed with the built-in instruments. A single progress bar shows the music plus each singing part. If the singer is not installed the song still renders without it and says so.

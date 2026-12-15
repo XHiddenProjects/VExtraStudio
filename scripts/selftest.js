@@ -483,6 +483,15 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/Element, DocumentFragment/.test(util) && /k === null \|\| k === undefined/.test(util), 'UI: append() can no longer print the text "null" or "[object …]"');
     ok(/beta/.test(play) && /shake = \(\)/.test(play), 'Play bar: tilt has two axes and shake jolts the frame');
     ok(/inPage/.test(shield), 'Shield CSP: the anti-cheat server address written into the exported game is allowed in connect-src');
+    { const rd = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+      ok(/clipboard-write/.test(play) && /frame\.focus\(\)/.test(play), 'Play preview: the game frame may use the clipboard and gets the keyboard back when the pointer is over it');
+      ok(!/block\('expression'[^)]*\)\s*,\s*'(out|dx)',\s*'a'\)/.test(['1-triggers', '2-logic', '3-props', '4-gui-flow', '5-sense'].map((x) => rd('tools/block-demos/recipes-' + x + '.js')).join('\n')), 'Block demos: Expression is fed through "eval" (a–f only store values)');
+      const ed = rd('tools/block-demos/editor-build.js'); ok(/label still shows/.test(ed) && /clip-sub\.top/.test(ed), 'Block demos: clips are verified after recording and the caption moves off the game');
+      const ai = rd('plugins/vextra-ai.js'); ok(/function switchProvider/.test(ai) && /opencode:/.test(ai) && /keyBy/.test(ai), 'AI: provider + model switcher with a key remembered per provider, OpenCode preset');
+      ok(!/&amp;\/g,\s*'&'\)\.replace\(\/&lt;/.test(ai), 'AI: HTML entities are decoded once (no double unescape)');
+      const site = rd('site/site.js'); ok(/detectOS/.test(site) && /syncFromApp/.test(site), 'Website: device-detecting download and app sync exist');
+      ok(!fs.existsSync(path.join(ROOT, 'site/pages/login.html')) && /--with-studio/.test(rd('scripts/build-web.js')), 'Website build: the Studio is not part of the site unless asked for');
+      const sv = rd('server/server.js'); ok(/\/api\/sync\/redeem/.test(sv) && /\/api\/me\/avatar/.test(sv) && sv === rd('src-tauri/resources/server/server.js'), 'Server: avatar + sync routes exist and the bundled copy is identical'); }
     ok(fs.existsSync(path.join(ROOT, 'renderer/js/app/tour.js')) && /Skip tour/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/app/tour.js'), 'utf8')), 'Tour: next / back / skip exists');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }

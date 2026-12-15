@@ -1,17 +1,21 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.513
+00:00:00.703 --> 00:00:02.508
 Block: Face Tracker
 
 2
-00:00:02.513 --> 00:00:08.021
+00:00:02.508 --> 00:00:05.671
 Add the “Face Tracker” block
 
 3
-00:00:08.021 --> 00:00:09.869
+00:00:05.671 --> 00:00:07.492
 Add a counter and a burst effect
 
 4
-00:00:09.869 --> 00:00:47.079
+00:00:07.492 --> 00:00:11.282
 Now press Play and try it
+
+5
+00:00:11.282 --> 00:00:15.357
+Face Tracker finds a face in the webcam image and sends its position and size (needs a browser with face detection).

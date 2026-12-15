@@ -1,49 +1,45 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.518
+00:00:00.708 --> 00:00:02.514
 Block: New Bundle
 
 2
-00:00:02.518 --> 00:00:08.572
+00:00:02.514 --> 00:00:05.924
 Add the “New Bundle” block
 
 3
-00:00:08.572 --> 00:00:10.535
+00:00:05.924 --> 00:00:07.341
 Set “Name” to Double it
 
 4
-00:00:10.535 --> 00:00:11.447
-Tick the “in1” port
-
-5
-00:00:11.447 --> 00:00:12.488
-Tick the “out1” port
-
-6
-00:00:12.488 --> 00:00:17.441
+00:00:07.341 --> 00:00:10.391
 Add the “Keyboard” block
 
-7
-00:00:17.441 --> 00:00:23.165
+5
+00:00:10.391 --> 00:00:13.649
 Add the “Number” block
 
-8
-00:00:23.165 --> 00:00:24.631
+6
+00:00:13.649 --> 00:00:14.298
 Set “Value” to 21
 
+7
+00:00:14.298 --> 00:00:15.446
+Connect the blocks
+
+8
+00:00:15.446 --> 00:00:16.720
+Connect the blocks
+
 9
-00:00:24.631 --> 00:00:27.042
-Connect the blocks
-
-10
-00:00:27.042 --> 00:00:57.362
-Connect the blocks
-
-11
-00:00:57.362 --> 00:00:59.185
+00:00:16.720 --> 00:00:18.539
 Add a counter and a burst effect
 
-12
-00:00:59.185 --> 00:01:35.854
+10
+00:00:18.539 --> 00:00:22.388
 Now press Play and try it
+
+11
+00:00:22.388 --> 00:00:27.715
+A Bundle packs several blocks into one reusable block. This one doubles its input: 21 goes in, 42 comes out. Double-c…

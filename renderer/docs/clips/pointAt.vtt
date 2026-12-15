@@ -1,13 +1,17 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.515
+00:00:00.704 --> 00:00:02.510
 Block: Point At
 
 2
-00:00:02.515 --> 00:00:08.250
+00:00:02.510 --> 00:00:06.168
 Add the “Point At” block
 
 3
-00:00:08.250 --> 00:00:44.996
+00:00:06.168 --> 00:00:10.361
 Now press Play and try it
+
+4
+00:00:10.361 --> 00:00:14.279
+Point At turns an object to face a target – here the mouse. Move the pointer and the arrow follows.

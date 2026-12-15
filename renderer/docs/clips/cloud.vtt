@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.517
+00:00:00.708 --> 00:00:02.514
 Block: Cloud
 
 2
-00:00:02.517 --> 00:00:07.685
+00:00:02.514 --> 00:00:06.983
 Add the “Keyboard” block
 
 3
-00:00:07.685 --> 00:00:12.277
+00:00:06.983 --> 00:00:10.742
 Add the “Cloud” block
 
 4
-00:00:12.277 --> 00:00:14.914
+00:00:10.742 --> 00:00:12.907
 Connect the blocks
 
 5
-00:00:14.914 --> 00:00:16.753
+00:00:12.907 --> 00:00:14.747
 Add a counter and a burst effect
 
 6
-00:00:16.753 --> 00:00:52.935
+00:00:14.747 --> 00:00:19.134
 Now press Play and try it
+
+7
+00:00:19.134 --> 00:00:22.488
+Cloud saves and loads your game online with the player’s account (sign in first). Here it reports whether the player …

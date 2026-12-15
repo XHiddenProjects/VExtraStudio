@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.715 --> 00:00:02.522
+00:00:00.709 --> 00:00:02.517
 Block: AR Light Match
 
 2
-00:00:02.522 --> 00:00:07.524
+00:00:02.517 --> 00:00:06.564
 Add the “AR Mode” block
 
 3
-00:00:07.524 --> 00:00:08.725
+00:00:06.564 --> 00:00:07.550
 Set “Use” to camera
 
 4
-00:00:08.725 --> 00:00:14.222
+00:00:07.550 --> 00:00:12.540
 Add the “AR Light Match” block
 
 5
-00:00:14.222 --> 00:00:56.105
+00:00:12.540 --> 00:00:19.135
 Now press Play and try it
+
+6
+00:00:19.135 --> 00:00:26.030
+AR Light reads how bright the room is from the camera and lights the 3D objects to match.

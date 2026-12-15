@@ -1,17 +1,21 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.525
+00:00:00.707 --> 00:00:02.518
 Block: Light Sensor
 
 2
-00:00:02.525 --> 00:00:07.445
+00:00:02.518 --> 00:00:06.455
 Add the “Light Sensor” block
 
 3
-00:00:07.445 --> 00:00:09.272
+00:00:06.455 --> 00:00:08.273
 Add a counter and a burst effect
 
 4
-00:00:09.272 --> 00:00:46.292
+00:00:08.273 --> 00:00:12.185
 Now press Play and try it
+
+5
+00:00:12.185 --> 00:00:16.301
+Light Sensor measures how bright the webcam image is and tells you when it gets dark or bright.

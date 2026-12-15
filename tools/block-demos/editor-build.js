@@ -15,13 +15,13 @@ const PLUGIN_CODE = fs.readFileSync(path.join(ROOT, 'plugins/block-extras.js'), 
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });
 
 const OVERLAY = () => {
-  const st = document.createElement('style'); st.textContent = '#clip-sub{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483600;max-width:92%;padding:9px 18px;border-radius:10px;background:rgba(8,12,24,.92);color:#fff;font:600 19px/1.3 system-ui,sans-serif;text-align:center;box-shadow:0 4px 20px #000a;pointer-events:none}#clip-sub small{display:block;font-weight:400;font-size:14px;color:#aab8d6;margin-top:2px}#clip-cur{position:fixed;z-index:2147483601;width:22px;height:22px;pointer-events:none;left:0;top:0;transform:translate(-3px,-2px);filter:drop-shadow(0 1px 2px #000)}#clip-rip{position:fixed;z-index:2147483600;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #ffd23f;pointer-events:none;animation:clipRip .45s ease-out forwards}@keyframes clipRip{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(1.6)}}.clip-hl{outline:3px solid #ffd23f!important;outline-offset:2px;border-radius:6px}';
+  const st = document.createElement('style'); st.textContent = '#clip-sub.top{bottom:auto!important;top:46px!important}#clip-sub{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483600;max-width:92%;padding:9px 18px;border-radius:10px;background:rgba(8,12,24,.92);color:#fff;font:600 19px/1.3 system-ui,sans-serif;text-align:center;box-shadow:0 4px 20px #000a;pointer-events:none}#clip-sub small{display:block;font-weight:400;font-size:14px;color:#aab8d6;margin-top:2px}#clip-cur{position:fixed;z-index:2147483601;width:22px;height:22px;pointer-events:none;left:0;top:0;transform:translate(-3px,-2px);filter:drop-shadow(0 1px 2px #000)}#clip-rip{position:fixed;z-index:2147483600;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #ffd23f;pointer-events:none;animation:clipRip .45s ease-out forwards}@keyframes clipRip{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(1.6)}}.clip-hl{outline:3px solid #ffd23f!important;outline-offset:2px;border-radius:6px}';
   document.head.append(st);
   const sub = document.createElement('div'); sub.id = 'clip-sub'; sub.hidden = true; document.body.append(sub);
   const cur = document.createElement('div'); cur.id = 'clip-cur'; cur.innerHTML = '<svg viewBox="0 0 22 22" width="22" height="22"><path d="M3 2l14 8-6 1.5L8 18z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>'; document.body.append(cur);
   addEventListener('mousemove', (e) => { cur.style.left = e.clientX + 'px'; cur.style.top = e.clientY + 'px'; }, true);
   addEventListener('mousedown', (e) => { const r = document.createElement('div'); r.id = 'clip-rip'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px'; document.body.append(r); setTimeout(() => r.remove(), 500); }, true);
-  window.__sub = (t, s) => { sub.hidden = !t; sub.innerHTML = ''; if (t) { sub.append(document.createTextNode(t)); if (s) { const m = document.createElement('small'); m.textContent = s; sub.append(m); } } };
+  window.__top = (on) => sub.classList.toggle('top', !!on); window.__sub = (t, s) => { sub.hidden = !t; sub.innerHTML = ''; if (t) { sub.append(document.createTextNode(t)); if (s) { const m = document.createElement('small'); m.textContent = s; sub.append(m); } } };
 };
 const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { const m = Math.floor(s / 60), x = (s - m * 60).toFixed(3).padStart(6, '0'); return '00:' + String(m).padStart(2, '0') + ':' + x; }; return (i + 1) + '\n' + f(c.a) + ' --> ' + f(c.b) + '\n' + c.t + '\n'; }).join('\n');
 
@@ -32,7 +32,7 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
   const probe = await (await br.newContext({ viewport: { width: VW, height: VH } })).newPage(); await probe.goto(URL); await probe.waitForTimeout(1200);
   await probe.addScriptTag({ path: path.join(__dirname, 'core.js') }); for (const f of fs.readdirSync(__dirname).filter((x) => /^recipes-.*\.js$/.test(x)).sort()) await probe.addScriptTag({ path: path.join(__dirname, f) });
   if (!ids.length) ids = await probe.evaluate(() => Object.keys(window.__demos)); if (process.env.SHARD) { const [k, n] = process.env.SHARD.split('/').map(Number); ids = ids.filter((_, i) => i % n === k); }
-  const manifestPath = path.join(OUT, 'manifest.json'), man = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {}; const fails = [];
+  const manifestPath = path.join(OUT, 'manifest.json'), man = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {}; const fails = [], wlist = [];
 
   for (const id of ids) {
     if (!process.env.FORCE && man[id] && man[id].editor && man[id].kb <= 175 && fs.existsSync(path.join(OUT, id + '.vtt'))) { console.log('skip', id); continue; }
@@ -40,6 +40,7 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
     const ctx = await br.newContext({ viewport: { width: VW, height: VH }, recordVideo: { dir, size: { width: VW, height: VH } }, permissions: ['camera', 'microphone', 'clipboard-read', 'clipboard-write'] });
     try {
       await ctx.addInitScript(() => { window.__pad = { b: [], a: [0, 0, 0, 0] }; navigator.getGamepads = () => [{ id: 'Demo pad', index: 0, connected: true, mapping: 'standard', axes: window.__pad.a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!window.__pad.b[i], touched: !!window.__pad.b[i], value: window.__pad.b[i] ? 1 : 0 })), timestamp: performance.now() }, null, null, null]; });
+      await ctx.addInitScript(() => { const bat = { v: 87 }; const mkChar = (svc, id) => { const L = {}; const c = { writes: [], addEventListener: (t, f) => { L[t] = f; }, removeEventListener: () => {}, readValue: async () => new DataView(Uint8Array.of(id === 'battery_level' ? bat.v : 0).buffer), writeValue: async (d) => { window.__btw = Array.from(d); }, writeValueWithoutResponse: async () => {}, startNotifications: async () => { let bpm = 72; c._t = setInterval(() => { bpm += 3; if (bpm > 96) bpm = 70; L.characteristicvaluechanged && L.characteristicvaluechanged({ target: { value: new DataView(Uint8Array.of(0, bpm).buffer) } }); }, 500); return c; }, stopNotifications: async () => { clearInterval(c._t); } }; return c; }; const dev = { name: 'Demo Band', id: 'demo-1', addEventListener: () => {}, gatt: { connected: false, connect: async () => { dev.gatt.connected = true; return { connected: true, getPrimaryService: async (s) => ({ getCharacteristic: async (c) => mkChar(s, c) }) }; }, disconnect: () => { dev.gatt.connected = false; } } }; Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async () => dev }, configurable: true }); });
       await ctx.route('https://api.github.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ zen: 'Keep it logically awesome.' }) }));
       const pg = await ctx.newPage(); const tStart = Date.now(); await pg.goto(URL); await pg.waitForTimeout(1200);
       await pg.addScriptTag({ path: path.join(__dirname, 'core.js') }); for (const f of fs.readdirSync(__dirname).filter((x) => /^recipes-.*\.js$/.test(x)).sort()) await pg.addScriptTag({ path: path.join(__dirname, f) });
@@ -54,7 +55,7 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
         return { full, defs, script: m.script || [], ms: m.ms, cap: m.cap, id, dim: m.project.scenes[0].dim };
       }, id);
       await pg.evaluate(OVERLAY); const tOv = (Date.now() - tStart) / 1000; await pg.waitForTimeout(500);
-      const cues = []; let cueAt = null, cueText = ''; const t0 = () => (Date.now() - tStart) / 1000;
+      const warns = []; const cues = []; let cueAt = null, cueText = ''; const t0 = () => (Date.now() - tStart) / 1000;
       const say = async (t, s, hold) => { if (cueText) cues.push({ a: cueAt, b: t0(), t: cueText }); cueAt = t0(); cueText = t || ''; await pg.evaluate(([a, b]) => window.__sub(a, b), [t, s || '']); if (hold) await pg.waitForTimeout(hold); };
       const visible = plan.full.nodes.filter((n) => !n.aux), auxN = plan.full.nodes.filter((n) => n.aux), vis = new Set(visible.map((n) => n.id));
       /* layout: fit the recipe's positions into the canvas */
@@ -68,8 +69,10 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
         await say('Add the “' + d.label + '” block', 'Search the palette and click the block', 0);
         const s = await centerOf('.ge-pal input.search-input'); await move(s.x, s.y); await pg.mouse.click(s.x, s.y); await pg.keyboard.type(d.label, { delay: 70 });
         const it = await centerOf('.ge-pal .ge-item[data-block="' + n.type + '"]'); await move(it.x, it.y); await pg.waitForTimeout(250); await pg.mouse.click(it.x, it.y); await pg.waitForTimeout(350);
+        if (!(await pg.evaluate((t) => window.__ed.graph.graph.nodes.some((x, i, a) => i === a.length - 1 && x.type === t), n.type))) { await pg.evaluate((t) => window.__ed.graph.addBlockCenter(t), n.type); await pg.waitForTimeout(300); warns.push('the click on “' + d.label + '” did not add the block; added it directly'); }
         const info = await pg.evaluate(() => { const g = window.__ed.graph, nodes = g.graph.nodes, n = nodes[nodes.length - 1], el = g.world.querySelector('.ge-node[data-id="' + n.id + '"] .ge-head'), b = el.getBoundingClientRect(); return { id: n.id, x: b.left + 40, y: b.top + b.height / 2 }; });
         made[n.id] = info.id;
+        if (n.graph) await pg.evaluate(([nid, gr]) => { const g = window.__ed.graph, node = g.graph.nodes.find((x) => x.id === nid); node.graph = JSON.parse(JSON.stringify(gr)); }, [info.id, n.graph]); /* a bundle's inside */
         /* drag it to its place */
         const tx = L.left + L.x + n.x * L.z + 40 * L.z, ty = L.top + L.y + n.y * L.z + 14 * L.z; await move(info.x, info.y); await pg.mouse.down(); await move(tx, ty, 20); await pg.mouse.up(); await pg.waitForTimeout(250);
         await pg.evaluate(() => { const i = document.querySelector('.ge-pal input.search-input'); if (i) { i.value = ''; i.dispatchEvent(new Event('input')); } });
@@ -115,13 +118,16 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
         await pg.evaluate(([aux, wires, madeMap]) => { const g = window.__ed.graph; for (const a of aux) { const n = Object.assign({}, a); delete n.aux; g.graph.nodes.push(n); madeMap[a.id] = a.id; } const ids = new Set(g.graph.nodes.map((n) => n.id)); for (const w of wires) if (ids.has(madeMap[w.from] || w.from) && ids.has(madeMap[w.to] || w.to)) g.graph.wires.push(Object.assign({}, w, { from: madeMap[w.from] || w.from, to: madeMap[w.to] || w.to })); g.render(); g.drawWires(); g.changed(true); }, [auxN, plan.full.wires.filter((w) => (auxN.some((a) => a.id === w.to || a.id === w.from)) || !(vis.has(w.from) && vis.has(w.to))), made]);
       }
       await pg.evaluate(() => { const g = window.__ed.graph; g.fit(); }); await pg.waitForTimeout(600);
-      await say('Now press Play and try it', plan.cap.length > 120 ? plan.cap.slice(0, 117) + '…' : plan.cap, 700);
+      { const nodesNow = await pg.evaluate(() => window.__ed.graph.graph.nodes.map((n) => n.type)); const must = plan.full.nodes.map((n) => n.type); const lost = must.filter((t) => !nodesNow.includes(t)); if (lost.length) warns.push('blocks missing in the editor graph: ' + [...new Set(lost)].join(', ')); const dump = await pg.evaluate(() => JSON.stringify(window.__ed.graph.graph)); const eg = JSON.parse(dump); for (const fn of plan.full.nodes) { const en = eg.nodes.find((x) => x.type === fn.type && !eg.nodes.some((y) => y !== x && 0)); if (!en) continue; for (const [k, v] of Object.entries(fn.params || {})) if (String((en.params || {})[k]) !== String(v) && !(en.params || {})[k] === undefined) warns.push(fn.type + '.' + k + ' = ' + JSON.stringify((en.params || {})[k]) + ' (wanted ' + JSON.stringify(v) + ')'); } if (eg.wires.length < plan.full.wires.length) warns.push('nodes ' + eg.nodes.map((x) => x.type).join(',') + ' wires ' + eg.wires.length + '/' + plan.full.wires.length + ': ' + JSON.stringify(eg.wires.map((w) => w.from.slice(-3) + ':' + w.out + '>' + w.to.slice(-3) + ':' + w.in)));
+          if (!nodesNow.includes(id) && plan.full.nodes.some((n) => n.type === id)) warns.push('the demonstrated block is not on the canvas'); }
+      await say('Now press Play and try it', 'The game takes a moment to start', 700);
       const playTab = await centerOf('.gl-tab:has-text("Play")'); await move(playTab.x, playTab.y); await pg.mouse.click(playTab.x, playTab.y);
-      await pg.evaluate(() => { const e = window.__ed; if (!e.root.classList.contains('hide-right')) e.togglePanel('right'); }); await pg.locator('.gl-vtools select').first().selectOption('actual').catch(() => {}); await pg.waitForSelector('iframe', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(plan.dim === '3d' ? 2500 : 1200);
-      const frameEl = pg.locator('.gl-play iframe, iframe').first(), fb = await frameEl.boundingBox(); const fr = pg.frames().find((f) => f !== pg.mainFrame());
+      await pg.evaluate(() => { const e = window.__ed; if (!e.root.classList.contains('hide-right')) e.togglePanel('right'); }); await pg.locator('.gl-vtools select').first().selectOption('actual', { timeout: 1500 }).catch(() => {}); await pg.waitForSelector('iframe', { timeout: 15000 }).catch(() => {}); await pg.waitForTimeout(plan.dim === '3d' ? 2500 : 1200);
+      for (let i = 0; i < 80; i++) { const f0 = pg.frames().find((f) => f !== pg.mainFrame()); const ready = f0 && await f0.evaluate(() => !!window.__vxGame).catch(() => false); if (ready) break; await pg.waitForTimeout(500); if (i === 79) console.log('  (game frame never reported ready)'); } /* wait until the game is really running */
+      const frameEl = pg.locator('.gl-play iframe, iframe').first(), fb = await frameEl.boundingBox(); await frameEl.evaluate((e) => e.focus()).catch(() => {}); /* keys must reach the game, like a player who clicked into it */ await pg.evaluate(() => window.__top(true)); await say(plan.cap.length > 120 ? plan.cap.slice(0, 117) + '…' : plan.cap, 'Watch the game below', 0); const fr = pg.frames().find((f) => f !== pg.mainFrame());
       const GX = fb ? fb.x : 0, GY = fb ? fb.y : 0, GW = fb ? fb.width : 960, GH = fb ? fb.height : 540;
       const pt = (gx, gy, css) => (css ? { x: GX + gx, y: GY + gy } : { x: GX + (gx / 960) * GW, y: GY + (gy / 540) * GH });
-      try { await fr.evaluate(() => window.focus()); } catch { /* no focus */ }
+      try { await fr.evaluate(() => window.focus()); await frameEl.evaluate((e) => e.focus()); } catch { /* no focus */ }
       const start = Date.now();
       for (const st of plan.script) {
         const [t, op0, a, b, c, e] = st; const css = ['cclick', 'cdrag', 'cmdown', 'cmove'].includes(op0), op = css ? op0.slice(1) : op0; const wait = t - (Date.now() - start); if (wait > 0) await pg.waitForTimeout(wait);
@@ -136,16 +142,18 @@ const vtt = (cues) => 'WEBVTT\n\n' + cues.map((c, i) => { const f = (s) => { con
           else if (op === 'eval') await fr.evaluate(a); else if (op === 'text') await pg.keyboard.type(a);
         } catch { /* a step that cannot run in the frame is skipped */ }
       }
-      const rest = plan.ms - (Date.now() - start); if (rest > 0) await pg.waitForTimeout(rest); await say('', '', 0);
+      const rest = plan.ms - (Date.now() - start); if (rest > 0) await pg.waitForTimeout(rest);
+      { const hud = await fr.evaluate(() => [...document.querySelectorAll('[data-vx-label]')].map((e) => e.textContent).join(' | ')).catch(() => ''); if (/\{[\w.]+\}|undefined|null|NaN/.test(hud)) warns.push('label still shows: ' + hud.slice(0, 80)); }
+      await say('', '', 0);
       const raw = await pg.video().path(); await ctx.close();
       const skip = Math.max(0, tOv - 0.2); // the page load before the overlay exists is cut away
       const out = path.join(OUT, id + '.webm'); cp.execFileSync('ffmpeg', ['-y', '-v', 'error', '-ss', skip.toFixed(2), '-i', raw, '-t', String(Math.ceil(t0() - skip + 0.6)), '-vf', 'scale=' + OUTW + ':-2,fps=10', '-c:v', 'libvpx-vp9', '-crf', '46', '-b:v', '0', '-deadline', 'good', '-cpu-used', '4', '-an', out], { stdio: 'inherit' });
       fs.writeFileSync(path.join(OUT, id + '.vtt'), vtt(cues.filter((c) => c.t).map((c) => ({ a: Math.max(0, c.a - skip), b: Math.max(0.2, c.b - skip), t: c.t }))));
-      man[id] = { cap: plan.cap, kb: Math.round(fs.statSync(out).size / 1024), editor: true }; console.log('ok', id, man[id].kb + ' KB', cues.length + ' cues');
+      man[id] = { cap: plan.cap, kb: Math.round(fs.statSync(out).size / 1024), editor: true, warn: warns.length ? warns : undefined }; if (warns.length) { wlist.push(id + ': ' + warns.join('; ')); } console.log('ok', id, man[id].kb + ' KB', cues.length + ' cues');
     } catch (e) { fails.push(id); console.log('FAIL', id, String(e && e.message || e).slice(0, 220)); try { await ctx.close(); } catch { /* closed */ } }
     { const fresh = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {}; if (man[id]) fresh[id] = man[id]; fs.writeFileSync(manifestPath, JSON.stringify(fresh, null, 1)); }
   }
   Object.assign(man, JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
   const ids2 = Object.keys(man).sort(); fs.writeFileSync(path.join(OUT, 'manifest.js'), '/* generated by tools/block-demos – block id → caption of its demo clip */\nwindow.VX = window.VX || {};\nVX.docClips = ' + JSON.stringify(Object.fromEntries(ids2.map((k) => [k, man[k].cap]))) + ';\n');
-  await br.close(); console.log('failed:', fails.join(', ') || 'none');
+  await br.close(); console.log('failed:', fails.join(', ') || 'none'); console.log('warnings:\n' + (wlist.join('\n') || 'none'));
 })();

@@ -1,41 +1,45 @@
 WEBVTT
 
 1
-00:00:00.707 --> 00:00:02.522
+00:00:00.704 --> 00:00:02.507
 Block: Touch Check
 
 2
-00:00:02.522 --> 00:00:07.916
+00:00:02.507 --> 00:00:05.976
 Add the “Touch Check” block
 
 3
-00:00:07.916 --> 00:00:09.016
+00:00:05.976 --> 00:00:06.726
 Set “Check every frame (report changes)” to true
 
 4
-00:00:09.016 --> 00:00:13.852
+00:00:06.726 --> 00:00:09.668
 Add the “Colors” block
 
 5
-00:00:13.852 --> 00:00:14.923
+00:00:09.668 --> 00:00:10.132
 Set “Colour” to #4cc38a
 
 6
-00:00:14.923 --> 00:00:17.668
+00:00:10.132 --> 00:00:11.365
 Connect the blocks
 
 7
-00:00:17.668 --> 00:00:22.814
+00:00:11.365 --> 00:00:14.377
 Add the “Colors” block
 
 8
-00:00:22.814 --> 00:00:23.686
+00:00:14.377 --> 00:00:15.320
 Set “Colour” to #4db8ff
 
 9
-00:00:23.686 --> 00:00:26.710
+00:00:15.320 --> 00:00:18.212
 Connect the blocks
 
 10
-00:00:26.710 --> 00:01:02.835
+00:00:18.212 --> 00:00:23.126
 Now press Play and try it
+
+11
+00:00:23.126 --> 00:00:26.682
+Touch Check detects fingers on the screen – touching, how many, or touching this object. While held, the box turns gr…

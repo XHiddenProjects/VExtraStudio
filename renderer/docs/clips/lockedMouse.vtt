@@ -1,37 +1,41 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.510
+00:00:00.714 --> 00:00:02.527
 Block: Locked Mouse
 
 2
-00:00:02.510 --> 00:00:06.402
+00:00:02.527 --> 00:00:07.069
 Add the “Locked Mouse” block
 
 3
-00:00:06.402 --> 00:00:10.205
+00:00:07.069 --> 00:00:11.334
 Add the “Rotation” block
 
 4
-00:00:10.205 --> 00:00:10.885
+00:00:11.334 --> 00:00:12.074
 Set “Mode” to add
 
 5
-00:00:10.885 --> 00:00:11.492
+00:00:12.074 --> 00:00:12.736
 Set “3D axis” to z
 
 6
-00:00:11.492 --> 00:00:12.088
+00:00:12.736 --> 00:00:13.411
 Set “Values come from” to signal
 
 7
-00:00:12.089 --> 00:00:13.812
+00:00:13.411 --> 00:00:15.301
 Connect the blocks
 
 8
-00:00:13.812 --> 00:00:15.633
+00:00:15.301 --> 00:00:17.119
 Add a counter and a burst effect
 
 9
-00:00:15.633 --> 00:00:51.172
+00:00:17.119 --> 00:00:21.403
 Now press Play and try it
+
+10
+00:00:21.403 --> 00:00:24.842
+Locked Mouse captures the mouse (click the game) and sends how far it moved (dx, dy) – the basis of mouse-look in fir…

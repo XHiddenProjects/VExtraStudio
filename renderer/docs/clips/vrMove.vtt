@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.518
+00:00:00.705 --> 00:00:02.508
 Block: VR Move
 
 2
-00:00:02.518 --> 00:00:07.395
+00:00:02.508 --> 00:00:05.510
 Add the “VR Mode” block
 
 3
-00:00:07.395 --> 00:00:08.696
+00:00:05.510 --> 00:00:06.262
 Set “Use” to stereo
 
 4
-00:00:08.696 --> 00:00:13.599
+00:00:06.262 --> 00:00:09.667
 Add the “VR Move” block
 
 5
-00:00:13.599 --> 00:00:55.440
+00:00:09.667 --> 00:00:15.956
 Now press Play and try it
+
+6
+00:00:15.956 --> 00:00:23.097
+VR Move walks the player around (smooth, snap-turn or teleport) with the controller stick. In the computer fallback u…

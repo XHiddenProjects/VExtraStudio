@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Builds the static "live demo" of Vextra Studio for GitHub Pages (or any static host).
+/* Builds the Vextra website (home with a Download section, Explore, Account) for GitHub Pages (or any static host).
    It is the normal browser build (renderer/ + renderer/vendor) plus:
      • __ext/plugins and __ext/themes – what `npm run web` serves on the fly (the built-in plugins and themes), written as files
      • a small "demo" bar (demo.js) that explains what is different from the desktop app
@@ -15,15 +15,18 @@ if (!fs.existsSync(path.join(src, 'vendor', 'three'))) { console.log('[web] rend
 fs.rmSync(out, { recursive: true, force: true });
 const app = path.join(out, 'studio');   /* the website is the main page; the Studio lives under /studio/ */
 fs.mkdirSync(out, { recursive: true });
-fs.cpSync(src, app, { recursive: true });
+const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
+const withStudio = process.argv.includes('--with-studio');   /* the website no longer ships the editor; --with-studio adds it under /studio/ for people who self-host the live demo */
+if (withStudio) fs.cpSync(src, app, { recursive: true });
+fs.copyFileSync(path.join(src, 'icon-192.png'), path.join(out, 'icon.png'));
 
+if (withStudio) {
 for (const kind of ['plugins', 'themes']) {
   const d = path.join(root, kind); fs.mkdirSync(path.join(app, '__ext'), { recursive: true });
   const list = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => !f.startsWith('.')).map((f) => ({ file: f, content: fs.readFileSync(path.join(d, f), 'utf8') })) : [];
   fs.writeFileSync(path.join(app, '__ext', kind), JSON.stringify(list));
 }
 
-const version = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
 const repo = process.env.GITHUB_REPOSITORY || '';
 const demo = `/* Live demo bar – added by scripts/build-web.js (not part of the desktop app). */
 (function () {
@@ -45,6 +48,8 @@ if (!/<head[^>]*>/i.test(html)) { console.error('[web] index.html has no <head>'
 html = html.replace(/<head[^>]*>/i, (m) => m + '\n<script>window.__VX_DEMO = true;</script>\n<script src="gate.js"></script>').replace('</body>', '<script src="demo.js"></script>\n</body>');
 fs.writeFileSync(idx, html);
 
+}
+
 /* the main website (site/) + its settings. VEXTRA_SERVER_URL = the Vextra server that handles accounts and sharing (empty = no accounts). */
 /* The three pages are kept under site/pages/ with DIFFERENT file names (home.html, explore.html, account.html) and placed here as index.html files. When all three were called index.html in different folders, copying or unzipping the project on some systems flattened them and the last one (Explore) replaced the home page. Anything else called index.html / explore / account directly in site/ is an old leftover and is ignored. */
 fs.cpSync(path.join(root, 'site'), out, { recursive: true, filter: (src) => { const r = path.relative(path.join(root, 'site'), src).split(path.sep); return !(r[0] === 'pages' || (r.length === 1 && r[0] === 'index.html') || r[0] === 'explore' || r[0] === 'account'); } });
@@ -65,11 +70,13 @@ if (serverUrl && process.env.CI && !/^https:\/\//i.test(serverUrl)) {
 }
 const siteVersion = (() => { try { return fs.readFileSync(path.join(root, 'WEBSITE_VERSION'), 'utf8').trim() || version; } catch { return version; } })();
 fs.writeFileSync(path.join(out, 'site-config.json'), JSON.stringify({ serverUrl, requireLogin: /^(1|true|yes)$/i.test(process.env.VEXTRA_REQUIRE_LOGIN || ''), name: 'Vextra Studio', version, siteVersion }, null, 2));
+if (withStudio) {
 /* gate.js runs first in the Studio: it fixes the server for this site (everybody uses the same one, so accounts work on the web and the desktop)
    and (optionally) sends signed-out visitors to the account page. The address is not written into the user's settings. */
 fs.writeFileSync(path.join(app, 'gate.js'), `(function(){try{var x=new XMLHttpRequest();x.open('GET','../site-config.json',false);x.send();if(x.status!==200)return;var c=JSON.parse(x.responseText);if(!c.serverUrl)return;
 window.__VX_MANAGED={serverUrl:c.serverUrl};
 if(c.requireLogin){var k='vx-secret-cloudToken:'+String(c.serverUrl).replace(/\\/+$/,'');var t=null;try{t=localStorage.getItem(k);}catch(e){}if(!t)location.replace('../account/?next=studio/');}}catch(e){}})();\n`);
+}
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 const size = (p) => fs.readdirSync(p, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? size(path.join(p, e.name)) : fs.statSync(path.join(p, e.name)).size), 0);

@@ -1,39 +1,43 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.513
+00:00:00.711 --> 00:00:02.520
 Block: Text List
 
 2
-00:00:02.513 --> 00:00:07.563
+00:00:02.520 --> 00:00:06.586
 Add the “Keyboard” block
 
 3
-00:00:07.563 --> 00:00:13.002
+00:00:06.586 --> 00:00:09.606
 Add the “Text” block
 
 4
-00:00:13.002 --> 00:00:15.793
+00:00:09.606 --> 00:00:11.512
 Set “Text” to apple
 banana
 cherry
 
 5
-00:00:15.793 --> 00:00:18.441
+00:00:11.512 --> 00:00:12.865
 Connect the blocks
 
 6
-00:00:18.441 --> 00:00:22.797
+00:00:12.865 --> 00:00:17.150
 Add the “Text List” block
 
 7
-00:00:22.797 --> 00:00:25.116
+00:00:17.150 --> 00:00:19.406
 Connect the blocks
 
 8
-00:00:25.116 --> 00:00:26.961
+00:00:19.406 --> 00:00:21.236
 Add a counter and a burst effect
 
 9
-00:00:26.961 --> 00:01:03.230
+00:00:21.236 --> 00:00:25.385
 Now press Play and try it
+
+10
+00:00:25.385 --> 00:00:28.751
+Text List splits text into a list (one item per line or by a separator) and sends it plus the count.

@@ -1,37 +1,41 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.513
+00:00:00.705 --> 00:00:02.512
 Block: Text Sanitize
 
 2
-00:00:02.513 --> 00:00:07.764
+00:00:02.512 --> 00:00:05.708
 Add the “Keyboard” block
 
 3
-00:00:07.764 --> 00:00:13.692
+00:00:05.708 --> 00:00:10.023
 Add the “Text” block
 
 4
-00:00:13.692 --> 00:00:16.590
+00:00:10.023 --> 00:00:12.151
 Set “Text” to   <b>Hi</b>    there  
 
 5
-00:00:16.590 --> 00:00:18.923
+00:00:12.151 --> 00:00:14.183
 Connect the blocks
 
 6
-00:00:18.923 --> 00:00:23.588
+00:00:14.183 --> 00:00:18.208
 Add the “Text Sanitize” block
 
 7
-00:00:23.588 --> 00:00:25.742
+00:00:18.208 --> 00:00:20.325
 Connect the blocks
 
 8
-00:00:25.742 --> 00:00:27.576
+00:00:20.325 --> 00:00:22.143
 Add a counter and a burst effect
 
 9
-00:00:27.576 --> 00:01:03.890
+00:00:22.143 --> 00:00:26.539
 Now press Play and try it
+
+10
+00:00:26.539 --> 00:00:29.805
+Text Sanitize cleans user text: trim, collapse spaces, strip HTML, limit length. “  <b>Hi</b>   there ” → “Hi there”.

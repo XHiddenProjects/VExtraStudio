@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.512
+00:00:00.706 --> 00:00:02.512
 Block: Accelerometer
 
 2
-00:00:02.512 --> 00:00:09.057
+00:00:02.512 --> 00:00:06.073
 Add the “Accelerometer” block
 
 3
-00:00:09.057 --> 00:00:10.480
+00:00:06.073 --> 00:00:06.892
 Set “Scale” to 3
 
 4
-00:00:10.480 --> 00:00:16.315
+00:00:06.892 --> 00:00:10.052
 Add the “Velocity” block
 
 5
-00:00:16.315 --> 00:00:17.423
+00:00:10.052 --> 00:00:10.591
 Set “Y” to 0
 
 6
-00:00:17.423 --> 00:00:18.725
+00:00:10.591 --> 00:00:11.087
 Set “Values come from” to signalX
 
 7
-00:00:18.725 --> 00:00:22.001
+00:00:11.087 --> 00:00:12.960
 Connect the blocks
 
 8
-00:00:22.001 --> 00:00:58.485
+00:00:12.960 --> 00:00:16.795
 Now press Play and try it
+
+9
+00:00:16.795 --> 00:00:20.271
+Accelerometer reads how the phone is tilted. On a computer the arrow keys pretend to tilt it. Tilt left/right and the…

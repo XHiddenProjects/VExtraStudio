@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.517
+00:00:00.704 --> 00:00:02.510
 Block: Level
 
 2
-00:00:02.517 --> 00:00:06.883
+00:00:02.510 --> 00:00:05.926
 Add the “Keyboard” block
 
 3
-00:00:06.883 --> 00:00:10.731
+00:00:05.926 --> 00:00:09.027
 Add the “Level” block
 
 4
-00:00:10.731 --> 00:00:12.904
+00:00:09.027 --> 00:00:11.439
 Connect the blocks
 
 5
-00:00:12.904 --> 00:00:14.740
+00:00:11.439 --> 00:00:13.271
 Add a counter and a burst effect
 
 6
-00:00:14.740 --> 00:00:50.897
+00:00:13.271 --> 00:00:17.624
 Now press Play and try it
+
+7
+00:00:17.624 --> 00:00:21.110
+Level tells you about the current level: its number, name and how many there are – or marks it complete.

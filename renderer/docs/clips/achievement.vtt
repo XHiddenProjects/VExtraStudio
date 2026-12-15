@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.518
+00:00:00.708 --> 00:00:02.514
 Block: Achievement
 
 2
-00:00:02.518 --> 00:00:07.794
+00:00:02.514 --> 00:00:06.415
 Add the “Keyboard” block
 
 3
-00:00:07.794 --> 00:00:12.868
+00:00:06.415 --> 00:00:10.703
 Add the “Achievement” block
 
 4
-00:00:12.868 --> 00:00:14.951
+00:00:10.703 --> 00:00:12.487
 Set “Achievement id” to first-press
 
 5
-00:00:14.951 --> 00:00:16.440
+00:00:12.487 --> 00:00:13.807
 Set “Title” to First press!
 
 6
-00:00:16.440 --> 00:00:18.375
+00:00:13.807 --> 00:00:15.460
 Set “Description” to You pressed Space
 
 7
-00:00:18.375 --> 00:00:21.197
+00:00:15.460 --> 00:00:18.218
 Connect the blocks
 
 8
-00:00:21.197 --> 00:00:57.758
+00:00:18.218 --> 00:00:22.975
 Now press Play and try it
+
+9
+00:00:22.975 --> 00:00:26.844
+Achievement unlocks a badge once and shows a toast (“already” fires if it was earned before). Press Space.

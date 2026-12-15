@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.520
+00:00:00.702 --> 00:00:02.515
 Block: Calendar
 
 2
-00:00:02.520 --> 00:00:08.116
+00:00:02.515 --> 00:00:07.180
 Add the “Calendar” block
 
 3
-00:00:08.116 --> 00:00:09.322
+00:00:07.180 --> 00:00:07.690
 Set “What "out" sends” to time
 
 4
-00:00:09.322 --> 00:00:10.614
+00:00:07.690 --> 00:00:08.743
 Set “Also send every N seconds (0 = off)” to 1
 
 5
-00:00:10.614 --> 00:00:12.434
+00:00:08.743 --> 00:00:10.557
 Add a counter and a burst effect
 
 6
-00:00:12.434 --> 00:00:48.913
+00:00:10.557 --> 00:00:14.921
 Now press Play and try it
+
+7
+00:00:14.921 --> 00:00:18.724
+Calendar reads the real clock – date, time, weekday, hour… Here it shows the current time, refreshed every second.

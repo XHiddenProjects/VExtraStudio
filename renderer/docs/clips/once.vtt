@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.514
+00:00:00.703 --> 00:00:02.507
 Block: Once
 
 2
-00:00:02.514 --> 00:00:06.683
+00:00:02.507 --> 00:00:05.880
 Add the “Once” block
 
 3
-00:00:06.683 --> 00:00:07.668
+00:00:05.880 --> 00:00:07.358
 Set “Delay (s)” to 0.8
 
 4
-00:00:07.668 --> 00:00:09.488
+00:00:07.358 --> 00:00:09.175
 Add a counter and a burst effect
 
 5
-00:00:09.488 --> 00:00:45.322
+00:00:09.175 --> 00:00:13.972
 Now press Play and try it
+
+6
+00:00:13.972 --> 00:00:17.411
+Once fires a single time when the game starts (after its delay) and sends 1 from its output. Nothing to connect – the…

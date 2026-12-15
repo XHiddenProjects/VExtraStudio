@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.519
+00:00:00.707 --> 00:00:02.516
 Block: Ease
 
 2
-00:00:02.519 --> 00:00:07.046
+00:00:02.516 --> 00:00:06.641
 Add the “Keyboard” block
 
 3
-00:00:07.046 --> 00:00:11.056
+00:00:06.641 --> 00:00:09.698
 Add the “Ease” block
 
 4
-00:00:11.056 --> 00:00:41.419
+00:00:09.698 --> 00:00:40.035
 Connect the blocks
 
 5
-00:00:41.419 --> 00:00:46.524
+00:00:40.035 --> 00:00:44.118
 Add the “Alpha” block
 
 6
-00:00:46.524 --> 00:00:47.593
+00:00:44.118 --> 00:00:44.936
 Set “Values come from” to signal
 
 7
-00:00:47.593 --> 00:00:50.617
+00:00:44.936 --> 00:00:47.445
 Connect the blocks
 
 8
-00:00:50.617 --> 00:01:26.467
+00:00:47.445 --> 00:00:51.930
 Now press Play and try it
+
+9
+00:00:51.930 --> 00:00:55.469
+Ease turns “start” into a smooth 0 → 1 curve (here quadOut over 1 s). Wired to Alpha, the box fades smoothly instead …

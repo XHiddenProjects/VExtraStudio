@@ -20,16 +20,67 @@
     return fetch(base() + path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || j.message || 'Something went wrong (' + r.status + ')'); e.status = r.status; throw e; } return j; }); });
   }
   var W = (window.VXWeb = { cfg: cfg, api: api, token: token, setToken: setToken });
-  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; });
+  /* The app opens the website as  …/#sync=TICKET&server=ADDRESS  : the ticket (single use, 2 minutes) is swapped for this browser's own session. The fragment is never sent to a server. */
+  var okServer = function (u) { return /^https:\/\/[^\s\/]+(:\d+)?$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(u); };
+  var syncFromApp = function () {
+    var m = /[#&]sync=([A-Za-z0-9_-]{8,80})/.exec(location.hash || ''), sv = /[#&]server=([^&]+)/.exec(location.hash || ''); if (!m) return Promise.resolve();
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
+    var server = ''; try { server = sv ? decodeURIComponent(sv[1]).replace(/\/+$/, '') : ''; } catch (e) { server = ''; }
+    if (!cfg.serverUrl && okServer(server)) { cfg.serverUrl = server; try { localStorage.setItem('vx-site-server', server); } catch (e) { /* storage blocked */ } }
+    if (!cfg.serverUrl) return Promise.resolve();
+    return api('POST', '/api/sync/redeem', { ticket: m[1] }).then(function (j) { if (j && j.token) setToken(j.token); }).catch(function () { /* expired or used: the visitor simply stays signed out */ });
+  };
+  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; if (!cfg.serverUrl) { try { var rs = localStorage.getItem('vx-site-server'); if (rs && okServer(rs)) cfg.serverUrl = rs; } catch (e) { /* storage blocked */ } } try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; }).then(function (c) { return syncFromApp().then(function () { return c; }); });
 
-  /* header: show who is signed in */
+  /* a round picture for an account (DOM calls only); falls back to the first letter */
+  var avatarNode = function (user, hasPic, label, cls) {
+    var d = document.createElement('span'); d.className = 'avatar ' + (cls || ''); d.setAttribute('aria-hidden', 'true'); d.textContent = String(label || user || '?').charAt(0).toUpperCase();
+    if (hasPic && cfg.serverUrl) { var im = new Image(); im.alt = ''; im.onload = function () { d.textContent = ''; d.appendChild(im); }; im.src = base() + '/api/avatar/' + encodeURIComponent(user) + '?v=' + encodeURIComponent(String(hasPic)); }
+    return d;
+  };
+  /* header: the person signed in to the app (no log-in / register button – accounts are made in the app); otherwise a Download button */
+  W.me = null;
   W.header = function () {
     var slot = el('#who'); if (!slot) return;
-    /* built with DOM calls (not HTML strings) so nothing read from the page can be reinterpreted as markup */
-    var link = function (text) { var a = document.createElement('a'); a.className = 'btn'; a.setAttribute('href', BASE + 'account/'); a.textContent = text; slot.textContent = ''; slot.appendChild(a); };
-    var out = function () { link(cfg.serverUrl ? 'Log in / Register' : 'Account'); };
-    if (!cfg.serverUrl || !token()) return out();
-    api('GET', '/api/me').then(function (j) { link((j.user && (j.user.display || j.user.username)) || 'Account'); }).catch(function (e) { if (e.status === 401) setToken(''); out(); });
+    var dl = function () { var a = document.createElement('a'); a.className = 'btn'; a.setAttribute('href', BASE + '#download'); a.textContent = 'Download'; slot.textContent = ''; slot.appendChild(a); };
+    if (!cfg.serverUrl || !token()) return dl();
+    api('GET', '/api/me').then(function (j) {
+      var u = j.user || {}; W.me = u; var a = document.createElement('a'); a.className = 'who'; a.setAttribute('href', BASE + 'account/'); a.setAttribute('title', 'Signed in as @' + (u.username || ''));
+      a.appendChild(avatarNode(u.username, u.avatar, u.displayName || u.username, 'sm')); var n = document.createElement('span'); n.textContent = u.displayName || u.username || 'Account'; a.appendChild(n); slot.textContent = ''; slot.appendChild(a);
+    }).catch(function (e) { if (e.status === 401) setToken(''); dl(); });
+  };
+
+  /* download: picks the right build for this device; everything else is one click away */
+  var REL = 'https://github.com/xhiddenprojects/VExtraStudio/releases/latest', API = 'https://api.github.com/repos/xhiddenprojects/VExtraStudio/releases/latest';
+  var OSES = [
+    { id: 'windows', name: 'Windows', icon: '🪟', re: /\.(exe|msi)$/i, hint: 'Installer (.exe or .msi)' },
+    { id: 'macos', name: 'macOS', icon: '🍎', re: /\.dmg$/i, hint: 'Disk image (.dmg)' },
+    { id: 'linux', name: 'Linux', icon: '🐧', re: /\.(AppImage|deb|rpm)$/i, hint: 'AppImage, .deb or .rpm' },
+    { id: 'android', name: 'Android', icon: '🤖', re: /\.apk$/i, hint: 'Android app (.apk)' },
+    { id: 'ios', name: 'iPhone / iPad', icon: '📱', re: /\.ipa$/i, hint: 'Unsigned .ipa (sideload with your own certificate)' }
+  ];
+  W.detectOS = function () {
+    var ua = navigator.userAgent || '', pf = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(pf) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/i.test(ua)) return 'android'; if (/Win/i.test(pf) || /Windows/i.test(ua)) return 'windows'; if (/Mac/i.test(pf) || /Macintosh/i.test(ua)) return 'macos'; if (/Linux|X11|CrOS/i.test(pf + ua)) return 'linux'; return 'windows';
+  };
+  W.download = function (box) {
+    var mine = W.detectOS(), assets = [], ver = '', draw = function () {
+      box.textContent = '';
+      var pick = OSES.filter(function (o) { return o.id === mine; })[0], others = OSES.filter(function (o) { return o.id !== mine; });
+      var linkFor = function (o) { var a = assets.filter(function (x) { return o.re.test(x.name); })[0]; return a && /^https:\/\/github\.com\//.test(a.url) ? a.url : REL; };
+      var mk = function (o, big) {
+        var a = document.createElement('a'); a.className = big ? 'btn primary big' : 'btn'; a.setAttribute('href', linkFor(o)); a.setAttribute('rel', 'noopener');
+        a.appendChild(document.createTextNode(o.icon + ' ' + (big ? 'Download for ' : '') + o.name + (big && ver ? ' (v' + ver + ')' : ''))); return a;
+      };
+      var main = document.createElement('div'); main.className = 'card dl-main'; var h3 = document.createElement('h3'); h3.textContent = 'We found your device: ' + pick.name; var p = document.createElement('p'); p.textContent = pick.hint + '. Free, no account needed to start.';
+      main.appendChild(h3); main.appendChild(p); main.appendChild(mk(pick, true)); box.appendChild(main);
+      var ph = document.createElement('p'); ph.className = 'sub'; ph.textContent = 'Not your device? Pick another:'; box.appendChild(ph);
+      var row = document.createElement('div'); row.className = 'dl-others'; others.forEach(function (o) { row.appendChild(mk(o, false)); }); box.appendChild(row);
+      var lead = el('#dl-lead'); if (lead) lead.textContent = 'Free for ' + OSES.map(function (o) { return o.name; }).join(', ') + '.';
+    };
+    draw();
+    getJSON(API, 6000).then(function (r) { ver = String(r.tag_name || '').replace(/^v/i, '').replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 20); assets = (r.assets || []).map(function (a) { return { name: String(a.name || ''), url: String(a.browser_download_url || '') }; }); draw(); }).catch(function () { /* the release page link already works */ });
   };
 
   /* explore: everything people published, who made it, and what is yours */
@@ -101,11 +152,12 @@
         var body;
         if (kind === 'people') {
           var cs = (j.creators || []).filter(function (c) { return !q || (c.user + ' ' + c.displayName).toLowerCase().indexOf(q) >= 0; });
-          body = '<div class="grid">' + (cs.map(function (c) { return '<button class="card person" data-user="' + esc(c.user) + '"><div class="avatar" aria-hidden="true">' + esc((c.displayName || c.user).charAt(0).toUpperCase()) + '</div><div><h3>' + esc(c.displayName) + (c.user === me ? ' <span class="tag you">You</span>' : '') + '</h3><p>@' + esc(c.user) + ' · ' + c.items + ' creation' + (c.items === 1 ? '' : 's') + '</p></div></button>'; }).join('') || '<div class="card"><p>No creators yet.</p></div>') + '</div><p class="sub" style="margin-top:12px">People appear here once they have published something.</p>';
+          body = '<div class="grid">' + (cs.map(function (c) { return '<button class="card person" data-user="' + esc(c.user) + '"><div class="avatar" aria-hidden="true" data-pic="' + (c.avatar ? '1' : '') + '" data-u="' + esc(c.user) + '">' + esc((c.displayName || c.user).charAt(0).toUpperCase()) + '</div><div><h3>' + esc(c.displayName) + (c.user === me ? ' <span class="tag you">You</span>' : '') + '</h3><p>@' + esc(c.user) + ' · ' + c.items + ' creation' + (c.items === 1 ? '' : 's') + '</p></div></button>'; }).join('') || '<div class="card"><p>No creators yet.</p></div>') + '</div><p class="sub" style="margin-top:12px">People appear here once they have published something.</p>';
         } else body = '<div class="grid">' + (list.map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>' + (kind === 'mine' ? 'You have not published anything yet. Open the Studio and use Cloud ▸ Publish.' : 'Nothing found.') + '</p></div>') + '</div>';
         box.innerHTML = note + head + body;
         box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
         box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
+        box.querySelectorAll('.avatar[data-pic="1"]').forEach(function (d) { var im = new Image(); im.alt = ''; im.onload = function () { d.textContent = ''; d.appendChild(im); }; im.src = base() + '/api/avatar/' + encodeURIComponent(d.getAttribute('data-u')); });
         wireRetry(); var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
         var qi = box.querySelector('#q'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n = box.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
       };
@@ -114,25 +166,19 @@
   };
   W.stats = function (done) { W.load().then(function (j) { done({ creators: (j.creators || []).length, items: (j.sites || []).length, games: (j.sites || []).filter(function (x) { return x.kind === 'game'; }).length }); }).catch(function () { done(null); }); };
 
-  /* account page */
+  /* account page: your profile as the app has it (read-only here). Accounts are created and edited in the app; names are unique across Vextra. */
   W.account = function (root) {
-    var next = (new URLSearchParams(location.search).get('next') || '').replace(/[^A-Za-z0-9_\-./]/g, ''), mode = 'login';
-    var DEST = { 'studio/': BASE + 'studio/', 'explore/': BASE + 'explore/', './': BASE };   /* only these places – never an address from the link */
-    var go = function () { location.href = Object.prototype.hasOwnProperty.call(DEST, next) ? DEST[next] : BASE + 'studio/'; };
-    var signedIn = function (j) { root.innerHTML = '<div class="card" style="max-width:480px;margin:30px auto;text-align:center"><div class="ic">👋</div><h2>Hi ' + esc((j.user && (j.user.display || j.user.username)) || '') + '</h2><p>You are signed in. Open the Studio to make websites and games, then share them from the Cloud panel.</p><p><a class="btn primary" href="#" data-go="studio/">Open Studio</a> <a class="btn" href="#" data-go="explore/">Explore</a></p><p><button class="btn" id="out">Log out</button></p></div>'; goLinks(root); el('#out', root).onclick = function () { api('POST', '/api/logout').catch(function () {}).then(function () { setToken(''); location.reload(); }); }; };
-    if (!cfg.serverUrl) { root.innerHTML = '<div class="card" style="max-width:520px;margin:30px auto"><h3>Accounts are not connected</h3><p>This website needs a Vextra server for accounts. Whoever runs it: set VEXTRA_SERVER_URL when building (see README → “Run the live website with accounts”). The Studio still works without an account.</p><p><a class="btn primary" href="#" data-go="studio/">Open Studio</a></p></div>'; goLinks(root); return; }
-    var draw = function (note, ok, step2) {
-      root.innerHTML = '<form class="box card" novalidate><div class="tabs" role="tablist"><button type="button" class="btn" role="tab" data-m="login" aria-selected="' + (mode === 'login') + '">Log in</button><button type="button" class="btn" role="tab" data-m="reg" aria-selected="' + (mode === 'reg') + '">Register</button></div>' +
-        (step2 ? '<label>Code from your authenticator app<input name="code" inputmode="numeric" autocomplete="one-time-code"></label>' : '<label>Username<input name="u" autocomplete="username" autocapitalize="none" spellcheck="false"></label>' + (mode === 'reg' ? '<label>Display name (optional)<input name="d" autocomplete="nickname"></label>' : '') + '<label>Password<input name="p" type="password" autocomplete="' + (mode === 'reg' ? 'new-password' : 'current-password') + '"></label>') +
-        '<div class="msg ' + (ok ? 'ok' : '') + '" role="alert">' + esc(note || '') + '</div><button class="btn primary" type="submit">' + (step2 ? 'Verify' : mode === 'reg' ? 'Create account' : 'Log in') + '</button></form>';
-      root.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { mode = b.getAttribute('data-m'); draw(); }; });
-      var f = el('form', root), ticket = step2 || '';
-      f.onsubmit = function (e) {
-        e.preventDefault(); if (f._busy) return; f._busy = true; var sb = f.querySelector('button[type=submit],button:not([type])'); if (sb) sb.disabled = true; var v = function (n) { var i = f.elements[n]; return i ? i.value.trim() : ''; };
-        var req = ticket ? api('POST', '/api/login/mfa', { ticket: ticket, code: v('code') }) : mode === 'reg' ? api('POST', '/api/register', { username: v('u'), password: f.elements.p.value, displayName: v('d') }) : api('POST', '/api/login', { username: v('u'), password: f.elements.p.value });
-        req.then(function (j) { if (j.mfa && j.ticket) return draw('Enter the 6-digit code.', true, j.ticket); setToken(j.token); if (next) go(); else signedIn(j); }).catch(function (er) { f._busy = false; if (sb) sb.disabled = false; draw(er.message, false, ticket); });
-      };
-    };
-    if (token()) api('GET', '/api/me').then(signedIn).catch(function () { setToken(''); draw(); }); else draw();
+    root.textContent = '';
+    var card = function (nodes) { var c = document.createElement('div'); c.className = 'card'; c.style.cssText = 'max-width:520px;margin:30px auto;text-align:center'; nodes.forEach(function (n) { c.appendChild(n); }); root.appendChild(c); return c; };
+    var t = function (tag, text, cls) { var n = document.createElement(tag); if (cls) n.className = cls; n.textContent = text; return n; };
+    var linkBtn = function (text, href, primary) { var a = document.createElement('a'); a.className = 'btn' + (primary ? ' primary' : ''); a.setAttribute('href', href); a.textContent = text; return a; };
+    var signedOut = function (note) { card([t('h2', 'Sign in from the app'), t('p', note || 'Accounts are made in the Vextra Studio app. Every username is unique across Vextra, so nobody can take yours. Open this website from the app (Cloud → Open website) and you are signed in here with the same name and picture.'), linkBtn('Get the app', BASE + '#download', true)]); };
+    if (!cfg.serverUrl) return signedOut('This website is not connected to a Vextra server yet. Open it from the app (Cloud → Open website) to sync your account.');
+    if (!token()) return signedOut();
+    api('GET', '/api/me').then(function (j) {
+      var u = j.user || {}; var av = avatarNode(u.username, u.avatar, u.displayName || u.username, 'lg'); av.style.margin = '0 auto 10px';
+      var out = document.createElement('button'); out.type = 'button'; out.className = 'btn'; out.textContent = 'Sign out of this browser'; out.onclick = function () { api('POST', '/api/logout').catch(function () {}).then(function () { setToken(''); location.href = BASE; }); };
+      card([av, t('h2', u.displayName || u.username || 'Account'), t('p', '@' + (u.username || ''), 'sub'), t('p', 'Synced from the app. Change your name or picture there and it updates here.'), linkBtn('Explore', BASE + 'explore/', true), document.createTextNode(' '), out]);
+    }).catch(function (e) { if (e && e.status === 401) { setToken(''); signedOut('Your session ended. Open the website from the app again.'); } else signedOut('The account server could not be reached. Try again in a moment.'); });
   };
 })();

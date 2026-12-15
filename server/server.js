@@ -88,8 +88,10 @@ function hashPw(pw, salt) { return crypto.scryptSync(pw, salt, 64).toString('hex
 function newSession(user, ua) { const token = rid(32); store.sessions[sha(token)] = { user, created: Date.now(), ua: String(ua || '').slice(0, 120) }; dirty('sessions'); return token; }
 function authUser(req) { const h = req.headers.authorization || ''; const m = /^Bearer\s+(\S+)/.exec(h); if (!m) return null; const s = store.sessions[sha(m[1])]; if (!s) return null; const u = store.users[s.user]; return u ? u : null; }
 const ADMINS = new Set(String(process.env.ADMIN_USERS || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));   /* who may change which server an app uses */
-const pub = (u) => ({ admin: ADMINS.has(u.username), id: u.id, username: u.username, displayName: u.display || u.username, created: u.created, mfa: !!(u.mfa && u.mfa.enabled), keys: (u.keys || []).length });
+const pub = (u) => ({ admin: ADMINS.has(u.username), id: u.id, username: u.username, displayName: u.display || u.username, created: u.created, mfa: !!(u.mfa && u.mfa.enabled), keys: (u.keys || []).length, avatar: u.avatar ? String(u.avatarAt || 1) : '' });
 const MFA = require('./mfa');
+const syncTickets = new Map(); // one-time "open the website as me" tickets: id -> { user, exp }
+const AVATAR_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+\/=]+)$/;
 const tickets = new Map(); // two-step sign-in tickets: id -> { user, exp, tries, challenge }
 const regChallenges = new Map(); // security-key registration challenges: user -> { challenge, exp }
 setInterval(() => { const now = Date.now(); for (const [k, t] of tickets) if (t.exp < now) tickets.delete(k); for (const [k, t] of regChallenges) if (t.exp < now) regChallenges.delete(k); }, 60e3).unref();
@@ -187,6 +189,29 @@ async function api(req, res, url, ip) {
     if (p === '/api/me/keys/register' && m === 'POST') { const c = regChallenges.get(u.username); if (!c || c.exp < Date.now()) return fail(res, 400, 'Start again'); regChallenges.delete(u.username); if (u.keys.length >= 8) return fail(res, 400, 'At most 8 security keys per account'); const origin = String(b.origin || ''), rpId = String(b.rpId || ''); if (!origin || !rpId) return fail(res, 400, 'Missing origin');
       try { const k = MFA.verifyRegistration(b, { challenge: c.challenge, origin, rpId }); if (u.keys.some((x) => x.id === k.id)) return fail(res, 409, 'That key is already added'); u.keys.push({ id: k.id, pub: k.pub, counter: k.counter, rpId, origin, name: String(b.name || 'Security key').slice(0, 40), created: Date.now() }); dirty('users'); return send(res, 200, { ok: true }); } catch (e) { return fail(res, 400, 'Could not add the key: ' + e.message); } }
     if (p === '/api/me/keys/remove' && m === 'POST') { u.keys = u.keys.filter((k) => k.id !== b.id); dirty('users'); return send(res, 200, { ok: true }); }
+  }
+  /* --- profile picture: stored in the account, shown in the app, on the website and in Explore --- */
+  if (p === '/api/me/avatar' && (m === 'PUT' || m === 'DELETE')) {
+    const u = need(req, res); if (!u) return; if (limited(ip, 'avatar', 30, 600e3)) return fail(res, 429, 'Too many changes, wait a few minutes');
+    if (m === 'DELETE') { delete u.avatar; delete u.avatarAt; dirty('users'); return send(res, 200, { ok: true, user: pub(u) }); }
+    const b = await readJson(req), mt = AVATAR_RE.exec(String(b.image || '')); if (!mt) return fail(res, 400, 'Use a PNG, JPEG or WebP picture');
+    const bytes = Buffer.from(mt[2], 'base64'); if (bytes.length < 50 || bytes.length > 150 * 1024) return fail(res, 413, 'The picture is too big (150 KB max – the app shrinks it for you)');
+    const png = bytes.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), jpg = bytes[0] === 0xff && bytes[1] === 0xd8, webp = bytes.slice(0, 4).toString() === 'RIFF' && bytes.slice(8, 12).toString() === 'WEBP';
+    if (!((mt[1] === 'png' && png) || (mt[1] === 'jpeg' && jpg) || (mt[1] === 'webp' && webp))) return fail(res, 400, 'That file is not really a ' + mt[1].toUpperCase() + ' picture');
+    u.avatar = b.image; u.avatarAt = Date.now(); dirty('users'); return send(res, 200, { ok: true, user: pub(u) });
+  }
+  if (seg[1] === 'avatar' && seg[2] && m === 'GET') {   /* public */
+    const u = store.users[String(seg[2]).toLowerCase()], mt = u && u.avatar && AVATAR_RE.exec(u.avatar); if (!mt) return fail(res, 404, 'No picture');
+    res.writeHead(200, { ...CORS, 'Content-Type': 'image/' + mt[1], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'cross-origin' }); return res.end(Buffer.from(mt[2], 'base64'));
+  }
+  /* --- "open the website as me": the app asks for a one-time ticket, the website swaps it for its own session. The ticket travels in the URL fragment (#sync=…), which is never sent to any server. --- */
+  if (p === '/api/sync/ticket' && m === 'POST') {
+    const u = need(req, res); if (!u) return; if (limited(ip, 'syncT', 20, 600e3)) return fail(res, 429, 'Too many requests, wait a few minutes');
+    for (const [k, v] of syncTickets) if (v.exp < Date.now()) syncTickets.delete(k); const id = rid(24); syncTickets.set(id, { user: u.username, exp: Date.now() + 120e3 }); return send(res, 200, { ticket: id, expiresIn: 120 });
+  }
+  if (p === '/api/sync/redeem' && m === 'POST') {
+    if (limited(ip, 'syncR', 30, 600e3)) return fail(res, 429, 'Too many attempts, wait a few minutes'); const b = await readJson(req), id = String(b.ticket || ''), t = syncTickets.get(id); syncTickets.delete(id);
+    if (!t || t.exp < Date.now() || !store.users[t.user]) return fail(res, 401, 'This link has expired – open the website from the app again'); return send(res, 200, { token: newSession(t.user, 'website'), user: pub(store.users[t.user]) });
   }
   if (p === '/api/logout' && m === 'POST') { const h = /^Bearer\s+(\S+)/.exec(req.headers.authorization || ''); if (h) { delete store.sessions[sha(h[1])]; dirty('sessions'); } return send(res, 200, { ok: true }); }
   if (p === '/api/me') {
@@ -311,7 +336,7 @@ async function api(req, res, url, ip) {
   /* auth for games hosted on this server: players sign in against the same account store */
   if (p === '/api/explore' && m === 'GET') {   /* public: everything that was published, and who made it */
     const all = Object.values(store.published).sort((a, b) => b.updated - a.updated), me = authUser(req), who = new Map();
-    for (const x of all) { const c = who.get(x.user) || { user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, items: 0, updated: 0 }; c.items++; c.updated = Math.max(c.updated, x.updated); who.set(x.user, c); }
+    for (const x of all) { const c = who.get(x.user) || { user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, avatar: !!(store.users[x.user] && store.users[x.user].avatar), items: 0, updated: 0 }; c.items++; c.updated = Math.max(c.updated, x.updated); who.set(x.user, c); }
     return send(res, 200, { me: me ? me.username : null, creators: [...who.values()].sort((a, b) => b.updated - a.updated).slice(0, 200), sites: all.slice(0, 200).map((x) => ({ user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, slug: x.slug, title: x.title, kind: x.kind, updated: x.updated, source: x.source || 'vextra', url: siteUrl(req, x.user, x.slug) })) });
   }
   return fail(res, 404, 'Not found');

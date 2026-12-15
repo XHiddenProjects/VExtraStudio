@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.510
+00:00:00.709 --> 00:00:02.513
 Block: Mouse Move
 
 2
-00:00:02.510 --> 00:00:07.626
+00:00:02.513 --> 00:00:06.930
 Add the “Mouse Move” block
 
 3
-00:00:07.626 --> 00:00:13.168
+00:00:06.930 --> 00:00:11.517
 Add the “Position” block
 
 4
-00:00:13.168 --> 00:00:14.322
+00:00:11.517 --> 00:00:12.507
 Set “Values come from” to signalXY
 
 5
-00:00:14.322 --> 00:00:17.619
+00:00:12.507 --> 00:00:15.555
 Connect the blocks
 
 6
-00:00:17.619 --> 00:00:54.180
+00:00:15.555 --> 00:00:20.061
 Now press Play and try it
+
+7
+00:00:20.061 --> 00:00:24.112
+Mouse Move sends the pointer position as it moves. Feed it into Position (source: signalXY) and the box follows the m…

@@ -1,29 +1,33 @@
 WEBVTT
 
 1
-00:00:00.707 --> 00:00:02.513
+00:00:00.707 --> 00:00:02.512
 Block: Clipboard
 
 2
-00:00:02.513 --> 00:00:07.431
+00:00:02.512 --> 00:00:06.256
 Add the “Keyboard” block
 
 3
-00:00:07.431 --> 00:00:11.967
+00:00:06.256 --> 00:00:10.801
 Add the “Clipboard” block
 
 4
-00:00:11.967 --> 00:00:13.019
+00:00:10.801 --> 00:00:11.654
 Set “Text to copy (empty = incoming signal)” to Hello!
 
 5
-00:00:13.019 --> 00:00:14.542
+00:00:11.654 --> 00:00:12.876
 Connect the blocks
 
 6
-00:00:14.542 --> 00:00:16.361
+00:00:12.876 --> 00:00:14.695
 Add a counter and a burst effect
 
 7
-00:00:16.361 --> 00:00:52.888
+00:00:14.695 --> 00:00:18.630
 Now press Play and try it
+
+8
+00:00:18.630 --> 00:00:21.936
+Clipboard copies text to the clipboard (or pastes it back – action “paste”). Space copies “Hello!”.

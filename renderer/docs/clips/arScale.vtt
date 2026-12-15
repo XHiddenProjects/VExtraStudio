@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.518
+00:00:00.705 --> 00:00:02.542
 Block: AR Pinch & Turn
 
 2
-00:00:02.518 --> 00:00:07.414
+00:00:02.542 --> 00:00:06.944
 Add the “AR Mode” block
 
 3
-00:00:07.414 --> 00:00:08.659
+00:00:06.944 --> 00:00:08.061
 Set “Use” to camera
 
 4
-00:00:08.659 --> 00:00:13.879
+00:00:08.061 --> 00:00:12.349
 Add the “AR Pinch & Turn” block
 
 5
-00:00:13.879 --> 00:00:15.145
+00:00:12.349 --> 00:00:13.242
 Set “Smallest scale” to 0.4
 
 6
-00:00:15.145 --> 00:00:16.213
+00:00:13.242 --> 00:00:14.267
 Set “Biggest scale” to 3
 
 7
-00:00:16.213 --> 00:00:18.036
+00:00:14.267 --> 00:00:16.089
 Add a counter and a burst effect
 
 8
-00:00:18.036 --> 00:00:59.227
+00:00:16.089 --> 00:00:22.337
 Now press Play and try it
+
+9
+00:00:22.337 --> 00:00:29.473
+AR Scale lets the player resize and turn an object with two fingers (pinch to zoom, twist to rotate).

@@ -1,17 +1,21 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.514
+00:00:00.716 --> 00:00:02.520
 Block: Microphone
 
 2
-00:00:02.514 --> 00:00:08.311
+00:00:02.520 --> 00:00:05.903
 Add the “Microphone” block
 
 3
-00:00:08.311 --> 00:00:10.160
+00:00:05.903 --> 00:00:07.723
 Add a counter and a burst effect
 
 4
-00:00:10.160 --> 00:00:46.975
+00:00:07.723 --> 00:00:12.552
 Now press Play and try it
+
+5
+00:00:12.552 --> 00:00:16.301
+Microphone listens to the mic and sends the loudness (0–100) and pitch; “loud” fires above a limit. Here the level is…

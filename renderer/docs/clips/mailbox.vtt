@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.517
+00:00:00.703 --> 00:00:02.510
 Block: Mailbox
 
 2
-00:00:02.517 --> 00:00:07.302
+00:00:02.510 --> 00:00:06.102
 Add the “Keyboard” block
 
 3
-00:00:07.302 --> 00:00:12.799
+00:00:06.102 --> 00:00:10.857
 Add the “Message” block
 
 4
-00:00:12.799 --> 00:00:13.966
+00:00:10.857 --> 00:00:11.733
 Set “Payload (empty = the incoming value)” to hi
 
 5
-00:00:13.966 --> 00:00:16.238
+00:00:11.733 --> 00:00:13.616
 Connect the blocks
 
 6
-00:00:16.238 --> 00:00:21.021
+00:00:13.616 --> 00:00:16.989
 Add the “Mailbox” block
 
 7
-00:00:21.021 --> 00:00:22.882
+00:00:16.989 --> 00:00:18.815
 Add a counter and a burst effect
 
 8
-00:00:22.882 --> 00:00:59.130
+00:00:18.815 --> 00:00:23.117
 Now press Play and try it
+
+9
+00:00:23.117 --> 00:00:26.660
+Mailbox receives messages sent by a Message block (here on the channel “hello”), from any object or scene.

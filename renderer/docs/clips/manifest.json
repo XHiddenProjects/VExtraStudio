@@ -1,402 +1,405 @@
 {
  "keyboard": {
   "cap": "Keyboard fires when a key is pressed (down), released (up) or held. Set “Key” to the key you want – here Space.",
-  "kb": 119,
+  "kb": 52,
   "editor": true
  },
  "collision": {
   "cap": "Collision fires when this object touches another – set “With” to a tag or name. Here the box slides into a wall.",
-  "kb": 172,
+  "kb": 108,
   "editor": true
  },
  "mouseMove": {
   "cap": "Mouse Move sends the pointer position as it moves. Feed it into Position (source: signalXY) and the box follows the mouse.",
-  "kb": 173,
+  "kb": 85,
   "editor": true
  },
  "always": {
   "cap": "Always runs every frame while it is enabled. Here it feeds a Spin block, so the box turns without any input.",
-  "kb": 138,
+  "kb": 86,
   "editor": true
  },
  "timer": {
   "cap": "Timer sends a signal every “interval” seconds (here 0.8 s). Wire it to anything that should repeat.",
-  "kb": 172,
+  "kb": 53,
   "editor": true
  },
  "once": {
   "cap": "Once fires a single time when the game starts (after its delay) and sends 1 from its output. Nothing to connect – the label shows what it sent.",
-  "kb": 123,
+  "kb": 50,
   "editor": true
  },
  "mouseClick": {
   "cap": "Mouse Click fires when the mouse button is clicked – anywhere, or only on this object (set “On” to self). It also sends the click position.",
-  "kb": 130,
+  "kb": 53,
   "editor": true
  },
  "mouseWheel": {
   "cap": "Mouse Wheel sends “up” or “down” when you scroll. Here scrolling up grows the box and down shrinks it.",
-  "kb": 115,
+  "kb": 113,
   "editor": true
  },
  "gesture": {
   "cap": "Gesture recognises a swipe, tap, double tap or pinch with mouse or finger. A swipe left pushes the box left.",
-  "kb": 105,
+  "kb": 75,
   "editor": true
  },
  "lockedMouse": {
   "cap": "Locked Mouse captures the mouse (click the game) and sends how far it moved (dx, dy) – the basis of mouse-look in first-person games.",
-  "kb": 154,
+  "kb": 89,
   "editor": true
  },
  "controller": {
   "cap": "Controller listens to a gamepad button or stick (here button 0 = A / Cross). Plug in a pad and press it.",
-  "kb": 82,
+  "kb": 54,
   "editor": true
  },
  "inView": {
   "cap": "In View fires when the object enters or leaves the camera view. Here the box slides off the right edge.",
-  "kb": 122,
+  "kb": 105,
   "editor": true
  },
  "sensor": {
   "cap": "Sensor watches any value – a position, a variable – and fires when it crosses a limit. Here: when x is greater than 650.",
-  "kb": 137,
+  "kb": 106,
   "editor": true
  },
  "mailbox": {
   "cap": "Mailbox receives messages sent by a Message block (here on the channel “hello”), from any object or scene.",
-  "kb": 108,
+  "kb": 90,
   "editor": true
  },
  "custom": {
   "cap": "Custom Trigger runs your own JavaScript: call fire(value) whenever you want to send a signal. Here it fires every 0.8 s.",
-  "kb": 114,
+  "kb": 87,
   "editor": true
  },
  "number": {
   "cap": "Number outputs a fixed value whenever a signal arrives. Use it to turn “something happened” into a number.",
-  "kb": 106,
+  "kb": 91,
   "editor": true
  },
  "expression": {
-  "cap": "Expression calculates a formula from its inputs a, b, c … Here a * 2 + 1 with a = 5 gives 11.",
-  "kb": 108,
+  "cap": "Expression calculates a formula. The “eval” input runs it; whatever arrives there counts as “a” unless you feed a–f yourself. Here a * 2 + 1 with 5 gives 11.",
+  "kb": 89,
   "editor": true
  },
  "customBehavior": {
   "cap": "Custom Block runs your own JavaScript on every incoming signal; “value” is the signal, return the answer. Here it squares 4.",
-  "kb": 134,
+  "kb": 105,
   "editor": true
  },
  "globalVariable": {
   "cap": "Global Variable stores a value any object can read. Each Space press adds 1 to “score”; its out port sends the new value.",
-  "kb": 147,
+  "kb": 142,
   "editor": true
  },
  "objectVariable": {
   "cap": "Object Variable is a value that belongs to one object (like “health”). Each press subtracts 10 from this box’s health.",
-  "kb": 138,
+  "kb": 126,
   "editor": true
  },
  "ease": {
   "cap": "Ease turns “start” into a smooth 0 → 1 curve (here quadOut over 1 s). Wired to Alpha, the box fades smoothly instead of jumping.",
-  "kb": 149,
+  "kb": 121,
   "editor": true
  },
  "repeater": {
   "cap": "Repeater turns one signal into several (count 4, every 0.3 s) – handy for bursts, volleys or retries.",
-  "kb": 99,
+  "kb": 88,
   "editor": true
  },
  "random": {
   "cap": "Random sends a random number (here 0–100, whole numbers) or makes a chance decision. Press Space for a new value.",
-  "kb": 114,
+  "kb": 83,
   "editor": true
  },
  "filter": {
   "cap": "Filter lets a signal through only if it passes a test. Here only random numbers above 50 get through to “pass”.",
-  "kb": 147,
+  "kb": 109,
   "editor": true
  },
  "switch": {
   "cap": "Switch is a gate: signals pass only while it is on. A turns it off, S turns it on – Space only works while it is on.",
-  "kb": 148,
+  "kb": 123,
   "editor": true
  },
  "toggleSwitch": {
   "cap": "Toggle Switch sends “in” to out1 or out2; “next” flips which one. Each press goes out, then flips – the box alternates red / blue.",
-  "kb": 130,
+  "kb": 117,
   "editor": true
  },
  "caseSwitch": {
   "cap": "Case Switch sends the signal out of the output whose name matches the value (cases “a, b, c”). Here “b” takes the middle path.",
-  "kb": 152,
+  "kb": 126,
   "editor": true
  },
  "router": {
   "cap": "Router sends a signal to one of several outputs – here round-robin: each press goes to the next colour.",
-  "kb": 163,
+  "kb": 125,
   "editor": true
  },
  "logicGate": {
   "cap": "Logic Gate combines two true/false inputs. With AND, the “true” output fires only when both A and B were pressed.",
-  "kb": 179,
+  "kb": 119,
   "editor": true
  },
  "sound": {
   "cap": "Sound plays a sound (or stops / mutes it). Add sounds in the Assets tab; here the box pulses while it plays.",
-  "kb": 150,
+  "kb": 137,
   "editor": true
  },
  "emit": {
   "cap": "Emit Particles shoots a burst of particles (colour, speed, spread, life…). Press Space for a burst from the box.",
-  "kb": 117,
+  "kb": 103,
   "editor": true
  },
  "spawn": {
   "cap": "Spawn creates copies of a template object (here “Coin”). Each press spawns one that flies up.",
-  "kb": 107,
+  "kb": 80,
   "editor": true
  },
  "attacher": {
   "cap": "Attach glues another object to this one so they move together. The box bumps into the ball, attaches it (target “other”) and drags it back.",
-  "kb": 170,
+  "kb": 146,
   "editor": true
  },
  "physics": {
   "cap": "Physics gives an object a body: gravity, bounce, friction, collisions. Press Space to make the box dynamic – it falls and bounces.",
-  "kb": 100,
+  "kb": 75,
   "editor": true
  },
  "joint": {
   "cap": "Joint ties this object to an anchor like a rope or spring (distance + stiffness). Press Space to hang the box from the anchor – it swings.",
-  "kb": 111,
+  "kb": 81,
   "editor": true
  },
  "proximity": {
   "cap": "Proximity fires when another object comes within a radius (here 150 px of the player). Great for doors, enemies and pick-ups.",
-  "kb": 89,
+  "kb": 58,
   "editor": true
  },
  "pushMotor": {
   "cap": "Push Motor keeps pushing an object in a direction (speed or acceleration). Press Space to start the engine.",
-  "kb": 112,
+  "kb": 75,
   "editor": true
  },
  "spinMotor": {
   "cap": "Spin Motor turns an object continuously (degrees per second). With “autoStart” it spins from the moment the game starts.",
-  "kb": 124,
+  "kb": 66,
   "editor": true
  },
  "impulse": {
   "cap": "Impulse gives an object a sudden push – the classic jump. Press Space to kick the box upward.",
-  "kb": 106,
+  "kb": 84,
   "editor": true
  },
  "pointAt": {
   "cap": "Point At turns an object to face a target – here the mouse. Move the pointer and the arrow follows.",
-  "kb": 78,
+  "kb": 58,
   "editor": true
  },
  "enabled": {
   "cap": "Enabled switches an object on or off (hidden, no physics, no logic). Space toggles the other box on and off.",
-  "kb": 96,
+  "kb": 90,
   "editor": true
  },
  "material": {
   "cap": "Material changes how a 3D object looks: colour, metalness, roughness, glow, texture, opacity. Space turns the cube shiny red.",
-  "kb": 108,
+  "kb": 99,
   "editor": true
  },
  "flip": {
   "cap": "Flip mirrors an object horizontally and/or vertically. The arrow flips left ↔ right with each Space press.",
-  "kb": 92,
+  "kb": 67,
   "editor": true
  },
  "extractor": {
   "cap": "Extractor reads a property of an object (x, y, angle, size…) and sends it out. Press Space to read the box’s x.",
-  "kb": 105,
+  "kb": 84,
   "editor": true
  },
  "displayOrder": {
   "cap": "Display Order decides which object is drawn in front. Press Space to bring the blue box in front of the red one.",
-  "kb": 103,
+  "kb": 82,
   "editor": true
  },
  "blending": {
   "cap": "Blending changes how colours mix with what is behind: normal, add (glow), multiply, screen. Space switches the circle to “add”.",
-  "kb": 94,
+  "kb": 85,
   "editor": true
  },
  "light": {
   "cap": "Light changes a light source’s brightness and colour. Space makes the lamp brighter and warmer.",
-  "kb": 118,
+  "kb": 89,
   "editor": true
  },
  "text": {
   "cap": "Text builds a string; {value} is replaced by the incoming signal. Here the number 5 becomes “Score: 5!”.",
-  "kb": 135,
+  "kb": 107,
   "editor": true
  },
  "toNumber": {
-  "cap": "To Number turns text into a number (or sends “invalid”). “42 coins” → 42, symbols stripped.",
-  "kb": 114,
+  "cap": "To Number turns text into a number (or sends “invalid”). “$1,250” → 1250 (symbols like $ , % are ignored).",
+  "kb": 100,
   "editor": true
  },
  "textCompare": {
   "cap": "Text Compare tests two texts (equals, contains, starts with, regex…) and sends true or false.",
-  "kb": 140,
+  "kb": 105,
   "editor": true
  },
  "numberList": {
   "cap": "Number List makes a list of numbers – typed out or a range. Here 1 to 5 step 1.",
-  "kb": 97,
+  "kb": 90,
   "editor": true
  },
  "listModify": {
   "cap": "List Modify adds, removes, inserts or replaces items in a named list. Each Space adds “kiwi” to the fruit list.",
-  "kb": 120,
+  "kb": 104,
   "editor": true
  },
  "listOrder": {
   "cap": "List Order sorts, shuffles, reverses or picks a random item from a list. Here it sorts the fruit A → Z.",
-  "kb": 292,
+  "kb": 242,
   "editor": true
  },
  "listEach": {
   "cap": "List Each walks through a list one item at a time (every 0.5 s here) – “item” fires for each one, then “done”.",
-  "kb": 294,
+  "kb": 261,
   "editor": true
  },
  "listCount": {
   "cap": "List Count tells you how many items a list has (all, numbers only or unique) and whether it is empty.",
-  "kb": 303,
+  "kb": 243,
   "editor": true
  },
  "label": {
   "cap": "Label draws text on the screen (HUD). Use {variable} to show live values – each Space press adds 1 to the score.",
-  "kb": 155,
+  "kb": 146,
   "editor": true
  },
  "bar": {
   "cap": "Bar draws a progress / health bar from a variable (here “health”, max 100). Each press takes 20 off.",
-  "kb": 176,
+  "kb": 157,
   "editor": true
  },
  "joystick": {
   "cap": "Joystick adds an on-screen stick for phones and tablets (it holds W A S D or arrow keys). Drag it – the box follows. Move it in the UI layer.",
-  "kb": 538,
+  "kb": 461,
   "editor": true
  },
  "touchButton": {
   "cap": "Touch Button is an on-screen button that presses a key (here Space). Tap it and the keyboard trigger fires.",
-  "kb": 101,
+  "kb": 72,
   "editor": true
  },
  "touchLook": {
   "cap": "Touch Look turns a drag (or a look-stick) into camera movement – “dx / dy” show how far you dragged. In 3D it feeds the camera look.",
-  "kb": 152,
+  "kb": 133,
   "editor": true
  },
  "alert": {
   "cap": "Alert shows a pop-up message (toast or modal) – success, warning, error… Press Space to see it.",
-  "kb": 100,
+  "kb": 93,
   "editor": true
  },
  "cursor": {
   "cap": "Cursor replaces the mouse pointer with a ring, cross, emoji or your own image while playing.",
-  "kb": 67,
+  "kb": 62,
   "editor": true
  },
  "pauseGame": {
   "cap": "Pause Game freezes or resumes the game (toggle / pause / resume). Press P: the spinning box stops, press again to continue.",
-  "kb": 157,
+  "kb": 95,
   "editor": true
  },
  "loadLevel": {
   "cap": "Load Level switches to another scene (“next”, a name or a number). Press Space to go to level 2.",
-  "kb": 141,
+  "kb": 94,
   "editor": true
  },
  "restartGame": {
   "cap": "Restart Game starts the scene (or whole game) again. The box drifts away; Space brings everything back to the start.",
-  "kb": 144,
+  "kb": 108,
   "editor": true
  },
  "fetchUrl": {
   "cap": "Fetch URL loads data from the web (GET/POST) and sends the result. Space fetches a GitHub “zen” quote.",
-  "kb": 98,
+  "kb": 87,
   "editor": true
  },
  "saveValue": {
   "cap": "Save Value stores a value on this device (a high score…) and loads it back later. S saves 99, L loads it.",
-  "kb": 166,
+  "kb": 145,
   "editor": true
  },
  "gameSave": {
   "cap": "Game Save stores the whole game state in a slot and restores it. Right moves the box, S saves, L loads – the box jumps back.",
-  "kb": 191,
+  "kb": 158,
   "editor": true
  },
  "leaderboard": {
   "cap": "Leaderboard submits scores and shows the top list. Space submits 120 points, L shows the board.",
-  "kb": 163,
+  "kb": 120,
   "editor": true
  },
  "achievement": {
   "cap": "Achievement unlocks a badge once and shows a toast (“already” fires if it was earned before). Press Space.",
-  "kb": 118,
+  "kb": 85,
   "editor": true
  },
  "level": {
   "cap": "Level tells you about the current level: its number, name and how many there are – or marks it complete.",
-  "kb": 89,
+  "kb": 85,
   "editor": true
  },
  "gamePhysics": {
   "cap": "Game Physics changes the world: gravity, time scale (slow motion), debug view. Space switches gravity on – the box falls.",
-  "kb": 110,
+  "kb": 90,
   "editor": true
  },
  "userInfo": {
   "cap": "User Info reads facts about the player’s device: platform, language, screen size, dark mode, time zone… Space shows the platform.",
-  "kb": 92,
+  "kb": 88,
   "editor": true
  },
  "clipboard": {
   "cap": "Clipboard copies text to the clipboard (or pastes it back – action “paste”). Space copies “Hello!”.",
-  "kb": 94,
+  "kb": 88,
   "editor": true
  },
  "cloud": {
   "cap": "Cloud saves and loads your game online with the player’s account (sign in first). Here it reports whether the player is signed in.",
-  "kb": 97,
+  "kb": 85,
   "editor": true
  },
  "fullScreen": {
   "cap": "Full Screen enters or leaves full-screen mode (a browser needs a click or key to allow it). Space toggles it.",
-  "kb": 108,
+  "kb": 84,
   "editor": true
  },
  "shake": {
   "cap": "Shake fires when the phone is shaken (on a computer press H to test). Use it for “shake to reset” or dice rolls.",
-  "kb": 80,
+  "kb": 63,
   "editor": true
  },
  "ad": {
   "cap": "Ad shows an interstitial, rewarded or banner ad (house ads built in; plug in your own provider). Space shows one.",
-  "kb": 131,
-  "editor": true
+  "kb": 73,
+  "editor": true,
+  "warn": [
+   "the click on “Ad” did not add the block; added it directly"
+  ]
  },
  "vibrate": {
   "cap": "Vibrate buzzes the phone (a pattern in milliseconds, e.g. 150 or 100,50,100). The flash stands in for the buzz here.",
-  "kb": 109,
+  "kb": 70,
   "editor": true
  },
  "accelerometer": {
   "cap": "Accelerometer reads how the phone is tilted. On a computer the arrow keys pretend to tilt it. Tilt left/right and the box rolls.",
-  "kb": 112,
+  "kb": 87,
   "editor": true
  },
  "gameCenter": {
@@ -406,252 +409,252 @@
  },
  "deviceCheck": {
   "cap": "Device Check asks about the device – mobile, tablet, iOS, touch, landscape, dark mode… and sends yes or no.",
-  "kb": 139,
+  "kb": 108,
   "editor": true
  },
  "touchCheck": {
   "cap": "Touch Check detects fingers on the screen – touching, how many, or touching this object. While held, the box turns green.",
-  "kb": 123,
+  "kb": 109,
   "editor": true
  },
  "exitGame": {
   "cap": "Exit Game closes the game window / app (with a goodbye message). Space asks to quit.",
-  "kb": 99,
+  "kb": 73,
   "editor": true
  },
  "position": {
   "cap": "Position moves an object: “set” jumps to x/y, “add” moves by an amount; with a duration it glides smoothly. Press Space to slide 200 px right.",
-  "kb": 99,
+  "kb": 98,
   "editor": true
  },
  "rotation": {
   "cap": "Rotation turns an object to an angle (set) or by an angle (add), optionally smoothly. Space turns the box 90°.",
-  "kb": 96,
+  "kb": 90,
   "editor": true
  },
  "alpha": {
   "cap": "Alpha sets how see-through an object is (0 invisible – 1 solid). Space fades the box to 25 %.",
-  "kb": 95,
+  "kb": 82,
   "editor": true
  },
  "size": {
   "cap": "Size changes width / height (/ depth in 3D) – set, add or multiply, instantly or smoothly. Space doubles the box.",
-  "kb": 98,
+  "kb": 89,
   "editor": true
  },
  "animation": {
   "cap": "Animation plays a sprite animation – or a ready-made preset like bounce or pulse that works on any object. Space starts “pulse”.",
-  "kb": 119,
+  "kb": 100,
   "editor": true
  },
  "velocity": {
   "cap": "Velocity sets or changes how fast an object moves (px/s). Space sends the box flying right; pressing again sets it back.",
-  "kb": 97,
+  "kb": 80,
   "editor": true
  },
  "spin": {
   "cap": "Spin turns an object around an axis continuously (degrees per second). Space starts a 180°/s spin.",
-  "kb": 95,
+  "kb": 85,
   "editor": true
  },
  "colors": {
   "cap": "Colors changes an object’s colour – set a colour, blend toward it, shift the hue or pick randomly. Space picks a random colour.",
-  "kb": 96,
+  "kb": 71,
   "editor": true
  },
  "shader": {
   "cap": "Shader applies a screen / object effect (grayscale, blur, glitch, wavy, pixelize…). Space turns on “wavy”.",
-  "kb": 108,
+  "kb": 93,
   "editor": true
  },
  "textCase": {
   "cap": "Text Case converts upper/lower/title/camel/snake case. “hello big world” becomes “HELLO BIG WORLD”.",
-  "kb": 131,
+  "kb": 101,
   "editor": true
  },
  "textLength": {
   "cap": "Text Length counts characters, words or lines. “The quick brown fox” has 4 words.",
-  "kb": 124,
+  "kb": 104,
   "editor": true
  },
  "textSanitize": {
   "cap": "Text Sanitize cleans user text: trim, collapse spaces, strip HTML, limit length. “  <b>Hi</b>   there ” → “Hi there”.",
-  "kb": 127,
+  "kb": 92,
   "editor": true
  },
  "textList": {
   "cap": "Text List splits text into a list (one item per line or by a separator) and sends it plus the count.",
-  "kb": 132,
+  "kb": 89,
   "editor": true
  },
  "destroyer": {
   "cap": "Destroy removes an object (optionally with a burst). Press Space and the box pops.",
-  "kb": 107,
+  "kb": 67,
   "editor": true
  },
  "camera": {
   "cap": "Camera moves, zooms, follows or shakes the view. Press Space for a screen shake (also: follow, zoom, look-at in 3D).",
-  "kb": 112,
+  "kb": 91,
   "editor": true
  },
  "message": {
   "cap": "Message sends a text/value to other objects (target + channel). Here the box sends “hello”; the green Friend has a Mailbox that reacts.",
-  "kb": 99,
+  "kb": 71,
   "editor": true
  },
  "rayCast": {
   "cap": "Ray Cast shoots an invisible line and reports what it hits and how far. Press Space: the ray goes right, hits the wall and sends the distance.",
-  "kb": 139,
+  "kb": 108,
   "editor": true
  },
  "calendar": {
   "cap": "Calendar reads the real clock – date, time, weekday, hour… Here it shows the current time, refreshed every second.",
-  "kb": 89,
+  "kb": 70,
   "editor": true
  },
  "clock": {
   "cap": "Clock is a stopwatch, countdown or real-time clock. Here a countdown from 10 starts automatically and shows mm:ss.",
-  "kb": 88,
+  "kb": 70,
   "editor": true
  },
  "bundle": {
   "cap": "A Bundle packs several blocks into one reusable block. This one doubles its input: 21 goes in, 42 comes out. Double-click a bundle to open it.",
-  "kb": 163,
+  "kb": 94,
   "editor": true
  },
  "bundleInput": {
   "cap": "Inside a bundle, New Input creates an input socket (here “in1”) on the outside of the bundle. What arrives there comes out of this block.",
-  "kb": 165,
+  "kb": 91,
   "editor": true
  },
  "bundleOutput": {
   "cap": "Inside a bundle, New Output creates an output socket (here “out1”). Whatever you send into it leaves the bundle there.",
-  "kb": 166,
+  "kb": 107,
   "editor": true
  },
  "microphone": {
   "cap": "Microphone listens to the mic and sends the loudness (0–100) and pitch; “loud” fires above a limit. Here the level is shown live – press M to fake a loud sound.",
-  "kb": 110,
+  "kb": 69,
   "editor": true
  },
  "voiceCommand": {
   "cap": "Voice Command listens for spoken words (“jump”, “fire”…). Say one – or here press Space to send “jump” as if you said it.",
-  "kb": 149,
+  "kb": 117,
   "editor": true
  },
  "soundDetector": {
   "cap": "Sound Detector recognises claps, double claps, whistles, shouts and silence from the microphone.",
-  "kb": 143,
+  "kb": 72,
   "editor": true
  },
  "voiceNoise": {
   "cap": "Voice Noise turns your voice (or a test key, M) into noise other objects can hear. Press M: the red Guard hears it and walks over.",
-  "kb": 83,
+  "kb": 70,
   "editor": true
  },
  "makeNoise": {
   "cap": "Make Noise sends a noise out from an object (footsteps or one-off). Press M to make noise – the Guard goes to where it came from.",
-  "kb": 114,
+  "kb": 76,
   "editor": true
  },
  "hearing": {
   "cap": "Hearing lets an object react to noises: it faces and walks toward the source and remembers it. This Guard hears the box when M is pressed.",
-  "kb": 103,
+  "kb": 93,
   "editor": true
  },
  "cameraFeed": {
   "cap": "Camera Feed shows the webcam in the corner, as an overlay or behind the game (here: corner).",
-  "kb": 90,
+  "kb": 60,
   "editor": true
  },
  "motionSensor": {
   "cap": "Motion Sensor detects movement in the webcam image: how much, where (x, y) and swipe directions. The number rises as the picture moves.",
-  "kb": 79,
+  "kb": 76,
   "editor": true
  },
  "colorTracker": {
   "cap": "Color Tracker finds a colour in the webcam image and follows it (position and size). Hold a coloured object up to steer.",
-  "kb": 89,
+  "kb": 68,
   "editor": true
  },
  "lightSensor": {
   "cap": "Light Sensor measures how bright the webcam image is and tells you when it gets dark or bright.",
-  "kb": 68,
+  "kb": 63,
   "editor": true
  },
  "faceTracker": {
   "cap": "Face Tracker finds a face in the webcam image and sends its position and size (needs a browser with face detection).",
-  "kb": 73,
+  "kb": 64,
   "editor": true
  },
  "photoSnap": {
   "cap": "Photo Snap takes a picture from the webcam (with a flash) and stores it in a variable or downloads it. Space = click!",
-  "kb": 177,
+  "kb": 148,
   "editor": true
  },
  "vrMode": {
   "cap": "VR Mode adds the “Enter VR” button and switches to a headset (WebXR) or split-screen view (cardboard / computer).",
-  "kb": 83,
+  "kb": 61,
   "editor": true
  },
  "vrHead": {
   "cap": "VR Head follows the player’s head: position, turning (yaw/pitch/roll) and nod / shake gestures. Turn your head (here the arrow keys) and the number changes.",
-  "kb": 113,
+  "kb": 102,
   "editor": true
  },
  "vrController": {
   "cap": "VR Controller tracks a hand controller – trigger, grip, A / B, stick and position – and can attach an object to the hand. Here the mouse is the right hand.",
-  "kb": 176,
+  "kb": 162,
   "editor": true
  },
  "vrMove": {
   "cap": "VR Move walks the player around (smooth, snap-turn or teleport) with the controller stick. In the computer fallback use W A S D.",
-  "kb": 102,
+  "kb": 63,
   "editor": true
  },
  "vrGrab": {
   "cap": "VR Grab lets a hand pick up objects with the grip button (here anything tagged “grab”) and throw them when released.",
-  "kb": 111,
+  "kb": 103,
   "editor": true
  },
  "vrHaptic": {
   "cap": "VR Haptic buzzes a controller (strength + length). Press Space – on a headset your hand feels it.",
-  "kb": 144,
+  "kb": 112,
   "editor": true
  },
  "vrGaze": {
   "cap": "VR Gaze fires when the player looks at an object for a moment (here 1 s) – selection without controllers, ideal for cardboard viewers.",
-  "kb": 111,
+  "kb": 101,
   "editor": true
  },
  "arMode": {
   "cap": "AR Mode starts augmented reality: the camera behind the game (or WebXR on supported phones). Press “Start AR”.",
-  "kb": 76,
+  "kb": 65,
   "editor": true
  },
  "arSurface": {
   "cap": "AR Surface finds the floor / table and shows a reticle where you are pointing; it sends the hit position.",
-  "kb": 117,
+  "kb": 96,
   "editor": true
  },
  "arPlace": {
   "cap": "AR Place puts an object where you tap on the surface (move the object, or spawn copies). Tap the screen to place the box.",
-  "kb": 141,
+  "kb": 117,
   "editor": true
  },
  "arScale": {
   "cap": "AR Scale lets the player resize and turn an object with two fingers (pinch to zoom, twist to rotate).",
-  "kb": 116,
+  "kb": 92,
   "editor": true
  },
  "arLight": {
   "cap": "AR Light reads how bright the room is from the camera and lights the 3D objects to match.",
-  "kb": 107,
+  "kb": 101,
   "editor": true
  },
  "arShadowFloor": {
   "cap": "AR Shadow Floor adds an invisible floor that only shows shadows, so virtual objects look like they sit on the real surface.",
-  "kb": 119,
+  "kb": 110,
   "editor": true
  },
  "arDistance": {
@@ -661,82 +664,82 @@
  },
  "clampnum": {
   "cap": "Clamp Number (plugin) keeps a number between a minimum and maximum. Random 0–100 values are squeezed into 20–60.",
-  "kb": 119,
+  "kb": 92,
   "editor": true
  },
  "bluetoothConnect": {
   "cap": "Bluetooth Connect pairs with a Bluetooth Low Energy device – the browser shows its own picker, so start it from a key or click. Space connects (a demo band stands in here).",
-  "kb": 159,
+  "kb": 92,
   "editor": true
  },
  "bluetoothRead": {
   "cap": "Bluetooth Read asks a connected device for one value – here the battery level. Space connects, then reads it.",
-  "kb": 198,
+  "kb": 119,
   "editor": true
  },
  "bluetoothWrite": {
   "cap": "Bluetooth Write sends a value to a device (an LED, a motor…). Space connects, then writes the number 128.",
-  "kb": 229,
+  "kb": 149,
   "editor": true
  },
  "bluetoothNotify": {
   "cap": "Bluetooth Notify listens while the device pushes values by itself – here a heart-rate stream. Space connects and starts listening.",
-  "kb": 227,
+  "kb": 121,
   "editor": true
  },
  "getField": {
   "cap": "Get Field picks one value out of a signal that carries several. Size sends width + height together; Get Field “w” takes just the width (here 90).",
-  "kb": 124,
+  "kb": 106,
   "editor": true
  },
  "wrapnum": {
   "cap": "Wrap (plugin) loops a number around a range. Space sends 370 into a 0–360 wrap and gets 10.",
-  "kb": 112,
+  "kb": 86,
   "editor": true
  },
  "mapnum": {
   "cap": "Map Range (plugin) converts a number from one range to another. Space sends 75 (of 0–100) and gets 7.5 on a 0–10 scale.",
-  "kb": 119,
+  "kb": 103,
   "editor": true
  },
  "roundnum": {
   "cap": "Round (plugin) rounds to a number of decimals. Space sends 3.14159 and gets 3.14.",
-  "kb": 120,
+  "kb": 93,
   "editor": true
  },
  "counter": {
   "cap": "Counter (plugin) counts signals and fires “reached” at its target. Three Space presses count to 3, then the box turns green.",
-  "kb": 121,
+  "kb": 104,
   "editor": true
  },
  "cooldown": {
   "cap": "Cooldown (plugin) lets one signal through, then blocks new ones for a while. Quick presses: first green, second red (too soon), later one green again.",
-  "kb": 131,
+  "kb": 109,
   "editor": true
  },
  "randomcolor": {
   "cap": "Random Color (plugin) sends a random bright colour as text. Each Space press shows a new one.",
-  "kb": 77,
+  "kb": 70,
   "editor": true
  },
  "stopwatch": {
   "cap": "Stopwatch (plugin) counts seconds while running (Auto start is on here).",
-  "kb": 78,
+  "kb": 64,
   "editor": true
  },
  "smoothnum": {
   "cap": "Smooth (plugin) glides toward the newest number instead of jumping. Space sends 100 and the value eases up.",
-  "kb": 118,
+  "kb": 105,
   "editor": true
  },
  "typewriter": {
   "cap": "Typewriter (plugin) types text one letter at a time. Space starts it.",
-  "kb": 112,
+  "kb": 86,
   "editor": true
  },
  "modelAnimation": {
   "cap": "Model Animation plays the clips stored inside a 3D model (skeleton + animation, Draco-compressed here). Space starts “Wave”, N switches to “Nod”; the block also tells which clips exist.",
-  "kb": 200,
+  "kb": 163,
   "editor": true
  }
 }

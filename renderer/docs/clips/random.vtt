@@ -1,33 +1,37 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.514
+00:00:00.704 --> 00:00:02.510
 Block: Random
 
 2
-00:00:02.514 --> 00:00:07.101
+00:00:02.510 --> 00:00:06.577
 Add the “Keyboard” block
 
 3
-00:00:07.101 --> 00:00:12.161
+00:00:06.577 --> 00:00:10.211
 Add the “Random” block
 
 4
-00:00:12.161 --> 00:00:13.411
+00:00:10.211 --> 00:00:11.222
 Set “Max” to 100
 
 5
-00:00:13.411 --> 00:00:14.169
+00:00:11.222 --> 00:00:11.869
 Set “Whole numbers only” to true
 
 6
-00:00:14.169 --> 00:00:16.776
+00:00:11.869 --> 00:00:14.186
 Connect the blocks
 
 7
-00:00:16.776 --> 00:00:18.608
+00:00:14.186 --> 00:00:16.012
 Add a counter and a burst effect
 
 8
-00:00:18.608 --> 00:00:56.010
+00:00:16.012 --> 00:00:20.556
 Now press Play and try it
+
+9
+00:00:20.556 --> 00:00:25.165
+Random sends a random number (here 0–100, whole numbers) or makes a chance decision. Press Space for a new value.

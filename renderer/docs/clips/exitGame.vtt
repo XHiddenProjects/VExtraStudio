@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.524
+00:00:00.704 --> 00:00:02.518
 Block: Exit Game
 
 2
-00:00:02.524 --> 00:00:07.247
+00:00:02.518 --> 00:00:05.892
 Add the “Keyboard” block
 
 3
-00:00:07.247 --> 00:00:11.803
+00:00:05.892 --> 00:00:08.519
 Add the “Exit Game” block
 
 4
-00:00:11.803 --> 00:00:14.831
+00:00:08.519 --> 00:00:10.367
 Connect the blocks
 
 5
-00:00:14.831 --> 00:00:51.287
+00:00:10.367 --> 00:00:14.197
 Now press Play and try it
+
+6
+00:00:14.197 --> 00:00:17.648
+Exit Game closes the game window / app (with a goodbye message). Space asks to quit.

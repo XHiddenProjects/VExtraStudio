@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.535
+00:00:00.706 --> 00:00:02.522
 Block: VR Head
 
 2
-00:00:02.535 --> 00:00:08.570
+00:00:02.522 --> 00:00:06.261
 Add the “VR Mode” block
 
 3
-00:00:08.570 --> 00:00:09.975
+00:00:06.261 --> 00:00:07.528
 Set “Use” to stereo
 
 4
-00:00:09.975 --> 00:00:15.063
+00:00:07.528 --> 00:00:10.983
 Add the “VR Head” block
 
 5
-00:00:15.063 --> 00:00:16.882
+00:00:10.983 --> 00:00:12.801
 Add a counter and a burst effect
 
 6
-00:00:16.882 --> 00:00:58.755
+00:00:12.801 --> 00:00:19.194
 Now press Play and try it
+
+7
+00:00:19.194 --> 00:00:26.083
+VR Head follows the player’s head: position, turning (yaw/pitch/roll) and nod / shake gestures. Turn your head (here …

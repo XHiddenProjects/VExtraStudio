@@ -1,49 +1,45 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.531
+00:00:00.705 --> 00:00:02.517
 Block: bundleInput
 
 2
-00:00:02.531 --> 00:00:08.785
+00:00:02.517 --> 00:00:05.989
 Add the “New Bundle” block
 
 3
-00:00:08.785 --> 00:00:10.774
+00:00:05.989 --> 00:00:07.376
 Set “Name” to Double it
 
 4
-00:00:10.774 --> 00:00:11.822
-Tick the “in1” port
-
-5
-00:00:11.822 --> 00:00:12.701
-Tick the “out1” port
-
-6
-00:00:12.701 --> 00:00:18.504
+00:00:07.376 --> 00:00:10.226
 Add the “Keyboard” block
 
-7
-00:00:18.504 --> 00:00:24.785
+5
+00:00:10.226 --> 00:00:13.281
 Add the “Number” block
 
-8
-00:00:24.785 --> 00:00:26.595
+6
+00:00:13.281 --> 00:00:13.886
 Set “Value” to 21
 
+7
+00:00:13.886 --> 00:00:14.937
+Connect the blocks
+
+8
+00:00:14.937 --> 00:00:16.260
+Connect the blocks
+
 9
-00:00:26.595 --> 00:00:28.980
-Connect the blocks
-
-10
-00:00:28.980 --> 00:00:59.299
-Connect the blocks
-
-11
-00:00:59.299 --> 00:01:01.146
+00:00:16.260 --> 00:00:18.078
 Add a counter and a burst effect
 
-12
-00:01:01.146 --> 00:01:38.158
+10
+00:00:18.078 --> 00:00:21.944
 Now press Play and try it
+
+11
+00:00:21.944 --> 00:00:25.413
+Inside a bundle, New Input creates an input socket (here “in1”) on the outside of the bundle. What arrives there come…

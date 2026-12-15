@@ -1,29 +1,33 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.526
+00:00:00.711 --> 00:00:02.520
 Block: AR Shadow Floor
 
 2
-00:00:02.526 --> 00:00:07.047
+00:00:02.520 --> 00:00:06.518
 Add the “AR Mode” block
 
 3
-00:00:07.047 --> 00:00:07.933
+00:00:06.518 --> 00:00:07.308
 Set “Use” to camera
 
 4
-00:00:07.933 --> 00:00:13.540
+00:00:07.308 --> 00:00:11.362
 Add the “AR Shadow Floor” block
 
 5
-00:00:13.540 --> 00:00:14.516
+00:00:11.362 --> 00:00:12.377
 Set “Size” to 20
 
 6
-00:00:14.516 --> 00:00:16.549
+00:00:12.377 --> 00:00:14.284
 Set “Shadow strength” to 0.5
 
 7
-00:00:16.549 --> 00:00:57.903
+00:00:14.284 --> 00:00:21.493
 Now press Play and try it
+
+8
+00:00:21.493 --> 00:00:28.629
+AR Shadow Floor adds an invisible floor that only shows shadows, so virtual objects look like they sit on the real su…

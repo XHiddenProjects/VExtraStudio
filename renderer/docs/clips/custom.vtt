@@ -1,21 +1,25 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.520
+00:00:00.704 --> 00:00:02.511
 Block: Custom Trigger
 
 2
-00:00:02.520 --> 00:00:08.188
+00:00:02.511 --> 00:00:07.394
 Add the “Custom Trigger” block
 
 3
-00:00:08.188 --> 00:00:16.514
+00:00:07.394 --> 00:00:14.588
 Set “Setup code” to const id = setInterval(() => fire(Math.r
 
 4
-00:00:16.514 --> 00:00:18.360
+00:00:14.588 --> 00:00:16.420
 Add a counter and a burst effect
 
 5
-00:00:18.360 --> 00:00:55.573
+00:00:16.420 --> 00:00:20.561
 Now press Play and try it
+
+6
+00:00:20.561 --> 00:00:25.143
+Custom Trigger runs your own JavaScript: call fire(value) whenever you want to send a signal. Here it fires every 0.8 s.

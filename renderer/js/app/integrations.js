@@ -222,6 +222,27 @@
       accounts.set(id, o); VX.ui.toast('Saved on this computer.', 'ok'); m.close(); done && done();
     }, { primary: true })] });
   }
+  /** GitHub Pages: publish games to the user's own GitHub. The token stays in the OS keychain (desktop) – the button to publish only exists once this is set up */
+  async function githubCard() {
+    const ready = async () => !!((await window.native.secret.get('githubToken').catch(() => '')) && VX.app.settings.githubRepo);
+    const chipEl = chip('Not set up'), pubBtn = btn('Publish a game…', () => VX.cloudUI && VX.cloudUI.publishGitHub(), { primary: true, disabled: true, title: 'Publish the open game to your GitHub Pages' });
+    const setBtn = btn('Set up', () => setupGitHub(refresh)); const rm = btn('Remove', async () => { await window.native.secret.set('githubToken', '').catch(() => {}); VX.app.set('githubRepo', ''); VX.ui.toast('GitHub Pages removed from this computer.', 'ok'); refresh(); });
+    async function refresh() { const on = await ready(); chipEl.textContent = on ? 'Ready' : 'Not set up'; chipEl.className = 'ig-chip ' + (on ? 'ok' : ''); setBtn.textContent = on ? 'Edit' : 'Set up'; pubBtn.disabled = !on; rm.hidden = !on; pubBtn.hidden = !on; }
+    const c = card('github', 'Publish your games to your own GitHub account and play them from GitHub Pages (free, public).', chipEl, row(pubBtn, setBtn, rm, btn('GitHub Pages', () => ext('https://pages.github.com/')))); refresh(); return c;
+  }
+  function setupGitHub(done) {
+    const tok = h('input', { type: 'password', placeholder: 'ghp_… or github_pat_…', autocomplete: 'off', spellcheck: 'false', style: 'width:100%;min-width:0' }), repo = h('input', { type: 'text', value: VX.app.settings.githubRepo || 'vextra-games', spellcheck: 'false', style: 'width:100%;min-width:0' });
+    const body = h('div', { style: 'display:flex;flex-direction:column;gap:10px;min-width:0' }, h('p', { style: 'margin:0' }, 'Vextra saves each game in a public repository on your GitHub account and turns on GitHub Pages for it. The repository is created for you if it does not exist.'),
+      h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, 'GitHub token'), tok), h('div', { class: 'as-hint' }, 'Classic token: scopes “public_repo” and “workflow”. Fine-grained token: Contents, Pages and Workflows (read and write), plus Administration to let Vextra create the repository. It is kept on this computer and only sent to github.com. Leave empty to keep the saved one.'),
+      h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, 'Repository name'), repo));
+    const m = VX.ui.modal({ title: 'GitHub Pages', body, actions: [btn('Cancel', () => m.close()), btn('Save', async () => {
+      const t = tok.value.trim(), r = repo.value.trim(), have = (await window.native.secret.get('githubToken').catch(() => '')) || '';
+      if (!/^[A-Za-z0-9_.-]{1,100}$/.test(r)) return VX.ui.toast('The repository name can only use letters, numbers, - _ .', 'error');
+      if (t && !/^(ghp_|github_pat_|gho_|ghs_)/.test(t)) return VX.ui.toast('That does not look like a GitHub token (it starts with ghp_ or github_pat_).', 'error');
+      if (!t && !have) return VX.ui.toast('Paste a GitHub token.', 'error');
+      if (t) await window.native.secret.set('githubToken', t).catch(() => {}); VX.app.set('githubRepo', r); VX.ui.toast('GitHub Pages is ready.', 'ok'); m.close(); done && done();
+    }, { primary: true })] });
+  }
   /** shown in the site builder under the provider choice */
   const accountHint = (p) => (isSet(accounts.get(p)) ? 'Marked as ready in Integrations.' : 'Tip: mark it as ready in the Integrations tab.');
 
@@ -231,7 +252,7 @@
     { id: 'art', title: '3D & art', sub: 'Create models and animation', items: [['blender', blenderCard]] },
     { id: 'web', title: 'Payments for websites', sub: 'Earn from sites you build', items: [['stripe', async () => accountCard('stripe')], ['lemonsqueezy', async () => accountCard('lemonsqueezy')], ['paypal', async () => accountCard('paypal')]] },
     { id: 'game', title: 'Stores & subscriptions for games', sub: 'Earn from games you make', items: [['stores', async () => accountCard('stores')], ['steam', async () => accountCard('steam')], ['revenuecat', async () => accountCard('revenuecat')]] },
-    { id: 'share', title: 'Publish & share', sub: 'Put your work in front of people', items: [['itch', async () => accountCard('itch')], ['github', async () => accountCard('github')], ['discord', async () => accountCard('discord')]] },
+    { id: 'share', title: 'Publish & share', sub: 'Put your work in front of people', items: [['itch', async () => accountCard('itch')], ['github', githubCard], ['discord', async () => accountCard('discord')]] },
     { id: 'support', title: 'Support from fans', sub: 'Memberships and tips', items: [['patreon', async () => accountCard('patreon')], ['kofi', async () => accountCard('kofi')]] }
   ];
   async function renderPage(c) {

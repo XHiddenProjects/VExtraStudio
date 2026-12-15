@@ -1,37 +1,41 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.509
+00:00:00.703 --> 00:00:02.506
 Block: Expression
 
 2
-00:00:02.509 --> 00:00:07.051
+00:00:02.506 --> 00:00:07.147
 Add the “Keyboard” block
 
 3
-00:00:07.051 --> 00:00:12.159
+00:00:07.147 --> 00:00:10.776
 Add the “Number” block
 
 4
-00:00:12.159 --> 00:00:13.045
+00:00:10.776 --> 00:00:11.584
 Set “Value” to 5
 
 5
-00:00:13.045 --> 00:00:15.113
+00:00:11.584 --> 00:00:13.755
 Connect the blocks
 
 6
-00:00:15.113 --> 00:00:18.680
+00:00:13.755 --> 00:00:17.986
 Add the “Expression” block
 
 7
-00:00:18.680 --> 00:00:21.236
+00:00:17.986 --> 00:00:19.937
 Connect the blocks
 
 8
-00:00:21.236 --> 00:00:23.056
+00:00:19.937 --> 00:00:21.758
 Add a counter and a burst effect
 
 9
-00:00:23.056 --> 00:00:59.068
+00:00:21.758 --> 00:00:26.735
 Now press Play and try it
+
+10
+00:00:26.735 --> 00:00:29.976
+Expression calculates a formula. The “eval” input runs it; whatever arrives there counts as “a” unless you feed a–f y…

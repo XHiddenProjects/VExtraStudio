@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.519
+00:00:00.707 --> 00:00:02.514
 Block: Colors
 
 2
-00:00:02.519 --> 00:00:07.375
+00:00:02.514 --> 00:00:06.309
 Add the “Keyboard” block
 
 3
-00:00:07.375 --> 00:00:12.753
+00:00:06.309 --> 00:00:10.625
 Add the “Colors” block
 
 4
-00:00:12.753 --> 00:00:13.908
+00:00:10.625 --> 00:00:11.201
 Set “Mode” to random
 
 5
-00:00:13.908 --> 00:00:16.900
+00:00:11.201 --> 00:00:13.147
 Connect the blocks
 
 6
-00:00:16.900 --> 00:00:54.526
+00:00:13.147 --> 00:00:17.465
 Now press Play and try it
+
+7
+00:00:17.465 --> 00:00:22.208
+Colors changes an object’s colour – set a colour, blend toward it, shift the hue or pick randomly. Space picks a rand…

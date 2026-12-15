@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.518
+00:00:00.708 --> 00:00:02.531
 Block: Display Order
 
 2
-00:00:02.518 --> 00:00:07.694
+00:00:02.531 --> 00:00:06.296
 Add the “Keyboard” block
 
 3
-00:00:07.694 --> 00:00:13.859
+00:00:06.296 --> 00:00:11.250
 Add the “Display Order” block
 
 4
-00:00:13.859 --> 00:00:15.019
+00:00:11.250 --> 00:00:11.895
 Set “Action” to front
 
 5
-00:00:15.019 --> 00:00:18.537
+00:00:11.895 --> 00:00:13.990
 Connect the blocks
 
 6
-00:00:18.537 --> 00:00:54.886
+00:00:13.990 --> 00:00:18.320
 Now press Play and try it
+
+7
+00:00:18.320 --> 00:00:21.570
+Display Order decides which object is drawn in front. Press Space to bring the blue box in front of the red one.

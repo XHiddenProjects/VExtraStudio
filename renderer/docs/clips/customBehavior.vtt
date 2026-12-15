@@ -1,41 +1,45 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.511
+00:00:00.708 --> 00:00:02.514
 Block: Custom Behavior
 
 2
-00:00:02.511 --> 00:00:06.490
+00:00:02.514 --> 00:00:06.683
 Add the “Keyboard” block
 
 3
-00:00:06.490 --> 00:00:11.325
+00:00:06.683 --> 00:00:11.201
 Add the “Number” block
 
 4
-00:00:11.325 --> 00:00:12.267
+00:00:11.201 --> 00:00:11.950
 Set “Value” to 4
 
 5
-00:00:12.267 --> 00:00:14.501
+00:00:11.950 --> 00:00:13.244
 Connect the blocks
 
 6
-00:00:14.501 --> 00:00:19.893
+00:00:13.244 --> 00:00:17.945
 Add the “Custom Behavior” block
 
 7
-00:00:19.893 --> 00:00:22.390
+00:00:17.945 --> 00:00:20.527
 Set “JavaScript” to return value * value;
 
 8
-00:00:22.390 --> 00:00:24.278
+00:00:20.527 --> 00:00:23.033
 Connect the blocks
 
 9
-00:00:24.278 --> 00:00:26.117
+00:00:23.033 --> 00:00:24.889
 Add a counter and a burst effect
 
 10
-00:00:26.117 --> 00:01:02.525
+00:00:24.889 --> 00:00:29.169
 Now press Play and try it
+
+11
+00:00:29.169 --> 00:00:32.548
+Custom Block runs your own JavaScript on every incoming signal; “value” is the signal, return the answer. Here it squ…

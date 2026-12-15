@@ -1,29 +1,33 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.509
+00:00:00.706 --> 00:00:02.521
 Block: Joint
 
 2
-00:00:02.509 --> 00:00:07.369
+00:00:02.521 --> 00:00:05.745
 Add the “Keyboard” block
 
 3
-00:00:07.369 --> 00:00:12.920
+00:00:05.746 --> 00:00:09.439
 Add the “Joint” block
 
 4
-00:00:12.920 --> 00:00:14.258
+00:00:09.439 --> 00:00:10.231
 Set “Distance (0 = current)” to 180
 
 5
-00:00:14.258 --> 00:00:15.621
+00:00:10.231 --> 00:00:11.230
 Set “Stiffness” to 0.9
 
 6
-00:00:15.621 --> 00:00:18.757
+00:00:11.230 --> 00:00:13.254
 Connect the blocks
 
 7
-00:00:18.757 --> 00:00:55.820
+00:00:13.254 --> 00:00:17.144
 Now press Play and try it
+
+8
+00:00:17.144 --> 00:00:21.494
+Joint ties this object to an anchor like a rope or spring (distance + stiffness). Press Space to hang the box from th…

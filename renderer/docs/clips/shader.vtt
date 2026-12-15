@@ -1,25 +1,29 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.531
+00:00:00.706 --> 00:00:02.523
 Block: Shader
 
 2
-00:00:02.531 --> 00:00:07.101
+00:00:02.523 --> 00:00:06.097
 Add the “Keyboard” block
 
 3
-00:00:07.101 --> 00:00:11.585
+00:00:06.097 --> 00:00:10.039
 Add the “Shader” block
 
 4
-00:00:11.585 --> 00:00:12.553
+00:00:10.039 --> 00:00:11.042
 Set “Type” to wavy
 
 5
-00:00:12.553 --> 00:00:15.302
+00:00:11.042 --> 00:00:13.445
 Connect the blocks
 
 6
-00:00:15.302 --> 00:00:51.807
+00:00:13.445 --> 00:00:17.848
 Now press Play and try it
+
+7
+00:00:17.848 --> 00:00:21.683
+Shader applies a screen / object effect (grayscale, blur, glitch, wavy, pixelize…). Space turns on “wavy”.
