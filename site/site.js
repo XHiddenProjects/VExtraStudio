@@ -51,36 +51,58 @@
   };
 
   /* download: picks the right build for this device; everything else is one click away */
-  var REL = 'https://github.com/xhiddenprojects/VExtraStudio/releases/latest', API = 'https://api.github.com/repos/xhiddenprojects/VExtraStudio/releases/latest';
+  var REL = 'https://github.com/xhiddenprojects/VExtraStudio/releases/latest', RELS = 'https://api.github.com/repos/xhiddenprojects/VExtraStudio/releases?per_page=12';
   var OSES = [
-    { id: 'windows', name: 'Windows', icon: '🪟', re: /\.(exe|msi)$/i, hint: 'Installer (.exe or .msi)' },
-    { id: 'macos', name: 'macOS', icon: '🍎', re: /\.dmg$/i, hint: 'Disk image (.dmg)' },
-    { id: 'linux', name: 'Linux', icon: '🐧', re: /\.(AppImage|deb|rpm)$/i, hint: 'AppImage, .deb or .rpm' },
-    { id: 'android', name: 'Android', icon: '🤖', re: /\.apk$/i, hint: 'Android app (.apk)' },
-    { id: 'ios', name: 'iPhone / iPad', icon: '📱', re: /\.ipa$/i, hint: 'Unsigned .ipa (sideload with your own certificate)' }
+    { id: 'windows', name: 'Windows', re: /\.(exe|msi)$/i, hint: 'Installer (.exe or .msi)' },
+    { id: 'macos', name: 'macOS', re: /\.dmg$/i, hint: 'Disk image (.dmg)' },
+    { id: 'linux', name: 'Linux', re: /\.(AppImage|deb|rpm)$/i, hint: 'AppImage, .deb or .rpm' },
+    { id: 'android', name: 'Android', re: /\.apk$/i, hint: 'Android app (.apk)' },
+    { id: 'ios', name: 'iPhone / iPad', re: /\.ipa$/i, hint: 'Unsigned .ipa (sideload with your own certificate)' }
   ];
   W.detectOS = function () {
     var ua = navigator.userAgent || '', pf = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
     if (/iPhone|iPad|iPod/i.test(ua) || (/Mac/i.test(pf) && navigator.maxTouchPoints > 1)) return 'ios';
     if (/Android/i.test(ua)) return 'android'; if (/Win/i.test(pf) || /Windows/i.test(ua)) return 'windows'; if (/Mac/i.test(pf) || /Macintosh/i.test(ua)) return 'macos'; if (/Linux|X11|CrOS/i.test(pf + ua)) return 'linux'; return 'windows';
   };
+  var SV = 'http://www.w3.org/2000/svg';
+  var GLYPH = {
+    windows: '<path d="M2 4.6 10.4 3.4v7.6H2zM11.4 3.3 22 1.8v9.2H11.4zM2 12.1h8.4v7.5L2 18.4zM11.4 12.1H22v9.1l-10.6-1.5z"/>',
+    macos: '<path d="M16.4 12.6c0-2.2 1.800-3.200 1.900-3.300-1-1.500-2.600-1.700-3.200-1.700-1.300-.1-2.600.8-3.300.8s-1.700-.8-2.800-.8c-1.400 0-2.800.9-3.500 2.100-1.500 2.600-.4 6.500 1.100 8.600.7 1 1.600 2.200 2.700 2.100 1.100 0 1.500-.7 2.800-.7s1.700.7 2.800.7c1.200 0 1.900-1 2.600-2.100.8-1.200 1.100-2.300 1.200-2.400-.1 0-2.300-.9-2.300-3.300zM14.300 6.200c.6-.7 1-1.700.9-2.700-.9 0-1.900.6-2.500 1.300-.5.600-1 1.600-.9 2.600 1 .1 1.900-.5 2.500-1.200z"/>',
+    linux: '<path d="M12 2c-2.300 0-3.400 2-3.400 4.300 0 1.300-.4 2.200-1.100 3.400C6.600 11.200 5.600 13 5.600 15c0 1.200.4 2 .9 2.600-.5.600-1.300 1-2 1.300-.6.300-.4 1 .2 1.100 1 .2 2.200.2 3.200-.2.600-.2 1-.6 1.400-1 .8.300 1.800.5 2.700.5s1.900-.2 2.700-.5c.4.400.8.800 1.400 1 1 .4 2.200.4 3.200.2.600-.1.800-.8.200-1.100-.7-.3-1.500-.7-2-1.300.5-.6.900-1.400.9-2.600 0-2-1-3.800-1.900-5.300-.7-1.200-1.100-2.100-1.100-3.400C15.400 4 14.300 2 12 2z"/><ellipse cx="12" cy="15.200" rx="2.800" ry="3.700" fill="#fff" fill-opacity=".92"/><circle cx="10.600" cy="6.800" r=".9" fill="#fff"/><circle cx="13.400" cy="6.800" r=".9" fill="#fff"/><path d="M10.600 8.500h2.800l-1.400 1.400z" fill="#f5a623"/>',
+    android: '<path d="M6.400 9.600h11.200v8.200c0 .8-.6 1.400-1.400 1.400h-.9v2.400c0 .7-.5 1.200-1.200 1.200s-1.200-.5-1.200-1.200v-2.400h-1.800v2.400c0 .7-.5 1.200-1.200 1.200s-1.200-.5-1.200-1.200v-2.400h-.9c-.8 0-1.400-.6-1.400-1.400zM3.200 9.800c.7 0 1.200.5 1.200 1.200v5.200c0 .7-.5 1.200-1.200 1.200S2 16.900 2 16.200V11c0-.7.5-1.200 1.200-1.200zm17.600 0c.7 0 1.200.5 1.200 1.200v5.200c0 .7-.5 1.200-1.200 1.200s-1.200-.5-1.200-1.200V11c0-.7.5-1.200 1.200-1.200zM6.600 8.400c0-3 2.300-5.300 5.400-5.300s5.400 2.300 5.400 5.300zM16.100 1.300l-1.100 1.600M7.900 1.300 9 2.900" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><circle cx="9.600" cy="6" r=".8" fill="#fff"/><circle cx="14.400" cy="6" r=".8" fill="#fff"/>',
+    ios: '<path d="M7 2h10a2.200 2.200 0 0 1 2.200 2.200v15.600A2.200 2.200 0 0 1 17 22H7a2.200 2.200 0 0 1-2.200-2.200V4.200A2.200 2.200 0 0 1 7 2zm0 1.500a.7.7 0 0 0-.7.700v15.600a.7.700 0 0 0 .7.700h10a.7.7 0 0 0 .7-.7V4.200a.7.700 0 0 0-.7-.7h-1.200v.2c0 .6-.5 1.100-1.100 1.100h-3.400c-.6 0-1.100-.5-1.100-1.100v-.2zM12 19.300a.9.900 0 1 0 0-1.800.9.9 0 0 0 0 1.800z" fill-rule="evenodd"/>'
+  };
+  var osLogo = function (id) { var s = document.createElementNS(SV, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '22'); s.setAttribute('height', '22'); s.setAttribute('fill', 'currentColor'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'dl-logo'); s.innerHTML = GLYPH[id] || ''; return s; };
   W.download = function (box) {
-    var mine = W.detectOS(), assets = [], ver = '', draw = function () {
+    var mine = W.detectOS(), found = {}, loaded = false, failed = false;
+    var draw = function () {
       box.textContent = '';
       var pick = OSES.filter(function (o) { return o.id === mine; })[0], others = OSES.filter(function (o) { return o.id !== mine; });
-      var linkFor = function (o) { var a = assets.filter(function (x) { return o.re.test(x.name); })[0]; return a && /^https:\/\/github\.com\//.test(a.url) ? a.url : REL; };
       var mk = function (o, big) {
-        var a = document.createElement('a'); a.className = big ? 'btn primary big' : 'btn'; a.setAttribute('href', linkFor(o)); a.setAttribute('rel', 'noopener');
-        a.appendChild(document.createTextNode(o.icon + ' ' + (big ? 'Download for ' : '') + o.name + (big && ver ? ' (v' + ver + ')' : ''))); return a;
+        var f = found[o.id], a = document.createElement('a'); a.className = big ? 'btn primary big' : 'btn';
+        if (f) { a.setAttribute('href', f.url); a.setAttribute('download', f.name); a.setAttribute('rel', 'noopener'); } else { a.setAttribute('href', REL); a.setAttribute('rel', 'noopener'); }
+        a.appendChild(osLogo(o.id));
+        a.appendChild(document.createTextNode(' ' + (big ? 'Download for ' : '') + o.name + (f && f.ver ? ' (v' + f.ver + ')' : (big && !loaded ? ' …' : ''))));
+        if (f) a.title = f.name; return a;
       };
-      var main = document.createElement('div'); main.className = 'card dl-main'; var h3 = document.createElement('h3'); h3.textContent = 'We found your device: ' + pick.name; var p = document.createElement('p'); p.textContent = pick.hint + '. Free, no account needed to start.';
+      var main = document.createElement('div'); main.className = 'card dl-main'; var h3 = document.createElement('h3'); h3.textContent = 'We found your device: ' + pick.name; var p = document.createElement('p'); p.textContent = pick.hint + '. Free, no account needed to start.'; if (loaded && !found[pick.id]) p.textContent = 'No ' + pick.name + ' file has been published yet – the downloads page lists everything that exists.';
       main.appendChild(h3); main.appendChild(p); main.appendChild(mk(pick, true)); box.appendChild(main);
       var ph = document.createElement('p'); ph.className = 'sub'; ph.textContent = 'Not your device? Pick another:'; box.appendChild(ph);
       var row = document.createElement('div'); row.className = 'dl-others'; others.forEach(function (o) { row.appendChild(mk(o, false)); }); box.appendChild(row);
       var lead = el('#dl-lead'); if (lead) lead.textContent = 'Free for ' + OSES.map(function (o) { return o.name; }).join(', ') + '.';
     };
+    /* newest release first; each device gets the newest file that exists for it, so a device whose build is not out yet keeps the last compiled version */
+    var scan = function (rels) {
+      (rels || []).forEach(function (r) {
+        if (!r || r.draft) return; var v = String(r.tag_name || '').replace(/^v/i, '').replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 20);
+        OSES.forEach(function (o) { if (found[o.id]) return; var list = (r.assets || []).filter(function (a) { return o.re.test(String(a.name || '')) && /^https:\/\/github\.com\//.test(String(a.browser_download_url || '')); });
+          list.sort(function (x, y) { return (/\.exe$/i.test(y.name) ? 1 : 0) - (/\.exe$/i.test(x.name) ? 1 : 0) || (/unsigned/i.test(x.name) ? 1 : 0) - (/unsigned/i.test(y.name) ? 1 : 0); });
+          if (list[0]) found[o.id] = { name: String(list[0].name), url: String(list[0].browser_download_url), ver: v }; });
+      });
+    };
+    var cached = lsGet('vx-dl-cache'); if (cached && cached.found) { found = cached.found; }
     draw();
-    getJSON(API, 6000).then(function (r) { ver = String(r.tag_name || '').replace(/^v/i, '').replace(/[^0-9A-Za-z.\-]/g, '').slice(0, 20); assets = (r.assets || []).map(function (a) { return { name: String(a.name || ''), url: String(a.browser_download_url || '') }; }); draw(); }).catch(function () { /* the release page link already works */ });
+    getJSON(RELS, 7000).then(function (rels) { found = {}; scan(rels); loaded = true; lsSet('vx-dl-cache', { t: Date.now(), found: found }); draw(); }).catch(function () { failed = true; loaded = true; draw(); });
   };
 
   /* explore: everything people published, who made it, and what is yours */

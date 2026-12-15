@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.9** (see `VERSION`). This policy was last reviewed for 4.9.9.
+Current version: **4.9.10** (see `VERSION`). This policy was last reviewed for 4.9.10.
 
 ## Reporting a vulnerability
 
@@ -54,14 +54,18 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
 
-## v4.9.9 notes — follow-up changes
+## v4.9.10 notes — website
+
+- **App ↔ website sign-in (“sync”).** The app asks the server for a one-time ticket (`POST /api/sync/ticket`, signed-in only, valid 2 minutes) and opens the website with it in the **URL fragment** (`#sync=…`), which browsers never send to any server. The website swaps it once (`POST /api/sync/redeem`, single use, rate limited) for its own session. Nothing is shared except that session; the website never sees your password or the app's token.
+- **`server=` in the sync link** is only accepted when it is `https://` or `localhost`, so a crafted link cannot point the website at a plain-HTTP or arbitrary-scheme address.
+- **The website no longer ships the Studio.** The deployed site has no editor, plugins or themes, which removes that whole code surface from the public site. Registration and login are done in the app only; the site cannot create accounts.
+- **Download buttons** only link to `https://github.com/…` release files returned by the GitHub API (the file name and version are inserted as text, never as HTML). If GitHub cannot be reached the button falls back to the releases page.
+
+## v4.9.10 notes — app and server
 
 - **CodeQL “Double escaping or unescaping” (High) in the AI web-search parser is fixed.** HTML entities in search results are now decoded in a single pass with a fixed table, so `&amp;lt;` can no longer turn into `<` by being decoded twice.
 - **Profile pictures.** `PUT /api/me/avatar` needs a signed-in session; it accepts only PNG, JPEG or WebP, at most 150 KB, and checks the file's first bytes (not just the declared type). `GET /api/avatar/:name` is public, answers with `Content-Security-Policy: sandbox` and `nosniff`, so an image can never run as a page. Only a version number (not the picture) is part of the public profile.
-- **App ↔ website sign-in (“sync”).** The app asks the server for a one-time ticket (`POST /api/sync/ticket`, signed-in only, valid 2 minutes) and opens the website with it in the **URL fragment** (`#sync=…`), which browsers never send to any server. The website swaps it once (`POST /api/sync/redeem`, single use, rate limited) for its own session. Nothing is shared except that session; the website never sees your password or the app's token.
-- **`server=` in the sync link** is only accepted when it is `https://` or `localhost`, so a crafted link cannot point the website at a plain-HTTP or arbitrary-scheme address.
 - **Usernames are global.** Names are compared in a normalised form on the server (case, accents and look-alike characters), so nobody can register a name that differs only by case; this was already enforced and is now covered by a test.
-- **The website no longer ships the Studio.** The deployed site has no editor, plugins or themes, which removes that whole code surface from the public site. Registration and login are done in the app only; the site cannot create accounts.
 - **GitHub Pages publishing moved to Integrations.** The GitHub token is kept in the secret store and is only ever sent to `api.github.com`; it is not part of any project file. The Cloud panel no longer has a separate “publish to my GitHub” form.
 - **AI provider switcher.** API keys are remembered per provider (so switching does not send one provider's key to another provider). The switcher only offers the built-in provider list; Claude Code, Codex and OpenCode are separate programs that are *not* run by Vextra.
 - **Play preview** now allows the game frame the clipboard (`clipboard-read`/`clipboard-write`) so the Clipboard block works; the browser still asks the player before a game can read the clipboard.
