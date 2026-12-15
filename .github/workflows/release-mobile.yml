@@ -129,119 +129,36 @@ jobs:
           (cd out && sha256sum * > SHA256SUMS-android.txt)
           gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
 
+  # iOS: tried on macos-latest first. If that fails for any reason (GitHub could not hand out a macOS machine, a flaky runner, a bad Xcode image)
+  # it is tried again on macos-14, then on macos-15. A later try only starts when the earlier one failed; once one works the rest are skipped.
   ios:
     needs: prepare
-    runs-on: macos-latest
+    uses: ./.github/workflows/ios-build.yml
+    with:
+      runner: macos-latest
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
     permissions:
       contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      TAG: ${{ needs.prepare.outputs.tag }}
-      VEXTRA_SERVER_URL: ${{ vars.VEXTRA_SERVER_URL }}
-      APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
-    steps:
-      - name: are the Apple secrets there?
-        id: have
-        env:
-          C: ${{ secrets.IOS_CERTIFICATE }}
-          P: ${{ secrets.IOS_PROVISION_PROFILE }}
-        run: |
-          if [ -n "$C" ] && [ -n "$P" ] && [ -n "$APPLE_DEVELOPMENT_TEAM" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
-          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::warning title=iOS app is UNSIGNED::No Apple secrets found, so the .ipa is built without a certificate (name ends in -unsigned.ipa). An iPhone will not install it as it is: sign it yourself (AltStore, Sideloadly, TrollStore, or your own Apple account / Xcode). Add IOS_CERTIFICATE, IOS_CERTIFICATE_PASSWORD, IOS_PROVISION_PROFILE and APPLE_DEVELOPMENT_TEAM to get a signed .ipa."; fi
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.prepare.outputs.tag }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-      - uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
-      - name: install packages
-        run: |
-          npm ci
-          node scripts/write-managed.js
-      - name: import the certificate and profile
-        if: steps.have.outputs.ok == 'true'
-        env:
-          C: ${{ secrets.IOS_CERTIFICATE }}
-          CP: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          P: ${{ secrets.IOS_PROVISION_PROFILE }}
-        run: |
-          KC="$RUNNER_TEMP/vextra.keychain-db"; PW=$(uuidgen)
-          security create-keychain -p "$PW" "$KC"; security set-keychain-settings -lut 21600 "$KC"; security unlock-keychain -p "$PW" "$KC"
-          echo "$C" | base64 -d > "$RUNNER_TEMP/cert.p12"
-          security import "$RUNNER_TEMP/cert.p12" -P "$CP" -A -t cert -f pkcs12 -k "$KC"
-          security set-key-partition-list -S apple-tool:,apple: -k "$PW" "$KC" >/dev/null
-          security list-keychain -d user -s "$KC" login.keychain
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          echo "$P" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/vextra.mobileprovision"
-          rm -f "$RUNNER_TEMP/cert.p12"
-      - name: create the iOS project and build the signed .ipa
-        if: steps.have.outputs.ok == 'true'
-        env:
-          METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
-        run: |
-          npx tauri ios init --ci
-          npx tauri ios build --export-method "${METHOD:-release-testing}"
-      - name: build the .ipa WITHOUT certificates
-        if: steps.have.outputs.ok != 'true'
-        env:
-          # Tauri refuses to create the Xcode project without a team id. This placeholder is never used to sign: the xcconfig below turns signing off.
-          APPLE_DEVELOPMENT_TEAM: ABCDE12345
-        run: |
-          # Xcode is told, through an xcconfig that applies to every xcodebuild call, not to sign anything.
-          printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\nPROVISIONING_PROFILE_SPECIFIER =\nCODE_SIGN_STYLE = Manual\n' > "$RUNNER_TEMP/nosign.xcconfig"
-          export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
-          npx tauri ios init --ci
-          # The generated Xcode project asks for automatic signing, which beats any xcconfig. Switch it off inside the project itself (project.pbxproj and project.yml).
-          python3 - <<'PY'
-          import glob, re
-          files = glob.glob('src-tauri/gen/apple/**/project.pbxproj', recursive=True) + glob.glob('src-tauri/gen/apple/project.yml')
-          for f in files:
-              t = open(f).read(); n = t
-              n = re.sub(r'CODE_SIGN_STYLE = \w+;', 'CODE_SIGN_STYLE = Manual; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; CODE_SIGN_IDENTITY = ""; PROVISIONING_PROFILE_SPECIFIER = "";', n)
-              n = re.sub(r'DEVELOPMENT_TEAM = [^;\n]*;', 'DEVELOPMENT_TEAM = "";', n)
-              n = re.sub(r'(?m)^(\s*)CODE_SIGN_STYLE: \w+', r'\1CODE_SIGN_STYLE: Manual\n\1CODE_SIGNING_ALLOWED: "NO"\n\1CODE_SIGNING_REQUIRED: "NO"\n\1CODE_SIGN_IDENTITY: ""', n)
-              n = re.sub(r'(?m)^(\s*)DEVELOPMENT_TEAM: .*$', r'\1DEVELOPMENT_TEAM: ""', n)
-              if n != t: open(f, 'w').write(n)
-              print('patched' if n != t else 'unchanged', f)
-          PY
-          grep -rn "CODE_SIGN" src-tauri/gen/apple --include=project.pbxproj | head -6 || true
-          # the archive step works unsigned; the "export" step needs a certificate and is expected to stop here
-          # Strongest switch: put a thin "xcodebuild" first in PATH that adds the no-signing settings to every build command (command-line settings beat anything in the project).
-          mkdir -p "$RUNNER_TEMP/bin"; REAL=$(command -v xcodebuild)
-          cat > "$RUNNER_TEMP/bin/xcodebuild" <<SH
-          #!/bin/bash
-          args=()
-          for a in "\$@"; do [ "\$a" = "-allowProvisioningUpdates" ] || args+=("\$a"); done
-          case " \$* " in
-            *" -exportArchive "*) exec "$REAL" "\${args[@]}" ;;
-            *) exec "$REAL" "\${args[@]}" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_STYLE=Manual ;;
-          esac
-          SH
-          chmod +x "$RUNNER_TEMP/bin/xcodebuild"; export PATH="$RUNNER_TEMP/bin:$PATH"; which xcodebuild
-          set +e; npx tauri ios build --export-method debugging -v 2>&1 | tee ios-build.log; set -e
-          A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
-          APP=""; [ -n "$A" ] && APP=$(find "$A/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
-          if [ -z "$APP" ]; then APP=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/DerivedData" -path '*Release-iphoneos/*.app' -maxdepth 8 2>/dev/null | head -1); fi
-          if [ -z "$APP" ]; then
-            echo "=================== WHY THE iOS BUILD FAILED (the lines that matter) ==================="
-            grep -nE "error:|error\[E|fatal error|Undefined symbols|ld: |No such file|could not find|failed to|Signing|signing|Provisioning|CodeSign" ios-build.log | grep -v "^.*warning:" | tail -40
-            echo "=== last 25 lines ==="; tail -25 ios-build.log
-            echo "::error::No iOS app was produced (the build failed before packaging) - see the lines above"; exit 1
-          fi
-          rm -rf ipa && mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/ && (cd ipa && zip -qry ../unsigned.ipa Payload)
-          mkdir -p src-tauri/gen/apple/build && cp unsigned.ipa src-tauri/gen/apple/build/app-unsigned.ipa
-      - name: attach to the release
-        run: |
-          mkdir out
-          if [ "${{ steps.have.outputs.ok }}" = "true" ]; then f=$(find src-tauri/gen/apple -name '*.ipa' ! -name '*unsigned*' | head -1); n="Vextra-Studio-${TAG}-ios.ipa"
-          else f=$(find src-tauri/gen/apple -name 'app-unsigned.ipa' | head -1); n="Vextra-Studio-${TAG}-ios-unsigned.ipa"; fi
-          test -n "$f" || { echo "::error::No .ipa was produced"; exit 1; }
-          cp "$f" "out/$n"; (cd out && shasum -a 256 * > SHA256SUMS-ios.txt)
-          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
+
+  ios-backup:
+    needs: [prepare, ios]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.ios.result == 'failure' }}
+    uses: ./.github/workflows/ios-build.yml
+    with:
+      runner: macos-14
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
+    permissions:
+      contents: write
+
+  ios-backup-2:
+    needs: [prepare, ios, ios-backup]
+    if: ${{ always() && needs.prepare.result == 'success' && needs.ios.result == 'failure' && needs.ios-backup.result == 'failure' }}
+    uses: ./.github/workflows/ios-build.yml
+    with:
+      runner: macos-15
+      tag: ${{ needs.prepare.outputs.tag }}
+    secrets: inherit
+    permissions:
+      contents: write

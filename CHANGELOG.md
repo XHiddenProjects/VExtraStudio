@@ -2,9 +2,19 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.10] — current
+## [4.9.11] — current
 
-The app and the website are both 4.9.10.
+The app and the website are both 4.9.11.
+
+### Added
+- **README status badges** for the two build workflows: *Desktop build* (`release-build`) and *Mobile build* (`release-mobile`, Android + iOS). They turn green or red with the latest run and link to the workflow's page.
+
+### Fixed
+- **iOS release build no longer stops on a GitHub runner failure.** The iOS job now lives in its own reusable workflow (`ios-build.yml`). `release-mobile.yml` runs it on `macos-latest`; if that fails (for example “The job was not acquired by Runner of type hosted”) it is tried again on `macos-14`, then on `macos-15`. A later try only starts when the one before failed, so a normal release builds once. The overall run still shows the first attempt as failed, but the `.ipa` is attached to the release by the backup. The Android job and the desktop builds are unchanged.
+
+## [4.9.10]
+
+The app and the website were both 4.9.10.
 
 ### Added
 - **Signed-in user instead of Login / Register.** Create your account in the app; **Cloud → Open website** signs you in on the site (a one-time link valid 2 minutes). The header shows your picture and name; the account page is a read-only profile. Names are global – nobody can take one that already exists (case-insensitive).

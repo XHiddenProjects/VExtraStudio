@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.10** (see `VERSION`). This policy was last reviewed for 4.9.10.
+Current version: **4.9.11** (see `VERSION`). This policy was last reviewed for 4.9.11.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.11 notes
+
+- **iOS build backup.** The backup attempts run the same reusable workflow with the same limited permissions (`contents: write` to attach the file to the release, nothing else) and `secrets: inherit` only to the repository's own workflow file. Apple signing secrets are used the same way as before; they are never printed and only the first attempt that succeeds uploads a file.
 
 ## v4.9.10 notes — website
 

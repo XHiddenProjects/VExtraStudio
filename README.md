@@ -2,6 +2,9 @@
 
 One workspace for **websites** and **2D / 3D games**: a code editor with live preview, a no-code website builder, a game editor with visual logic blocks, and one-click export. Desktop app (Tauri v2) with a browser mode.
 
+[![Desktop build](https://img.shields.io/github/actions/workflow/status/xhiddenprojects/VExtraStudio/release-build.yml?label=Desktop%20build&logo=tauri&logoColor=white&style=for-the-badge&labelColor=1b2540)](https://github.com/xhiddenprojects/VExtraStudio/actions/workflows/release-build.yml)
+[![Mobile build](https://img.shields.io/github/actions/workflow/status/xhiddenprojects/VExtraStudio/release-mobile.yml?label=Mobile%20build%20%28Android%20%2B%20iOS%29&logo=android&logoColor=white&style=for-the-badge&labelColor=1b2540)](https://github.com/xhiddenprojects/VExtraStudio/actions/workflows/release-mobile.yml)
+
 [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Accessibility](ACCESSIBILITY.md) · [Contributing](CONTRIBUTING.md)
 
 ## What you can do
