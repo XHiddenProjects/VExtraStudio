@@ -6,7 +6,7 @@
   const GROUPS = ['Start here', 'Websites', 'Making games', 'Block reference', 'Scripting', 'Plugins', 'Share & publish', 'Reference'];
 
   /** one table cell: never a line break or a bare pipe (either would tear the row apart) */
-  const cell = (t) => String(t).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|').replace(/`/g, '\u2019').trim();
+  const cell = (t) => String(t).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/`/g, '\u2019').trim();
   /** a default value as inline code: whole words only, shortened with an ellipsis INSIDE the code span (never a cut-off backtick) */
   const defCell = (v) => { let t = cell(v); if (t.length > 28) t = t.slice(0, 27).replace(/\s+\S*$/, '').trimEnd() + '\u2026'; return '`' + t + '`'; };
   /** the choices of a select, cut between items (never inside one), with a count of what was left out */

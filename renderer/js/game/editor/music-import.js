@@ -37,7 +37,9 @@
   /* ---------- MusicXML ---------- */
   const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function parseMusicXML(text) {
-    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (/<!(DOCTYPE|ENTITY)/i.test(text.slice(0, 4000)) && /<!ENTITY/i.test(text)) throw fail('That MusicXML file declares custom entities, which are not allowed.');
+    const xml = String(text).replace(/<!DOCTYPE[^>\[]*(\[[\s\S]*?\])?\s*>/i, '');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml'); /* XML only – nothing is ever inserted into the page */
     if (doc.querySelector('parsererror') || !doc.querySelector('score-partwise, score-timewise')) throw fail('That XML file is not MusicXML sheet music.');
     if (doc.querySelector('score-timewise')) throw fail('Timewise MusicXML is not supported – export as partwise MusicXML.');
     const names = {}; doc.querySelectorAll('part-list score-part').forEach((sp) => { const n = sp.querySelector('part-name'); names[sp.getAttribute('id')] = n ? n.textContent.trim() : ''; });

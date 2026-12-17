@@ -511,7 +511,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/__VX_STORE/.test(R('renderer/js/game/editor/export.js')) && /vx === 'store'/.test(R('renderer/js/game/editor/play.js')), 'Play preview: storage bridge for Save Value / leaderboard');
     ok(/62 \* 60000/.test(R('renderer/js/game/editor/music-singer-ai.js')), 'AI singer: long first-run timeout');
     ok(/convertObj/.test(R('renderer/js/game/editor/model-import.js')) && /MTLLoader/.test(R('scripts/vendor.js')) && /convertObj/.test(R('renderer/js/game/editor/assets.js')), '3D import: .obj is read with its .mtl and textures (OBJ + MTL + images or a .zip → textured glb)');
-    ok(/"@tauri-apps\/cli": "\^2\.13\.1"/.test(R('package.json')), 'Tauri CLI is 2.13.1');
+    ok(/"@tauri-apps\/cli": "latest"/.test(R('package.json')), 'Tauri CLI tracks the latest release');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

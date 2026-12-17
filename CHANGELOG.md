@@ -13,7 +13,7 @@ The app and the website are both 4.9.12.
 
 ### Changed
 - **3D model import**: an `.obj` now comes in with its `.mtl` materials and texture images (pick them together, or drop one `.zip`) and becomes a textured model instead of a single plain block. Without the extra files you get a clear note about what was missing.
-- Dev tooling: `@tauri-apps/cli` 2.13.0 → 2.13.1.
+- Dev tooling: `@tauri-apps/cli` now tracks `latest` (2.13.1 today).
 - **Touch Check** has no inputs – it watches touch by itself every frame and fires on start and on change.
 
 ### Fixed
