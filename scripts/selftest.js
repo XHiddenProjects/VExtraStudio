@@ -502,6 +502,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     const mid = Buffer.from([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,96,0x4d,0x54,0x72,0x6b,0,0,0,12,0,0x90,60,100,96,0x80,60,0,0,0xff,0x2f,0]);
     const pm = mi.parseMidi(mid.buffer.slice(mid.byteOffset, mid.byteOffset + mid.length));
     ok(pm.tracks.length === 1 && pm.tracks[0].notes[0].m === 60 && pm.tracks[0].notes[0].d === 1, 'Music import: MIDI parses notes and lengths');
+    const mx = mi.parseMusicXML('<score-partwise><part-list><score-part id="P1"><part-name>A</part-name></score-part></part-list><part id="P1"><measure><attributes><divisions>1</divisions></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration></note></measure></part></score-partwise>');
+    ok(mx.tracks.length === 1 && mx.tracks[0].notes[0].m === 60 && mx.tracks[0].notes[0].d === 2 && !/DOMParser/.test(R('renderer/js/game/editor/music-import.js')), 'Music import: MusicXML is read by the built-in tiny reader (no DOMParser)');
     const dawSrc = R('renderer/js/game/editor/music-daw.js');
     ok(/D\.snap = \+e\.target\.value; drawAll\(\)/.test(dawSrc) && /Math\.round\(1 \/ D\.snap\)/.test(dawSrc), 'Music studio: the grid lines follow the Grid size and redraw when it changes');
     ok(/musicImport\.importFile/.test(dawSrc) && /music-import\.js/.test(R('renderer/index.html')), 'Music studio: sheet-music import is wired in');

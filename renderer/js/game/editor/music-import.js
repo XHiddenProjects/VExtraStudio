@@ -36,46 +36,56 @@
 
   /* ---------- MusicXML ---------- */
   const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  /* A tiny XML reader (elements, attributes, text) – the score text is never handed to the browser's HTML/XML parsers.
+     DOCTYPE, comments, CDATA and processing instructions are skipped; entities are not expanded beyond the five basic ones. */
+  function xmlTree(src) {
+    const s = String(src).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>\[]*(\[[\s\S]*?\])?\s*>/gi, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
+    const un = (t) => t.replace(/&(lt|gt|amp|quot|apos);/g, (_, n) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[n]);
+    const root = { tag: '#root', attrs: {}, kids: [], text: '' }, stack = [root], re = /<(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g; let m, n = 0;
+    while ((m = re.exec(s))) {
+      if (++n > 400000) throw fail('That score is too complex to read.');
+      if (m[5] !== undefined) { stack[stack.length - 1].text += un(m[5]); continue; }
+      if (m[1]) { if (stack.length > 1 && stack[stack.length - 1].tag === m[2]) stack.pop(); continue; }
+      const el = { tag: m[2], attrs: {}, kids: [], text: '' }; m[3].replace(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (_, k, a, b) => { el.attrs[k] = un(a !== undefined ? a : b); return ''; });
+      stack[stack.length - 1].kids.push(el); if (!m[4]) stack.push(el);
+    }
+    return root;
+  }
+  const kid = (e, t) => e.kids.find((k) => k.tag === t), kids = (e, t) => e.kids.filter((k) => k.tag === t), tx = (e, t) => { const k = e && kid(e, t); return k ? k.text.trim() : ''; };
   function parseMusicXML(text) {
-    if (/<!(DOCTYPE|ENTITY)/i.test(text.slice(0, 4000)) && /<!ENTITY/i.test(text)) throw fail('That MusicXML file declares custom entities, which are not allowed.');
-    const xml = String(text).replace(/<!DOCTYPE[^>\[]*(\[[\s\S]*?\])?\s*>/i, '');
-    const doc = new DOMParser().parseFromString(xml, 'application/xml'); /* XML only – nothing is ever inserted into the page */
-    if (doc.querySelector('parsererror') || !doc.querySelector('score-partwise, score-timewise')) throw fail('That XML file is not MusicXML sheet music.');
-    if (doc.querySelector('score-timewise')) throw fail('Timewise MusicXML is not supported – export as partwise MusicXML.');
-    const names = {}; doc.querySelectorAll('part-list score-part').forEach((sp) => { const n = sp.querySelector('part-name'); names[sp.getAttribute('id')] = n ? n.textContent.trim() : ''; });
+    const root = xmlTree(text), score = kid(root, 'score-partwise');
+    if (!score) throw fail(kid(root, 'score-timewise') ? 'Timewise MusicXML is not supported – export as partwise MusicXML.' : 'That XML file is not MusicXML sheet music.');
+    const names = {}; for (const pl of kids(score, 'part-list')) for (const sp of kids(pl, 'score-part')) names[sp.attrs.id] = tx(sp, 'part-name');
     let bpm = 0; const tracks = [];
-    doc.querySelectorAll('score-partwise > part').forEach((part, pi) => {
-      let div = 1, pos = 0, total = 0, lastStart = 0; const notes = [], tied = {}; const tx = (e, q) => { const n = e.querySelector(q); return n ? n.textContent.trim() : ''; };
-      part.querySelectorAll(':scope > measure').forEach((me) => {
-        let mstart = pos, mlen = 0;
-        for (const el of me.children) {
-          const nm = el.tagName;
-          if (nm === 'attributes') { const d = tx(el, 'divisions'); if (d) div = Math.max(1, +d); }
-          else if (nm === 'sound') { const t = el.getAttribute('tempo'); if (t && !bpm) bpm = Math.round(+t); }
-          else if (nm === 'direction') { const s = el.querySelector('sound[tempo]'); if (s && !bpm) bpm = Math.round(+s.getAttribute('tempo')); }
-          else if (nm === 'backup') { pos -= (+tx(el, 'duration') || 0) / div; }
-          else if (nm === 'forward') { pos += (+tx(el, 'duration') || 0) / div; }
+    kids(score, 'part').forEach((part, pi) => {
+      let div = 1, pos = 0, lastStart = 0; const notes = [], tied = {};
+      for (const me of kids(part, 'measure')) {
+        const mstart = pos; let mlen = 0;
+        for (const el of me.kids) {
+          const nm = el.tag;
+          if (nm === 'attributes') { const d = tx(el, 'divisions'); if (d) div = Math.max(1, +d || 1); }
+          else if (nm === 'sound') { if (el.attrs.tempo && !bpm) bpm = Math.round(+el.attrs.tempo) || 0; }
+          else if (nm === 'direction') { const s = kid(el, 'sound'); if (s && s.attrs.tempo && !bpm) bpm = Math.round(+s.attrs.tempo) || 0; }
+          else if (nm === 'backup') pos -= (+tx(el, 'duration') || 0) / div;
+          else if (nm === 'forward') pos += (+tx(el, 'duration') || 0) / div;
           else if (nm === 'note') {
-            const dur = (+tx(el, 'duration') || 0) / div, chord = !!el.querySelector('chord');
-            const isRest = !!el.querySelector('rest'), grace = !!el.querySelector('grace');
-            if (!chord) lastStart = pos;
-            const t0 = chord ? lastStart : pos;
+            const dur = (+tx(el, 'duration') || 0) / div, chord = !!kid(el, 'chord'), isRest = !!kid(el, 'rest'), grace = !!kid(el, 'grace');
+            if (!chord) lastStart = pos; const t0 = chord ? lastStart : pos;
             if (!isRest && !grace) {
-              const pe = el.querySelector('pitch'); let m = 60;
-              if (pe) m = 12 * (+tx(pe, 'octave') + 1) + (STEP[tx(pe, 'step')] || 0) + (+tx(pe, 'alter') || 0);
-              else if (el.querySelector('unpitched')) m = 38;
-              const tiesStop = el.querySelector('tie[type="stop"]'), tiesStart = el.querySelector('tie[type="start"]'), key = tx(el, 'voice') + ':' + m;
-              if (tiesStop && tied[key]) { tied[key].d += dur; if (!tiesStart) delete tied[key]; }
-              else { const n = { t: t0, d: dur || 0.25, m, v: 0.8 }; notes.push(n); if (tiesStart) tied[key] = n; }
+              const pe = kid(el, 'pitch'); let m = 60;
+              if (pe) m = 12 * ((+tx(pe, 'octave') || 4) + 1) + (STEP[tx(pe, 'step')] || 0) + (+tx(pe, 'alter') || 0); else if (kid(el, 'unpitched')) m = 38;
+              const ties = kids(el, 'tie').map((t) => t.attrs.type), key = tx(el, 'voice') + ':' + m;
+              if (ties.includes('stop') && tied[key]) { tied[key].d += dur; if (!ties.includes('start')) delete tied[key]; }
+              else { const n = { t: t0, d: dur || 0.25, m, v: 0.8 }; notes.push(n); if (ties.includes('start')) tied[key] = n; }
             }
             if (!chord && !grace) pos += dur;
           }
-          if (pos > total) total = pos; if (pos - mstart > mlen) mlen = pos - mstart;
+          if (pos - mstart > mlen) mlen = pos - mstart;
         }
         if (pos < mstart + mlen) pos = mstart + mlen;
-      });
-      if (notes.length > MAX_NOTES) throw fail('That score has too many notes (limit ' + MAX_NOTES + ').');
-      if (notes.length) tracks.push({ name: names[part.getAttribute('id')] || 'Part ' + (pi + 1), notes });
+        if (notes.length > MAX_NOTES) throw fail('That score has too many notes (limit ' + MAX_NOTES + ').');
+      }
+      if (notes.length) tracks.push({ name: names[part.attrs.id] || 'Part ' + (pi + 1), notes });
     });
     return { bpm: bpm || 100, tracks };
   }
