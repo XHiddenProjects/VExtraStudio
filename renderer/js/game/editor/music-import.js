@@ -39,15 +39,19 @@
   /* A tiny XML reader (elements, attributes, text) – the score text is never handed to the browser's HTML/XML parsers.
      DOCTYPE, comments, CDATA and processing instructions are skipped; entities are not expanded beyond the five basic ones. */
   function xmlTree(src) {
-    const s = String(src).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?[\s\S]*?\?>/g, '').replace(/<!DOCTYPE[^>\[]*(\[[\s\S]*?\])?\s*>/gi, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
-    const un = (t) => t.replace(/&(lt|gt|amp|quot|apos);/g, (_, n) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[n]);
-    const root = { tag: '#root', attrs: {}, kids: [], text: '' }, stack = [root], re = /<(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g; let m, n = 0;
+    const s = String(src), un = (t) => t.replace(/&(lt|gt|amp|quot|apos);/g, (_, n) => ({ lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" })[n]);
+    const root = { tag: '#root', attrs: {}, kids: [], text: '' }, stack = [root];
+    /* one pass, one alternative per construct: comment | processing instruction | CDATA | DOCTYPE (skipped as a whole) | tag | text */
+    const re = /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<!\[CDATA\[([\s\S]*?)\]\]>|<!DOCTYPE(?:[^>\[]|\[[\s\S]*?\])*>|<(\/?)([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)|</g; let m, n = 0;
     while ((m = re.exec(s))) {
       if (++n > 400000) throw fail('That score is too complex to read.');
-      if (m[5] !== undefined) { stack[stack.length - 1].text += un(m[5]); continue; }
-      if (m[1]) { if (stack.length > 1 && stack[stack.length - 1].tag === m[2]) stack.pop(); continue; }
-      const el = { tag: m[2], attrs: {}, kids: [], text: '' }; m[3].replace(/([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (_, k, a, b) => { el.attrs[k] = un(a !== undefined ? a : b); return ''; });
-      stack[stack.length - 1].kids.push(el); if (!m[4]) stack.push(el);
+      const top = stack[stack.length - 1];
+      if (m[1] !== undefined) { top.text += m[1]; continue; }
+      if (m[6] !== undefined) { top.text += un(m[6]); continue; }
+      if (!m[3]) continue;
+      if (m[2]) { if (stack.length > 1 && top.tag === m[3]) stack.pop(); continue; }
+      const el = { tag: m[3], attrs: {}, kids: [], text: '' }; const at = /([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g; let a; while ((a = at.exec(m[4]))) el.attrs[a[1]] = un(a[2] !== undefined ? a[2] : a[3]);
+      top.kids.push(el); if (!m[5]) stack.push(el);
     }
     return root;
   }
