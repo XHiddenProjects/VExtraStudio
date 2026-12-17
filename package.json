@@ -28,7 +28,7 @@
     "updater:keygen": "node scripts/updater-keygen.js"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.1",
+    "@tauri-apps/cli": "latest",
     "ace-builds": "latest",
     "esbuild": "latest",
     "postject": "latest",
