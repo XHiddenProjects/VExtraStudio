@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.13** (see `VERSION`). This policy was last reviewed for 4.9.13.
+Current version: **4.9.14** (see `VERSION`). This policy was last reviewed for 4.9.14.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.14 notes
+
+- Model download retries talk only to Hugging Face over HTTPS (same repositories as before); no new hosts, and a retry never skips verification of the files huggingface_hub performs.
 
 ## v4.9.13 notes
 

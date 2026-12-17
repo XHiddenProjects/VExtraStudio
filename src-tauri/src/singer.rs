@@ -307,9 +307,14 @@ pub fn install(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &d
     }
     if !done(&d, "models") {
         let src = d.join("src");
-        let code = format!("from huggingface_hub import snapshot_download as s\n{}", MODEL_REPOS.iter().map(|(r, l)| format!("s('{}', local_dir='{}')", r, l)).collect::<Vec<_>>().join("\n"));
+        /* the files are several GB: a dropped connection must not end the install. Every retry resumes the partial file (huggingface_hub keeps *.incomplete). */
+        let jobs = MODEL_REPOS.iter().map(|(r, l)| format!("('{}', '{}')", r, l)).collect::<Vec<_>>().join(", ");
+        let code = format!(
+            "import sys, time\nfrom huggingface_hub import snapshot_download as s\nfor repo, local in [{}]:\n    for attempt in range(60):\n        try:\n            s(repo, local_dir=local)\n            break\n        except Exception as e:\n            print('Download interrupted (try %d of 60), resuming: %s' % (attempt + 1, str(e)[:200]), flush=True)\n            time.sleep(min(60, 3 * (attempt + 1)))\n    else:\n        sys.exit(1)\n",
+            jobs
+        );
         let mut c = Command::new(&py);
-        c.arg("-c").arg(code).current_dir(&src).env("HF_HUB_DISABLE_PROGRESS_BARS", "1").env("HF_HUB_DISABLE_XET", "1").env("HF_HUB_DISABLE_TELEMETRY", "1");
+        c.arg("-c").arg(code).current_dir(&src).env("HF_HUB_DISABLE_PROGRESS_BARS", "1").env("HF_HUB_DISABLE_XET", "1").env("HF_HUB_DISABLE_TELEMETRY", "1").env("HF_HUB_DOWNLOAD_TIMEOUT", "60").env("HF_HUB_ETAG_TIMEOUT", "30");
         run(c, &d, "Downloading the singing models", cancel, Some(&src.join("pretrained_models")), progress, "models", 78)?;
         mark(&d, "models")?;
     }

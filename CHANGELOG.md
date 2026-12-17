@@ -2,9 +2,16 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.13] — current
+## [4.9.14] — current
 
-The app and the website are both 4.9.13.
+The app and the website are both 4.9.14.
+
+### Fixed
+- **AI singer model download** survives a dropped connection ("IncompleteRead … ChunkedEncodingError"): the multi-GB files are now retried up to 60 times, each time resuming the partial file, with longer network timeouts, instead of stopping the whole install.
+
+## [4.9.13]
+
+The app and the website were 4.9.13.
 
 ### Fixed
 - **Every integration now has the same safeguards as the AI singer.** Installing/updating the singer and downloading Blender share one job lock that is released by a guard when the work really ends (a reloaded window can no longer leave it stuck). A repeated click on the same job waits for it and reports how it ended; a different job running gives a clear message naming it; **Remove** (singer or portable Blender) stops the running job first.
