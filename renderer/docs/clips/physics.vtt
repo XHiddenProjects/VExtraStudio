@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.522
+00:00:00.703 --> 00:00:02.524
 Block: Physics
 
 2
-00:00:02.522 --> 00:00:05.781
+00:00:02.524 --> 00:00:08.460
 Add the “Keyboard” block
 
 3
-00:00:05.781 --> 00:00:10.221
+00:00:08.460 --> 00:00:14.219
 Add the “Physics” block
 
 4
-00:00:10.221 --> 00:00:11.432
+00:00:14.219 --> 00:00:15.882
 Set “Bounciness” to 0.6
 
 5
-00:00:11.432 --> 00:00:14.239
+00:00:15.882 --> 00:00:19.628
 Connect the blocks
 
 6
-00:00:14.239 --> 00:00:18.366
+00:00:19.628 --> 00:00:25.958
 Now press Play and try it
 
 7
-00:00:18.366 --> 00:00:22.320
+00:00:25.958 --> 00:00:30.190
 Physics gives an object a body: gravity, bounce, friction, collisions. Press Space to make the box dynamic – it falls…

@@ -17,7 +17,7 @@
   };
 
   const VXHost = {
-    version: '4.9.11',
+    version: '4.9.12',
     host: {},                 // filled in by app.js
     commands: new Map(),      // id -> {id,title,run,plugin}
     statusItems: new Map(),   // id -> {id,text,align,onClick,plugin}

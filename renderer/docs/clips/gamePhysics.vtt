@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.522
+00:00:00.705 --> 00:00:02.511
 Block: Physics (World)
 
 2
-00:00:02.522 --> 00:00:06.433
+00:00:02.511 --> 00:00:05.652
 Add the “Keyboard” block
 
 3
-00:00:06.433 --> 00:00:10.582
+00:00:05.652 --> 00:00:09.801
 Add the “Physics (World)” block
 
 4
-00:00:10.582 --> 00:00:11.817
+00:00:09.801 --> 00:00:10.849
 Set “Gravity Y (2D: down is +, 3D: up is +)” to 900
 
 5
-00:00:11.817 --> 00:00:14.213
+00:00:10.849 --> 00:00:13.439
 Connect the blocks
 
 6
-00:00:14.213 --> 00:00:18.422
+00:00:13.439 --> 00:00:17.509
 Now press Play and try it
 
 7
-00:00:18.422 --> 00:00:22.156
+00:00:17.509 --> 00:00:21.252
 Game Physics changes the world: gravity, time scale (slow motion), debug view. Space switches gravity on – the box fa…

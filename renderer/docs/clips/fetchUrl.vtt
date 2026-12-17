@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.511
+00:00:00.709 --> 00:00:02.529
 Block: Fetch URL
 
 2
-00:00:02.511 --> 00:00:05.975
+00:00:02.529 --> 00:00:06.485
 Add the “Keyboard” block
 
 3
-00:00:05.975 --> 00:00:09.796
+00:00:06.485 --> 00:00:10.703
 Add the “Fetch URL” block
 
 4
-00:00:09.796 --> 00:00:10.526
+00:00:10.703 --> 00:00:11.587
 Set “Pick value (path)” to zen
 
 5
-00:00:10.526 --> 00:00:12.424
+00:00:11.587 --> 00:00:13.230
 Connect the blocks
 
 6
-00:00:12.424 --> 00:00:14.243
+00:00:13.230 --> 00:00:15.060
 Add a counter and a burst effect
 
 7
-00:00:14.243 --> 00:00:18.881
+00:00:15.060 --> 00:00:19.252
 Now press Play and try it
 
 8
-00:00:18.881 --> 00:00:22.601
+00:00:19.252 --> 00:00:22.937
 Fetch URL loads data from the web (GET/POST) and sends the result. Space fetches a GitHub “zen” quote.

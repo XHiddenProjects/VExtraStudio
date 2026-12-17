@@ -22,7 +22,7 @@
     inputs: ['in'], outputs: ['out'], params: [P.target(), P.sel('mode', 'Mode', [['set', 'Set to'], ['add', 'Add'], ['multiply', 'Multiply by']]), P.num('value', 'Value', 0.5, { min: -1, max: 1, step: 0.05 }), SRC([['signal', 'The incoming number']]), ...TW],
     onInput(n, port, v, g) { each(n, g, (o) => { const a = n.p.source === 'signal' ? U.num(v) : U.num(n.p.value); setv(n, o, 'alpha', n.p.mode, a); g.send(n, 'out', o.alpha); }); } });
 
-  B({ id: 'modelAnimation', cat: 'properties', label: 'Model Animation', desc: 'Plays the animations inside a 3D model (.glb / .gltf with a skeleton or animation clips – walk, run, idle, open…). "play" starts the clip, "stop" ends it, "pause" / "resume" freeze and continue it. Leave Clip empty for the first one, or type its name or number. "clips" sends the list of clips the model contains (e.g. "Idle, Walk, Run"), "started" and "finished" send the clip name (finished fires for non-looping clips).',
+  B({ id: 'modelAnimation', legacy: true, cat: 'properties', label: 'Model Animation', desc: 'Plays the animations inside a 3D model (.glb / .gltf with a skeleton or animation clips – walk, run, idle, open…). "play" starts the clip, "stop" ends it, "pause" / "resume" freeze and continue it. Leave Clip empty for the first one, or type its name or number. "clips" sends the list of clips the model contains (e.g. "Idle, Walk, Run"), "started" and "finished" send the clip name (finished fires for non-looping clips).',
     inputs: ['play', 'stop', 'pause', 'resume'], outputs: ['started', 'finished', 'clips', 'error'],
     params: [P.target(), P.text('clip', 'Clip name or number', '', { hint: 'empty = first clip' }), P.bool('loop', 'Loop', true), P.num('speed', 'Speed', 1, { min: -4, max: 4, step: 0.1 }), P.num('fade', 'Blend time (s)', 0.2, { min: 0, max: 5, step: 0.05 }), P.bool('auto', 'Play when the game starts', false)],
     init(n) { n.st.todo = n.p.auto ? 'play' : null; n.st.wait = 0; },
@@ -63,29 +63,37 @@
     const cl = (g.data.assets && g.data.assets.animations) || {}; name = name || '';
     if (name.startsWith('clip:')) { const c = cl[name.slice(5)]; return c ? { kind: 'clip', clip: c, name: c.name } : null; }
     const sp = spriteOf(g, o), md = modelOf(g, o);
-    if (!name) return sp && sp.frames && sp.frames.length > 1 ? { kind: 'sprite', name: null } : null;
+    if (!name) return sp && sp.frames && sp.frames.length > 1 ? { kind: 'sprite', name: null } : (o.type === 'model' ? { kind: 'embedded', name: '' } : null);
     if (sp && sp.anims && sp.anims[name]) return { kind: 'sprite', name }; if (md && md.anims && md.anims[name]) return { kind: 'model', name };
-    const c = Object.values(cl).find((x) => x.name === name || x.id === name); return c ? { kind: 'clip', clip: c, name: c.name } : null;
+    const c = Object.values(cl).find((x) => x.name === name || x.id === name); return c ? { kind: 'clip', clip: c, name: c.name } : (o.type === 'model' ? { kind: 'embedded', name } : null); /* a clip stored inside the .glb */
   };
   /** automatic choice for a role (idle / walk / jump / fall) from the names the object actually has */
   VXRT.pickAnim = function (g, o, role, explicit) {
     if (explicit) return explicit; const list = VXRT.animsOf(g, o); const own = list.filter((a) => a.kind !== 'clip'), pool = own.length ? own : list;
     const hit = (r) => pool.find((a) => ROLE[r].test(a.name)); const a = hit(role) || (role === 'fall' ? hit('jump') : null); return a ? (a.kind === 'clip' ? 'clip:' + a.id : a.name) : '';
   };
-  const stopAll = (o, name) => { o.anim.playing = false; if (o.clips && o.clips.length) o.clips = []; };
+  const embOf = (o) => o.obj3d && o.obj3d.userData && o.obj3d.userData.vxAnim;
+  const stopAll = (o, name) => { o.anim.playing = false; if (o.clips && o.clips.length) o.clips = []; const e = embOf(o); if (e) e.stop(); };
+  /** a clip stored inside a 3D model (.glb / .gltf); false while the model is still loading */
+  function embPlay(n, g, o, name) {
+    const an = embOf(o); if (!an) return false; an.onFinish = (nm) => g.send(n, 'done', nm); if (!n.st.listed) { n.st.listed = true; g.send(n, 'clips', an.names.join(', ')); }
+    const r = an.play(name, (n.p.mode || '') !== 'once', U.num(n.p.speed, 1) || 1, U.num(n.p.fade, 0.2));
+    if (r === null) g.log('warn', `Animation block: no clip “${name || '1'}” – the model has: ${an.names.join(', ')}`); else g.send(n, 'out', r); return true;
+  }
   function playOn(n, g, o, name, restart) {
     const r = VXRT.resolveAnim(g, o, name); if (!r) { if (name) g.log('warn', `Animation block: “${name}” was not found on ${o.name} (sprite/model animations or keyframe clips).`); return false; }
     const key = r.kind + ':' + (r.name || ''); if (!restart && o._animKey === key && (o.anim.playing || (o.clips || []).length)) return true; o._animKey = key;
     const mode = n.p.mode || '', speed = U.num(n.p.speed, 1) || 1, done = () => g.send(n, 'done', o.name);
+    if (r.kind === 'embedded') { o.anim.playing = false; if (!embPlay(n, g, o, r.name)) { n.st.emb = { name: r.name, wait: 0 }; } return true; }
     if (r.kind === 'clip') { o.anim.playing = false; VXRT.playClip(g, o, r.clip, { speed, mode, relative: !!n.p.relative, id: r.clip.id, onDone: done }); }
     else { o.clips = []; Object.assign(o.anim, { name: r.name, t: 0, frame: 0, playing: true, mode, loop: mode !== 'once', speed, fps: U.num(n.p.fps) || undefined, onDone: done }); }
     return true;
   }
   const FXLIST = Object.keys(FX);
-  B({ id: 'animation', cat: 'properties', label: 'Animation', icon: '🎞️', desc: 'The one block for every kind of animation. It looks at its target and offers what that object can play: sprite frame animations, 3D model poses and keyframe clips. Actions: Auto (plays idle / walk / jump / fall by itself from how the object moves – no wiring), Play, Pause, Resume, Stop, Show frame and quick Effect presets. A held key can trigger it every frame: a running animation is never restarted unless "Restart" is on. Outputs: out, done (when it ends), state (Auto: idle / walk / jump / fall).',
-    inputs: ['in', 'stop', 'pause', 'resume', 'speed'], outputs: ['out', 'done', 'state'],
+  B({ id: 'animation', cat: 'properties', label: 'Animation', icon: '🎞️', desc: 'The one block for every kind of animation. It looks at its target and offers what that object can play: sprite frame animations, 3D model poses, the animations stored inside a 3D model (.glb / .gltf – walk, run, idle …) and keyframe clips. Actions: Auto (plays idle / walk / jump / fall by itself from how the object moves – no wiring), Play, Pause, Resume, Stop, Show frame and quick Effect presets. A held key can trigger it every frame: a running animation is never restarted unless "Restart" is on. Outputs: out, done (when it ends), state (Auto: idle / walk / jump / fall).',
+    inputs: ['in', 'stop', 'pause', 'resume', 'speed'], outputs: ['out', 'done', 'state', 'clips'],
     params: [P.target(), P.sel('action', 'Action', [['play', 'Play animation'], ['auto', 'Auto (idle / walk / jump from movement)'], ['pause', 'Pause'], ['resume', 'Resume'], ['stop', 'Stop'], ['frame', 'Show a specific frame'], ['preset', 'Effect preset']]),
-      P.anim('anim', 'Animation (synced with the target)'), P.sel('mode', 'When it ends', [['', 'Animation default'], ['loop', 'Loop'], ['once', 'Play once'], ['pingpong', 'Ping-pong']], ''), P.num('speed', 'Speed (×)', 1, { step: 0.1 }), P.num('fps', 'Frames per second (0 = animation default)', 0), P.bool('restart', 'Restart if already playing', false), P.bool('relative', 'Keyframe clips: relative to where the object is', false), P.num('frame', 'Frame', 0),
+      P.anim('anim', 'Animation (synced with the target)'), P.text('clip', '3D model: clip name or number (empty = first)', '', { hint: 'a clip stored inside the .glb / .gltf' }), P.num('fade', '3D model: blend time (s)', 0.2, { min: 0, max: 5, step: 0.05 }), P.sel('mode', 'When it ends', [['', 'Animation default'], ['loop', 'Loop'], ['once', 'Play once'], ['pingpong', 'Ping-pong']], ''), P.num('speed', 'Speed (×)', 1, { step: 0.1 }), P.num('fps', 'Frames per second (0 = animation default)', 0), P.bool('restart', 'Restart if already playing', false), P.bool('relative', 'Keyframe clips: relative to where the object is', false), P.num('frame', 'Frame', 0),
       P.text('idle', 'Auto: idle animation (empty = detect)', ''), P.text('walk', 'Auto: walking animation (empty = detect)', ''), P.text('jump', 'Auto: jump animation (empty = detect)', ''), P.text('fall', 'Auto: falling animation (empty = detect)', ''), P.num('moveSpeed', 'Auto: counts as moving above (0 = auto)', 0, { min: 0 }), P.bool('face', 'Auto: face the way it moves', true),
       P.sel('preset', 'Preset', FXLIST), P.num('duration', 'Effect time (s)', 0.5, { step: 0.1 }), P.num('amount', 'Effect amount', 20)],
     onInput(n, port, v, g) {
@@ -94,14 +102,15 @@
       if (a === 'stop') { each(n, g, (o) => { stopAll(o); o._animKey = null; o.fxo = null; }); n.st.fx = null; return; }
       if (a === 'auto') { n.st.auto = true; return; }
       each(n, g, (o) => {
-        if (a === 'play') playOn(n, g, o, n.p.anim, n.p.restart);
-        else if (a === 'pause') { o.anim.playing = false; (o.clips || []).forEach((c) => { c.paused = true; }); }
-        else if (a === 'resume') { if (o.anim.name !== undefined && o._animKey && o._animKey.startsWith('clip:') === false) o.anim.playing = true; (o.clips || []).forEach((c) => { c.paused = false; }); }
+        if (a === 'play') playOn(n, g, o, n.p.anim || (o.type === 'model' ? n.p.clip : ''), n.p.restart);
+        else if (a === 'pause') { o.anim.playing = false; (o.clips || []).forEach((c) => { c.paused = true; }); const e = embOf(o); if (e) e.pause(true); }
+        else if (a === 'resume') { const e = embOf(o); if (e) e.pause(false); if (o.anim.name !== undefined && o._animKey && o._animKey.startsWith('clip:') === false) o.anim.playing = true; (o.clips || []).forEach((c) => { c.paused = false; }); }
         else if (a === 'frame') { stopAll(o); o.anim.frame = U.num(n.p.frame); }
       });
       if (a === 'preset') { n.st.fx = { t: 0, dur: Math.max(0.05, U.num(n.p.duration, 0.5)), f: FX[n.p.preset] || FX.bounce }; } g.send(n, 'out', 1); },
     init(n) { if (n.p.action === 'auto') n.st.auto = true; },
     update(n, dt, g) {
+      if (n.st.emb) { n.st.emb.wait += dt; let all = true; each(n, g, (o) => { if (o.type === 'model' && !embPlay(n, g, o, n.st.emb.name)) all = false; }); if (all) n.st.emb = null; else if (n.st.emb.wait > 6) { n.st.emb = null; g.log('warn', 'Animation block: the model has no animations (or is still loading)'); } }
       const fx = n.st.fx; if (fx) { fx.t += dt; const t = Math.min(1, fx.t / fx.dur); const r = fx.f(t, U.num(n.p.amount, 20), g); each(n, g, (o) => { o.fxo = t >= 1 ? null : r; }); if (t >= 1) { n.st.fx = null; g.send(n, 'done', 1); } }
       if (!n.st.auto || g.paused) return; const is3 = g.dim === '3d';
       each(n, g, (o) => {

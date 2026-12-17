@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.519
+00:00:00.705 --> 00:00:02.512
 Block: Flip
 
 2
-00:00:02.519 --> 00:00:06.074
+00:00:02.512 --> 00:00:07.749
 Add the “Keyboard” block
 
 3
-00:00:06.074 --> 00:00:10.301
+00:00:07.749 --> 00:00:13.027
 Add the “Flip” block
 
 4
-00:00:10.301 --> 00:00:11.332
+00:00:13.027 --> 00:00:14.596
 Set “Flip horizontally” to toggle
 
 5
-00:00:11.332 --> 00:00:13.961
+00:00:14.596 --> 00:00:18.310
 Connect the blocks
 
 6
-00:00:13.961 --> 00:00:18.496
+00:00:18.310 --> 00:00:24.051
 Now press Play and try it
 
 7
-00:00:18.496 --> 00:00:23.045
+00:00:24.051 --> 00:00:28.966
 Flip mirrors an object horizontally and/or vertically. The arrow flips left ↔ right with each Space press.

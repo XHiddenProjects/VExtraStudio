@@ -1,37 +1,37 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.513
+00:00:00.706 --> 00:00:02.546
 Block: Clock
 
 2
-00:00:02.513 --> 00:00:05.731
+00:00:02.546 --> 00:00:08.759
 Add the “Clock” block
 
 3
-00:00:05.731 --> 00:00:06.466
+00:00:08.759 --> 00:00:09.784
 Set “Mode” to countdown
 
 4
-00:00:06.466 --> 00:00:07.229
+00:00:09.784 --> 00:00:10.911
 Set “Countdown from (s)” to 10
 
 5
-00:00:07.229 --> 00:00:08.080
+00:00:10.911 --> 00:00:11.778
 Set “Text format” to mm:ss
 
 6
-00:00:08.080 --> 00:00:09.042
+00:00:11.778 --> 00:00:12.929
 Set “Start automatically” to true
 
 7
-00:00:09.042 --> 00:00:10.882
+00:00:12.929 --> 00:00:14.754
 Add a counter and a burst effect
 
 8
-00:00:10.882 --> 00:00:15.157
+00:00:14.754 --> 00:00:19.600
 Now press Play and try it
 
 9
-00:00:15.157 --> 00:00:19.448
+00:00:19.600 --> 00:00:23.994
 Clock is a stopwatch, countdown or real-time clock. Here a countdown from 10 starts automatically and shows mm:ss.

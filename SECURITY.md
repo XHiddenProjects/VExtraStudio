@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.11** (see `VERSION`). This policy was last reviewed for 4.9.11.
+Current version: **4.9.12** (see `VERSION`). This policy was last reviewed for 4.9.12.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,14 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.12 notes
+
+- **Sheet-music import** (MIDI, MusicXML/.mxl, ABC, PDF text) is parsed entirely on your device with no network access. Files are treated as untrusted: 12 MB size limit, 20,000-note limit, no scripts executed, XML parsed with the browser's `DOMParser` (no external entities are fetched). Pictures and scanned PDFs are refused with an explanation instead of being sent anywhere.
+- **Play-preview storage bridge**: the sandboxed Play frame (no `allow-same-origin`) now keeps an in-memory `localStorage` and posts changes to the editor, which only accepts messages carrying the per-session channel token, limits key/value sizes and stores them under a per-project key. The sandbox is unchanged.
+- **OBJ/MTL/texture import** runs locally: textures are only read from files you pick (or from inside a `.zip` limited to 200 MB / 300 entries), via temporary blob URLs that are released afterwards; nothing is fetched from the network.
+- **AI singer** timeout is configurable (`VEXTRA_SING_TIMEOUT`, default 1 hour); the bridge still only listens on localhost with its CORS allow-list.
+- Block-demo recorder (developer tool) captures audio from the preview frame only; it is not part of the shipped app.
 
 ## v4.9.11 notes
 

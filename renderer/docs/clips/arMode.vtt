@@ -1,17 +1,17 @@
 WEBVTT
 
 1
-00:00:00.708 --> 00:00:02.524
+00:00:00.703 --> 00:00:02.506
 Block: AR Mode
 
 2
-00:00:02.524 --> 00:00:06.083
+00:00:02.506 --> 00:00:06.666
 Add the “AR Mode” block
 
 3
-00:00:06.083 --> 00:00:12.916
+00:00:06.666 --> 00:00:13.571
 Now press Play and try it
 
 4
-00:00:12.916 --> 00:00:20.226
+00:00:13.571 --> 00:00:20.539
 AR Mode starts augmented reality: the camera behind the game (or WebXR on supported phones). Press “Start AR”.

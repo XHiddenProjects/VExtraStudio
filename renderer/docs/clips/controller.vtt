@@ -1,21 +1,21 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.510
+00:00:00.703 --> 00:00:02.515
 Block: Controller
 
 2
-00:00:02.510 --> 00:00:05.794
+00:00:02.515 --> 00:00:08.970
 Add the “Controller” block
 
 3
-00:00:05.794 --> 00:00:07.625
+00:00:08.970 --> 00:00:10.821
 Add a counter and a burst effect
 
 4
-00:00:07.625 --> 00:00:12.036
+00:00:10.821 --> 00:00:15.833
 Now press Play and try it
 
 5
-00:00:12.036 --> 00:00:15.534
+00:00:15.833 --> 00:00:19.459
 Controller listens to a gamepad button or stick (here button 0 = A / Cross). Plug in a pad and press it.

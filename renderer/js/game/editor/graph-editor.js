@@ -5,7 +5,7 @@
   const SVGNS = 'http://www.w3.org/2000/svg';
 
   const ADV_IDS = new Set(['customBehavior', 'expression', 'rayCast', 'calendar', 'fetchUrl', 'clipboard', 'cloud', 'userInfo', 'gamePhysics', 'extractor', 'shader', 'blending', 'displayOrder', 'joint', 'pushMotor', 'spinMotor', 'attacher', 'router', 'logicGate', 'bundle', 'bundleInput', 'bundleOutput', 'custom', 'sensor', 'textSanitize', 'listModify', 'listOrder', 'listEach', 'listCount', 'textList', 'numberList', 'gesture', 'controller', 'mailbox', 'ease', 'repeater', 'gameSave', 'saveValue']);
-  const simpleHide = (b) => !!(window.VX && VX.app && VX.app.settings && VX.app.settings.mode === 'simple') && (ADV_IDS.has(b.id) || ['mobile', 'mic', 'webcam', 'vr', 'ar'].includes(b.cat));
+  const simpleHide = (b) => !!b.legacy || !!(window.VX && VX.app && VX.app.settings && VX.app.settings.mode === 'simple') && (ADV_IDS.has(b.id) || ['mobile', 'mic', 'webcam', 'vr', 'ar'].includes(b.cat));
   VX.isAdvancedBlock = (b) => ADV_IDS.has(b.id) || ['mobile', 'mic', 'webcam', 'vr', 'ar'].includes(b.cat);
   class GraphEditor {
     constructor(ctx = {}) {

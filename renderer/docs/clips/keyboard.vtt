@@ -1,21 +1,21 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.512
+00:00:00.703 --> 00:00:02.515
 Block: Keyboard
 
 2
-00:00:02.512 --> 00:00:06.636
+00:00:02.515 --> 00:00:07.419
 Add the “Keyboard” block
 
 3
-00:00:06.636 --> 00:00:08.463
+00:00:07.419 --> 00:00:09.269
 Add a counter and a burst effect
 
 4
-00:00:08.463 --> 00:00:12.972
+00:00:09.269 --> 00:00:14.129
 Now press Play and try it
 
 5
-00:00:12.972 --> 00:00:16.800
+00:00:14.129 --> 00:00:18.160
 Keyboard fires when a key is pressed (down), released (up) or held. Set “Key” to the key you want – here Space.

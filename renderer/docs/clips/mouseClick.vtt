@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.522
+00:00:00.708 --> 00:00:02.525
 Block: Mouse Click
 
 2
-00:00:02.522 --> 00:00:06.529
+00:00:02.525 --> 00:00:08.263
 Add the “Mouse Click” block
 
 3
-00:00:06.529 --> 00:00:07.534
+00:00:08.263 --> 00:00:10.047
 Set “Where” to self
 
 4
-00:00:07.534 --> 00:00:09.421
+00:00:10.047 --> 00:00:11.933
 Add a counter and a burst effect
 
 5
-00:00:09.421 --> 00:00:13.694
+00:00:11.933 --> 00:00:17.329
 Now press Play and try it
 
 6
-00:00:13.694 --> 00:00:17.199
+00:00:17.329 --> 00:00:21.331
 Mouse Click fires when the mouse button is clicked – anywhere, or only on this object (set “On” to self). It also sen…

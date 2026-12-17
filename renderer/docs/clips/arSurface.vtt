@@ -1,37 +1,37 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.516
+00:00:00.706 --> 00:00:02.530
 Block: AR Surface
 
 2
-00:00:02.516 --> 00:00:06.302
+00:00:02.530 --> 00:00:07.191
 Add the “AR Mode” block
 
 3
-00:00:06.302 --> 00:00:07.438
+00:00:07.191 --> 00:00:08.509
 Set “Use” to camera
 
 4
-00:00:07.438 --> 00:00:11.847
+00:00:08.509 --> 00:00:13.276
 Add the “AR Surface” block
 
 5
-00:00:11.847 --> 00:00:12.752
+00:00:13.276 --> 00:00:14.297
 Set “Floor height (fallback)” to -1
 
 6
-00:00:12.752 --> 00:00:13.540
+00:00:14.297 --> 00:00:15.177
 Set “Ring colour” to #4db8ff
 
 7
-00:00:13.540 --> 00:00:15.368
+00:00:15.177 --> 00:00:17.001
 Add a counter and a burst effect
 
 8
-00:00:15.368 --> 00:00:21.873
+00:00:17.001 --> 00:00:23.879
 Now press Play and try it
 
 9
-00:00:21.873 --> 00:00:29.170
+00:00:23.879 --> 00:00:30.905
 AR Surface finds the floor / table and shows a reticle where you are pointing; it sends the hit position.

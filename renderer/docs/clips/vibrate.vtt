@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.517
+00:00:00.707 --> 00:00:02.515
 Block: Vibrate
 
 2
-00:00:02.517 --> 00:00:05.943
+00:00:02.515 --> 00:00:06.555
 Add the “Keyboard” block
 
 3
-00:00:05.943 --> 00:00:09.530
+00:00:06.555 --> 00:00:09.896
 Add the “Vibrate” block
 
 4
-00:00:09.530 --> 00:00:11.206
+00:00:09.896 --> 00:00:11.871
 Connect the blocks
 
 5
-00:00:11.206 --> 00:00:13.049
+00:00:11.871 --> 00:00:13.695
 Add a counter and a burst effect
 
 6
-00:00:13.049 --> 00:00:17.375
+00:00:13.695 --> 00:00:18.140
 Now press Play and try it
 
 7
-00:00:17.375 --> 00:00:20.533
+00:00:18.140 --> 00:00:21.339
 Vibrate buzzes the phone (a pattern in milliseconds, e.g. 150 or 100,50,100). The flash stands in for the buzz here.

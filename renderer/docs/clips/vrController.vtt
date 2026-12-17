@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.518
+00:00:00.706 --> 00:00:02.510
 Block: VR Controller
 
 2
-00:00:02.518 --> 00:00:06.715
+00:00:02.510 --> 00:00:06.539
 Add the “VR Mode” block
 
 3
-00:00:06.715 --> 00:00:07.555
+00:00:06.539 --> 00:00:07.347
 Set “Use” to stereo
 
 4
-00:00:07.555 --> 00:00:12.048
+00:00:07.347 --> 00:00:12.405
 Add the “VR Controller” block
 
 5
-00:00:12.049 --> 00:00:42.966
+00:00:12.405 --> 00:00:43.515
 Set “Keep this object in the hand” to self
 
 6
-00:00:42.966 --> 00:00:44.815
+00:00:43.515 --> 00:00:45.355
 Add a counter and a burst effect
 
 7
-00:00:44.815 --> 00:00:52.066
+00:00:45.355 --> 00:00:52.421
 Now press Play and try it
 
 8
-00:00:52.066 --> 00:00:59.166
+00:00:52.421 --> 00:00:59.593
 VR Controller tracks a hand controller – trigger, grip, A / B, stick and position – and can attach an object to the h…

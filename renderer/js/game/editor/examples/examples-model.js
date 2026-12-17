@@ -7,12 +7,12 @@
     const p = K.proj('Animated Model', '3d', '#141a30'); K.sky(p, 0.9, 0.8); const sc = p.scenes[0]; sc.gravity = { x: 0, y: 0, z: 0 }; sc.camera3d = { mode: 'fixed', fov: 45, pos: { x: 0, y: 1.8, z: 7 }, target: { x: 0, y: 1.3, z: 0 } };
     p.assets.models.mdl_worm = { id: 'mdl_worm', name: 'Worm (skeleton, 2 clips, Draco)', kind: 'glb', data: 'data:model/gltf-binary;base64,' + WORM };
     const mine = K.bhv(p, 'Worm – animation', ({ block, key, lab }) => {
-      const anim = (clip, label) => block('modelAnimation', { target: 'self', clip, loop: true, speed: 1, fade: 0.3, auto: clip === 'Wave' }, label);
-      const wave = anim('Wave', 'Play “Wave”'), nod = anim('Nod', 'Play “Nod”'); key('1', 'down').to(wave, 'out', 'play'); key('2', 'down').to(nod, 'out', 'play');
-      const ctl = block('modelAnimation', { target: 'self', clip: '', loop: true, speed: 1, fade: 0, auto: false }, 'Pause / resume / stop');
+      const anim = (clip, label) => block('animation', { target: 'self', action: 'play', anim: '', clip, mode: 'loop', speed: 1, fade: 0.3 }, label);
+      const wave = anim('Wave', 'Play “Wave”'), nod = anim('Nod', 'Play “Nod”'); block('once', {}).to(wave, 'out', 'in'); key('1', 'down').to(wave, 'out', 'in'); key('2', 'down').to(nod, 'out', 'in');
+      const ctl = block('animation', { target: 'self', action: 'play', anim: '', clip: '', mode: 'loop', speed: 1, fade: 0 }, 'Pause / resume / stop');
       key('p', 'down').to(ctl, 'out', 'pause'); key('r', 'down').to(ctl, 'out', 'resume'); key('s', 'down').to(ctl, 'out', 'stop');
       const lbl = (id, text, y) => lab(id, text, 'topLeft', 22, '#ffffff', y);
-      wave.to(lbl('clips', 'Clips in the model: {value}', 12), 'clips'); wave.to(lbl('now', 'Playing: {value}', 44), 'started'); nod.to(block('label', { id: 'now', text: 'Playing: {value}', anchor: 'topLeft', size: 22, color: '#ffffff', y: 44, x: 16 }), 'started');
+      wave.to(lbl('clips', 'Clips in the model: {value}', 12), 'clips'); wave.to(lbl('now', 'Playing: {value}', 44), 'out'); nod.to(block('label', { id: 'now', text: 'Playing: {value}', anchor: 'topLeft', size: 22, color: '#ffffff', y: 44, x: 16 }), 'out');
       lab('help', '1 Wave · 2 Nod · P pause · R resume · S stop', 'bottomCenter', 20, '#9fb3ff', 18);
     });
     K.add(p, '3d', 'cube', 'Ground', 0, -0.25, { z: 0, w: 14, h: 0.5, d: 14, color: '#1b2a4a', physics: PH('static', { friction: 0.5 }) });

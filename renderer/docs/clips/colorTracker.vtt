@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.509
+00:00:00.704 --> 00:00:02.509
 Block: Color Tracker
 
 2
-00:00:02.509 --> 00:00:06.576
+00:00:02.509 --> 00:00:07.783
 Add the “Color Tracker” block
 
 3
-00:00:06.576 --> 00:00:07.236
+00:00:07.783 --> 00:00:08.648
 Set “Colour to follow” to #ffee00
 
 4
-00:00:07.236 --> 00:00:08.421
+00:00:08.648 --> 00:00:09.856
 Set “Colour tolerance (°)” to 40
 
 5
-00:00:08.421 --> 00:00:10.243
+00:00:09.856 --> 00:00:11.687
 Add a counter and a burst effect
 
 6
-00:00:10.243 --> 00:00:14.446
+00:00:11.687 --> 00:00:16.111
 Now press Play and try it
 
 7
-00:00:14.446 --> 00:00:18.935
+00:00:16.111 --> 00:00:20.676
 Color Tracker finds a colour in the webcam image and follows it (position and size). Hold a coloured object up to steer.

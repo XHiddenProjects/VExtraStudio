@@ -107,8 +107,19 @@
       if (a.kind === 'glb') { const chk = VXRT.glbChunks(await f.arrayBuffer()); VXRT.buildGLTF(window.THREE, chk.json, chk.bin); } else VXRT.buildGLTF(window.THREE, JSON.parse(a.text), null);
     }
     async import() {
-      const kind = this.tab; const accept = kind === 'sprites' ? 'image/*' : kind === 'sounds' ? 'audio/*' : kind === 'materials' ? '.vxmat,.json,.mtl' : kind === 'animations' ? '.vxanim,.json' : kind === 'shaders' ? '.glsl,.frag,.vert,.vxshader,.txt' : '.glb,.gltf,.obj,.fbx,.dae,.stl,.ply,.3mf';
-      const files = await VX.pickBrowserFile(accept, true); if (!files || !files.length) return;
+      const kind = this.tab; const accept = kind === 'sprites' ? 'image/*' : kind === 'sounds' ? 'audio/*' : kind === 'materials' ? '.vxmat,.json,.mtl' : kind === 'animations' ? '.vxanim,.json' : kind === 'shaders' ? '.glsl,.frag,.vert,.vxshader,.txt' : '.glb,.gltf,.obj,.mtl,.fbx,.dae,.stl,.ply,.3mf,.zip,image/*';
+      let files = await VX.pickBrowserFile(accept, true); if (!files || !files.length) return;
+      let side = [];
+      if (kind === 'models') { /* an .obj comes with its .mtl and texture images (picked together or inside a .zip) – they are read with it, not imported on their own */
+        const MI = VX.modelImport, nf = [];
+        for (const f of files) {
+          if (/\.zip$/i.test(f.name)) { try { for (const z of await MI.unzip(f)) { const zf = new File([z.blob], z.name.split('/').pop()); if (/\.obj$/i.test(zf.name)) nf.push(zf); else side.push(zf); } } catch (e) { VX.ui.toast('Could not open ' + f.name + ': ' + e.message, 'error'); } }
+          else if (/\.mtl$/i.test(f.name) || (MI && MI.isImage(f.name))) side.push(f);
+          else nf.push(f);
+        }
+        if (!nf.length && side.length) VX.ui.toast('Pick the .obj together with its .mtl and texture images (or one .zip).', 'warn');
+        files = nf; this._side = side;
+      }
       for (const f of files) {
         const name = f.name.replace(/\.[^.]+$/, '');
         try {
@@ -120,6 +131,11 @@
           else if (/\.glb$/i.test(f.name)) { if (f.size > 40e6) throw new Error('file is over 40 MB'); const data = await VX.readFileAsDataURL(f); if (f.size > 8e6) VX.ui.toast('Large model (' + (f.size / 1e6).toFixed(1) + ' MB) – it will bloat the project file', 'warn'); const a = { id: uid('mdl'), name, kind: 'glb', data }; await this.checkModel(a, f); this.A.models[a.id] = a; }
           else if (VX.modelImport && VX.modelImport.exts.includes((/\.([a-z0-9]+)$/i.exec(f.name) || [])[1]?.toLowerCase())) { if (f.size > 60e6) throw new Error('file is over 60 MB'); const c = await VX.modelImport.convert(f); const a = { id: uid('mdl'), name, kind: 'glb', data: c.data }; await this.checkModel(a, f); if (c.glb.byteLength > 8e6) VX.ui.toast('Large model (' + (c.glb.byteLength / 1e6).toFixed(1) + ' MB after conversion) – it will bloat the project file', 'warn'); this.A.models[a.id] = a; VX.ui.toast('Converted .' + f.name.split('.').pop().toLowerCase() + ' → glb (' + c.info.meshes + ' mesh' + (c.info.meshes === 1 ? '' : 'es') + (c.info.bones ? ', ' + c.info.bones + ' bones' : '') + (c.info.clips ? ', ' + c.info.clips + ' animation' + (c.info.clips > 1 ? 's' : '') : '') + ')' + (c.info.droppedTextures ? ' – ' + c.info.droppedTextures + ' texture file(s) were not embedded in the original, so those materials stay plain colours. Export with embedded textures to keep them.' : '')); }
           else if (/\.gltf$/i.test(f.name)) { const text = await VX.readFileAsText(f); const a = { id: uid('mdl'), name, kind: 'gltf', text }; await this.checkModel(a, f); this.A.models[a.id] = a; }
+          else if (/\.obj$/i.test(f.name) && VX.modelImport && VX.modelImport.convertObj && (this._side.length || /^\s*mtllib\s/m.test(await f.text()))) {
+            if (f.size > 60e6) throw new Error('file is over 60 MB'); const c = await VX.modelImport.convertObj(f, this._side); const a = { id: uid('mdl'), name, kind: 'glb', data: c.data }; await this.checkModel(a, f); this.A.models[a.id] = a;
+            if (c.glb.byteLength > 8e6) VX.ui.toast('Large model (' + (c.glb.byteLength / 1e6).toFixed(1) + ' MB with textures) – it will bloat the project file', 'warn');
+            VX.ui.toast('Imported ' + f.name + ' with ' + (c.info.textures ? c.info.textures + ' texture' + (c.info.textures === 1 ? '' : 's') : 'its materials') + (c.info.usedMtl ? '' : ' – no .mtl was found' + (c.info.wanted ? ' (the model asks for “' + c.info.wanted + '”)' : '') + ', so it uses plain colour') + (c.info.droppedTextures ? ' – ' + c.info.droppedTextures + ' texture file(s) were missing: select the images together with the .obj' : ''), c.info.usedMtl && !c.info.droppedTextures ? 'ok' : 'warn');
+          }
           else { const text = await VX.readFileAsText(f); const a = { id: uid('mdl'), name, kind: 'obj', text }; this.A.models[a.id] = a; }
         } catch (e) { VX.ui.toast('Could not import ' + f.name + ': ' + e.message, 'error'); }
       }

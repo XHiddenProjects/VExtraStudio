@@ -106,8 +106,8 @@
       c.clearRect(0, 0, w, hh); c.font = '10px system-ui'; c.textBaseline = 'middle';
       const r0 = Math.max(0, Math.floor(st / G.rh)), r1 = Math.min(G.rows.length, Math.ceil((st + hh) / G.rh));
       for (let i = r0; i < r1; i++) { const m = G.rows[i], y = i * G.rh - st, black = !G.drum && [1, 3, 6, 8, 10].includes(((m % 12) + 12) % 12), inKey = !G.drum && gen.SCALES[song().mode] && gen.SCALES[song().mode].includes((((m - song().key) % 12) + 12) % 12); c.fillStyle = black ? 'rgba(128,128,128,.13)' : 'rgba(128,128,128,.04)'; c.fillRect(0, y, w, G.rh); if (inKey) { c.fillStyle = 'rgba(108,140,255,.06)'; c.fillRect(0, y, w, G.rh); } c.strokeStyle = bd; c.globalAlpha = ((m % 12) + 12) % 12 === 0 && !G.drum ? 0.8 : 0.3; c.beginPath(); c.moveTo(0, y + G.rh - 0.5); c.lineTo(w, y + G.rh - 0.5); c.stroke(); c.globalAlpha = 1; }
-      const b0 = Math.floor(sl / D.Z), b1 = Math.min(G.beats, Math.ceil((sl + w) / D.Z)), sub = D.Z >= 56 ? 4 : D.Z >= 26 ? 2 : 1;
-      for (let b = b0; b <= b1; b++) for (let q = 0; q < sub; q++) { const bt = b + q / sub, x = Math.round(bt * D.Z - sl) + 0.5; c.strokeStyle = q ? bd : (b % 4 === 0 ? mu : bd); c.globalAlpha = q ? 0.18 : b % 4 === 0 ? 0.75 : 0.4; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, hh); c.stroke(); }
+      const b0 = Math.floor(sl / D.Z), b1 = Math.min(G.beats, Math.ceil((sl + w) / D.Z)), sub = Math.max(1, Math.round(1 / D.snap));
+      for (let b = b0; b <= b1; b++) for (let q = 0; q < sub; q++) { if (q && D.Z / sub < 5) break; const bt = b + q / sub, x = Math.round(bt * D.Z - sl) + 0.5; c.strokeStyle = q ? bd : (b % 4 === 0 ? mu : bd); c.globalAlpha = q ? 0.18 : b % 4 === 0 ? 0.75 : 0.4; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, hh); c.stroke(); }
       c.globalAlpha = 1;
       for (const n of G.t.notes) { const ri = G.rows.indexOf(n.m); if (ri < 0) continue; const x = xOf(n.t), wd = G.drum ? Math.max(10, D.Z * 0.4) : Math.max(4, n.d * D.Z - 1), y = ri * G.rh - st; if (x + wd < 0 || x > w || y + G.rh < 0 || y > hh) continue; const on = D.sel.has(n);
         c.globalAlpha = 0.5 + n.v * 0.5; c.fillStyle = tc; c.beginPath(); (c.roundRect ? c.roundRect(x, y + 1.5, wd, G.rh - 3, 3) : c.rect(x, y + 1.5, wd, G.rh - 3)); c.fill(); c.globalAlpha = 1; if (on) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.lineWidth = 1; }
@@ -172,13 +172,33 @@
     /* ---- editing helpers ---- */
     const targets = () => (D.sel.size ? [...D.sel] : G.t.notes);
     const tools = h('div', { class: 'daw-tools' }, h('b', { class: 'daw-cur' }, ''),
-      h('label', { class: 'daw-f' }, 'Grid', h('select', { 'aria-label': 'Grid size', onchange: (e) => { D.snap = +e.target.value; } }, [[1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([v, l]) => h('option', { value: v, selected: D.snap === v }, l)))),
+      h('label', { class: 'daw-f' }, 'Grid', h('select', { 'aria-label': 'Grid size', onchange: (e) => { D.snap = +e.target.value; drawAll(); } }, [[1, '1/4'], [0.5, '1/8'], [0.25, '1/16'], [0.125, '1/32']].map(([v, l]) => h('option', { value: v, selected: D.snap === v }, l)))),
       h('button', { class: 'btn sm', title: 'Snap the selected notes (or all) to the grid', onclick: () => { for (const n of targets()) { n.t = Math.max(0, Math.round(n.t / D.snap) * D.snap); if (!G.drum) n.d = Math.max(D.snap, Math.round(n.d / D.snap) * D.snap); } commit(); drawAll(); } }, 'Quantize'),
       h('button', { class: 'btn sm', title: 'Selected notes (or all) one semitone down', onclick: () => transpose(-1) }, '♭ −1'), h('button', { class: 'btn sm', onclick: () => transpose(1), title: 'One semitone up' }, '♯ +1'), h('button', { class: 'btn sm', onclick: () => transpose(-12), title: 'One octave down' }, '−8ve'), h('button', { class: 'btn sm', onclick: () => transpose(12), title: 'One octave up' }, '+8ve'),
       h('button', { class: 'btn sm', title: 'Make velocities and timing a little less mechanical', onclick: () => { let s = 12345 + G.t.notes.length; const r = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; for (const n of targets()) { n.v = clamp(+(n.v + (r() - 0.5) * 0.2).toFixed(2), 0.1, 1); if (!G.drum) n.t = Math.max(0, +(n.t + (r() - 0.5) * 0.04).toFixed(3)); } commit(); drawAll(); } }, 'Humanize'),
+      h('button', { class: 'btn sm', title: 'Import sheet music: MIDI, MusicXML (.musicxml/.mxl), ABC, or a PDF that contains one of them', onclick: () => sheetIn.click() }, '🎼 Import sheet music…'),
       h('button', { class: 'btn sm', title: 'Compose new notes for this track', onclick: () => { gen.regenTrack(song(), G.t); D.sel.clear(); commit(); rebuildAll(); } }, '🎲 Re-compose'),
       h('button', { class: 'btn sm', onclick: () => { D.sel = new Set(G.t.notes); drawAll(); }, title: 'Select all (Ctrl+A)' }, 'Select all'), h('button', { class: 'btn sm', onclick: () => deleteSel() , title: 'Delete the selection (Delete)' }, 'Delete'), h('button', { class: 'btn sm', onclick: () => { G.t.notes = []; D.sel.clear(); commit(); drawAll(); } }, 'Clear track'),
       h('span', { class: 'sp' }), h('span', { class: 'daw-hint' }, 'Click: add · Drag: move · Edge: length · Ctrl+drag: select · Right-click: delete'));
+    const sheetIn = h('input', { type: 'file', accept: '.mid,.midi,.kar,.musicxml,.xml,.mxl,.abc,.txt,.pdf,image/*', style: 'display:none', 'aria-label': 'Import sheet music', onchange: async () => {
+      const f = sheetIn.files && sheetIn.files[0]; sheetIn.value = ''; if (!f) return;
+      if (!VX.musicImport) return say('The sheet-music importer is not loaded.', true);
+      say('Reading ' + f.name + '…');
+      let r; try { r = await VX.musicImport.importFile(f); } catch (e) { return say(e && e.friendly ? e.message : 'Could not read that file as sheet music.', true); }
+      const tracks = r.tracks.filter((t) => t.notes && t.notes.length); if (!tracks.length) return say('No notes were found in that file.', true);
+      const end = Math.max(...tracks.map((t) => Math.max(...t.notes.map((n) => n.t + n.d)))), bars = clamp(Math.ceil(end / 4), 2, 64);
+      const drumId = Object.keys(kits.INSTRUMENTS).find((k) => kits.INSTRUMENTS[k].type === 'drum'), first = song().tracks.length; let cut = end > 64 * 4 ? ' (cut to the first 64 bars)' : '';
+      song().bpm = clamp(Math.round(r.bpm || song().bpm), 40, 220); song().bars = bars; song().tracks.forEach((t) => { t.notes = []; });
+      for (const t of tracks.slice(0, 16)) {
+        const dr = t.drum && drumId, id = dr ? drumId : 'piano', ins = kits.INSTRUMENTS[id], ns = [];
+        for (const n of t.notes) { if (n.t >= bars * 4) continue; let m = Math.round(n.m); if (dr) { if (!ins.rows.some((x) => x[0] === m)) continue; } else { while (m < ins.lo) m += 12; while (m > ins.hi) m -= 12; } ns.push({ t: +n.t.toFixed(4), d: dr ? 0.25 : +Math.min(n.d, bars * 4 - n.t).toFixed(4), m, v: clamp(+n.v || 0.8, 0.1, 1) }); }
+        if (!ns.length) continue; ns.sort((a, b) => a.t - b.t); song().tracks.push({ name: String(t.name || 'Imported').slice(0, 40), inst: id, vol: 0.8, pan: 0, mute: false, solo: false, notes: ns });
+      }
+      if (song().tracks.length === first) return say('No playable notes were found in that file.', true);
+      song().tracks.splice(0, first); S.sel = 0; D.sel.clear(); commit(); rebuildAll();
+      say('Imported ' + song().tracks.length + ' track' + (song().tracks.length === 1 ? '' : 's') + ' from ' + r.note + ' at ' + song().bpm + ' BPM' + cut + '. Change the instruments to taste.');
+    } });
+    tools.append(sheetIn);
     const curLbl = tools.querySelector('.daw-cur');
     function transpose(k) { for (const n of targets()) { const lo = G.drum ? 0 : G.ins.lo, hi = G.drum ? 127 : G.ins.hi; if (!G.drum) n.m = clamp(n.m + k, lo, hi); } commit(); drawAll(); }
     function deleteSel() { if (!D.sel.size) return; G.t.notes = G.t.notes.filter((n) => !D.sel.has(n)); D.sel.clear(); commit(); drawAll(); }

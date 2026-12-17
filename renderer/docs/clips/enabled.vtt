@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.514
+00:00:00.706 --> 00:00:02.516
 Block: Enabled
 
 2
-00:00:02.514 --> 00:00:07.326
+00:00:02.516 --> 00:00:09.190
 Add the “Keyboard” block
 
 3
-00:00:07.326 --> 00:00:11.382
+00:00:09.190 --> 00:00:16.110
 Add the “Enabled” block
 
 4
-00:00:11.382 --> 00:00:12.449
+00:00:16.110 --> 00:00:17.406
 Set “Target” to tag:friend
 
 5
-00:00:12.449 --> 00:00:13.276
+00:00:17.406 --> 00:00:18.619
 Set “When "in" arrives” to toggle
 
 6
-00:00:13.276 --> 00:00:16.336
+00:00:18.619 --> 00:00:22.192
 Connect the blocks
 
 7
-00:00:16.336 --> 00:00:20.405
+00:00:22.192 --> 00:00:27.006
 Now press Play and try it
 
 8
-00:00:20.405 --> 00:00:25.208
+00:00:27.006 --> 00:00:32.032
 Enabled switches an object on or off (hidden, no physics, no logic). Space toggles the other box on and off.

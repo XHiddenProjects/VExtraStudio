@@ -494,6 +494,25 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       const sv = rd('server/server.js'); ok(/\/api\/sync\/redeem/.test(sv) && /\/api\/me\/avatar/.test(sv) && sv === rd('src-tauri/resources/server/server.js'), 'Server: avatar + sync routes exist and the bundled copy is identical'); }
     ok(fs.existsSync(path.join(ROOT, 'renderer/js/app/tour.js')) && /Skip tour/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/app/tour.js'), 'utf8')), 'Tour: next / back / skip exists');
   }
+  /* ---- 4.9.12 ---- */
+  {
+    const R = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'); const mi = require(path.join(ROOT, 'renderer/js/game/editor/music-import.js'));
+    const abc = mi.parseABC('X:1\nL:1/8\nQ:1/4=100\nK:G\nGABc d2|F^FGA B4|\n');
+    ok(abc.bpm === 100 && abc.tracks.length === 1 && abc.tracks[0].notes.length >= 10 && abc.tracks[0].notes[0].m === 67, 'Music import: ABC parses notes, tempo and key');
+    const mid = Buffer.from([0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,0,96,0x4d,0x54,0x72,0x6b,0,0,0,12,0,0x90,60,100,96,0x80,60,0,0,0xff,0x2f,0]);
+    const pm = mi.parseMidi(mid.buffer.slice(mid.byteOffset, mid.byteOffset + mid.length));
+    ok(pm.tracks.length === 1 && pm.tracks[0].notes[0].m === 60 && pm.tracks[0].notes[0].d === 1, 'Music import: MIDI parses notes and lengths');
+    const dawSrc = R('renderer/js/game/editor/music-daw.js');
+    ok(/D\.snap = \+e\.target\.value; drawAll\(\)/.test(dawSrc) && /Math\.round\(1 \/ D\.snap\)/.test(dawSrc), 'Music studio: the grid lines follow the Grid size and redraw when it changes');
+    ok(/musicImport\.importFile/.test(dawSrc) && /music-import\.js/.test(R('renderer/index.html')), 'Music studio: sheet-music import is wired in');
+    const bl = R('renderer/js/game/blocks-flow.js'), pr = R('renderer/js/game/blocks-properties.js');
+    ok(/id: 'touchCheck'[\s\S]{0,900}inputs: \[\]/.test(bl), 'Touch Check has no inputs');
+    ok(/id: 'modelAnimation'[\s\S]{0,200}legacy: true/.test(pr), 'Model Animation is folded into Animation (legacy, hidden)');
+    ok(/__VX_STORE/.test(R('renderer/js/game/editor/export.js')) && /vx === 'store'/.test(R('renderer/js/game/editor/play.js')), 'Play preview: storage bridge for Save Value / leaderboard');
+    ok(/62 \* 60000/.test(R('renderer/js/game/editor/music-singer-ai.js')), 'AI singer: long first-run timeout');
+    ok(/convertObj/.test(R('renderer/js/game/editor/model-import.js')) && /MTLLoader/.test(R('scripts/vendor.js')) && /convertObj/.test(R('renderer/js/game/editor/assets.js')), '3D import: .obj is read with its .mtl and textures (OBJ + MTL + images or a .zip → textured glb)');
+    ok(/"@tauri-apps\/cli": "\^2\.13\.1"/.test(R('package.json')), 'Tauri CLI is 2.13.1');
+  }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

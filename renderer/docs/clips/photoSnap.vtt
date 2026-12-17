@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.509
+00:00:00.704 --> 00:00:02.510
 Block: Photo
 
 2
-00:00:02.509 --> 00:00:06.127
+00:00:02.510 --> 00:00:06.884
 Add the “Camera Feed” block
 
 3
-00:00:06.127 --> 00:00:09.688
+00:00:06.884 --> 00:00:11.308
 Add the “Keyboard” block
 
 4
-00:00:09.688 --> 00:00:12.467
+00:00:11.308 --> 00:00:15.097
 Add the “Photo” block
 
 5
-00:00:12.467 --> 00:00:42.752
+00:00:15.097 --> 00:00:17.134
 Connect the blocks
 
 6
-00:00:42.752 --> 00:00:44.565
+00:00:17.134 --> 00:00:18.976
 Add a counter and a burst effect
 
 7
-00:00:44.565 --> 00:00:48.980
+00:00:18.976 --> 00:00:23.467
 Now press Play and try it
 
 8
-00:00:48.980 --> 00:00:52.896
+00:00:23.467 --> 00:00:27.626
 Photo Snap takes a picture from the webcam (with a flash) and stores it in a variable or downloads it. Space = click!

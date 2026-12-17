@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.710 --> 00:00:02.519
+00:00:00.704 --> 00:00:02.520
 Block: Timer
 
 2
-00:00:02.519 --> 00:00:06.412
+00:00:02.520 --> 00:00:08.095
 Add the “Timer” block
 
 3
-00:00:06.412 --> 00:00:07.730
+00:00:08.095 --> 00:00:09.913
 Set “Interval (s)” to 0.8
 
 4
-00:00:07.730 --> 00:00:09.562
+00:00:09.913 --> 00:00:11.761
 Add a counter and a burst effect
 
 5
-00:00:09.562 --> 00:00:13.682
+00:00:11.761 --> 00:00:16.186
 Now press Play and try it
 
 6
-00:00:13.682 --> 00:00:17.957
+00:00:16.186 --> 00:00:20.666
 Timer sends a signal every “interval” seconds (here 0.8 s). Wire it to anything that should repeat.

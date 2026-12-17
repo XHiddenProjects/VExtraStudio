@@ -36,7 +36,10 @@
         h('button', { class: 'btn sm', onclick: () => this.ctx.onStop && this.ctx.onStop() }, '■ Stop'));
       this.el = h('div', { class: 'play' }, this.bar, this.stage);
       this.sense = new VX.SenseHost((type, value, tr) => this.send(type, value, tr));
-      this.msg = (e) => { if (e.source !== this.frame.contentWindow) return; const d = e.data; if (d && d.vx === 'sense' && this.chan && d.token === this.chan.token) { this.sense.handle(d); return; } if (d && d.vx === 'live' && this.chan && d.token === this.chan.token) { this.ctx.onLive && this.ctx.onLive(d.data); return; } if (d && d.vx === 'exit' && this.chan && d.token === this.chan.token) { this.stop(); return; } if (d && d.vx === 'log' && this.chan && d.token === this.chan.token) this.ctx.onLog && this.ctx.onLog(d.level, d.text); };
+      /* saves made while testing (Save Value, Game Save, leaderboard, achievements…) live in the editor, because the preview frame itself has no storage */
+      this.readStore = () => { try { const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+      this.keepStore = (k, v) => { try { let o = this.readStore(); if (k === '*') o = {}; else if (typeof k === 'string' && k.length < 300) { if (v === null) delete o[k]; else if (typeof v === 'string' && v.length < 200000) o[k] = v; } const j = JSON.stringify(o); if (j.length < 2000000) localStorage.setItem(this.storeKey, j); } catch { /* storage full or blocked */ } };
+      this.msg = (e) => { if (e.source !== this.frame.contentWindow) return; const d = e.data; if (d && d.vx === 'sense' && this.chan && d.token === this.chan.token) { this.sense.handle(d); return; } if (d && d.vx === 'live' && this.chan && d.token === this.chan.token) { this.ctx.onLive && this.ctx.onLive(d.data); return; } if (d && d.vx === 'store' && this.chan && d.token === this.chan.token) { this.keepStore(d.k, d.v); return; } if (d && d.vx === 'exit' && this.chan && d.token === this.chan.token) { this.stop(); return; } if (d && d.vx === 'log' && this.chan && d.token === this.chan.token) this.ctx.onLog && this.ctx.onLog(d.level, d.text); };
       window.addEventListener('message', this.msg); this.ro = new ResizeObserver(() => this.layout()); this.ro.observe(this.stage);
     }
     /* The game frame is sandboxed without allow-same-origin, so its origin is opaque and "*" is the only possible target. Every message carries a one-time token the game verifies, and carries no secrets. */
@@ -63,7 +66,7 @@
       if (this.loading) return; const my = ++this.token; this._p = 0; this._cap = 20; this.busy(true, 4, 'Packing your project…');
       this.sense && this.sense.destroy(); this.paused = false; this.pb && (this.pb.textContent = '⏸ Pause');
       try {
-        this.chan = { token: VX.channel.token(), origin: VX.channel.origin() }; const html = await VX.gameExport.toHTML(this.ctx.project(), { channel: this.chan, live: !!this.ctx.onLive }); if (my !== this.token) return this.busy(false);
+        this.chan = { token: VX.channel.token(), origin: VX.channel.origin() }; const proj = this.ctx.project(); this.storeKey = 'vx-playstore:' + String((proj && proj.settings && (proj.settings.id || proj.settings.title)) || 'game').slice(0, 60); const html = await VX.gameExport.toHTML(proj, { channel: this.chan, live: !!this.ctx.onLive, store: this.readStore() }); if (my !== this.token) return this.busy(false);
         this.progress(55, 'Starting the game…');
         this.frame.srcdoc = html; this.layout(); this.frame.onload = () => { this.progress(88, 'Loading sounds and images…'); this.send('debug', this.debug); this.pushTilt(); this.send('mute', this.muted); if (this.ctx.onLive) for (const ms of [0, 400, 1200, 2500]) setTimeout(() => { if (my === this.token) this.send('live', true); }, ms); this.frame.focus(); setTimeout(() => { if (my !== this.token) return; this.progress(100, 'Ready'); setTimeout(() => { if (my === this.token) this.busy(false); }, 220); }, 450); };
         this.ctx.onLog && this.ctx.onLog('info', '▶ Game started');

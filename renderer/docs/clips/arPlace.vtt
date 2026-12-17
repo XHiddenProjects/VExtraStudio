@@ -1,41 +1,41 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.521
+00:00:00.709 --> 00:00:02.530
 Block: AR Place
 
 2
-00:00:02.521 --> 00:00:05.887
+00:00:02.530 --> 00:00:06.563
 Add the “AR Mode” block
 
 3
-00:00:05.887 --> 00:00:07.025
+00:00:06.563 --> 00:00:07.687
 Set “Use” to camera
 
 4
-00:00:07.025 --> 00:00:11.176
+00:00:07.687 --> 00:00:12.611
 Add the “AR Surface” block
 
 5
-00:00:11.176 --> 00:00:12.334
+00:00:12.611 --> 00:00:13.821
 Set “Floor height (fallback)” to -1
 
 6
-00:00:12.334 --> 00:00:16.417
+00:00:13.821 --> 00:00:18.500
 Add the “AR Place” block
 
 7
-00:00:16.417 --> 00:00:17.211
+00:00:18.500 --> 00:00:19.574
 Set “Object / prefab” to Box
 
 8
-00:00:17.211 --> 00:00:19.037
+00:00:19.574 --> 00:00:21.396
 Add a counter and a burst effect
 
 9
-00:00:19.037 --> 00:00:25.810
+00:00:21.396 --> 00:00:28.800
 Now press Play and try it
 
 10
-00:00:25.810 --> 00:00:33.096
+00:00:28.800 --> 00:00:36.200
 AR Place puts an object where you tap on the surface (move the object, or spawn copies). Tap the screen to place the …

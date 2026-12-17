@@ -29,12 +29,12 @@
   async function fetchT(url, opt, ms) {
     const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
     try { return await fetch(url, Object.assign({}, opt, { signal: ac.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })); }
-    catch (e) { if (e && e.name === 'AbortError') throw new Error('The singing bridge took too long to answer.'); throw new Error('Could not reach the singing bridge at ' + url + '. Is it running?'); }
+    catch (e) { if (e && e.name === 'AbortError') throw new Error('The singer was still working after ' + Math.round(ms / 60000) + ' minutes, so Vextra stopped waiting. The first song after starting the bridge loads the model and can be slow on a computer without a graphics card. Try fewer lyrics or a shorter melody, or raise the limit in the bridge (VEXTRA_SING_TIMEOUT).'); throw new Error('Could not reach the singing bridge at ' + url + '. Is it running?'); }
     finally { clearTimeout(tm); }
   }
   /** asks the bridge who it is; returns { ok, engine, languages, voices } */
   async function health(url, ms) {
-    const base = cleanUrl(url), r = await fetchT(base + '/health', { method: 'GET' }, ms || 6000);
+    const base = cleanUrl(url), r = await fetchT(base + '/health', { method: 'GET' }, ms || 20000);
     if (!r.ok) throw new Error('The singing bridge answered with an error (' + r.status + ').');
     let j; try { j = await r.json(); } catch { throw new Error('That address did not answer like a singing bridge.'); }
     if (!j || j.ok !== true) throw new Error('That address did not answer like a singing bridge.');
@@ -67,7 +67,7 @@
     if (!o.notes || !o.notes.length) throw new Error('There is no melody to sing – pick a track with notes first.');
     const base = cleanUrl(o.url || getUrl()), q = toRequest(o.notes, o.bpm);
     const body = { lyrics, language: ['en', 'zh', 'yue'].includes(o.language) ? o.language : 'en', voice: String(o.voice || '').slice(0, 60), bpm: Math.round(o.bpm || 120), part: String(o.part || 'solo').slice(0, 20), seed: (o.seed | 0) || 1, notes: q.notes };
-    const r = await fetchT(base + '/sing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, o.timeout || 600000);
+    const r = await fetchT(base + '/sing', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, o.timeout || (62 * 60000));
     if (!r.ok) { let m = ''; try { const j = await r.json(); m = j && j.error ? String(j.error).slice(0, 200) : ''; } catch { /* not json */ } throw new Error('The singer could not make that' + (m ? ': ' + m : ' (error ' + r.status + ').')); }
     const b = await r.blob(); if (!b.size || b.size > 60e6) throw new Error('The singing bridge sent back an unusable file.');
     return { data: await blobToUrl(b.type && /audio|octet/.test(b.type) ? b : new Blob([b], { type: 'audio/wav' })), first: q.first };

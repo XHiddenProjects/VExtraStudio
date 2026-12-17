@@ -1,37 +1,37 @@
 WEBVTT
 
 1
-00:00:00.702 --> 00:00:02.514
+00:00:00.706 --> 00:00:02.518
 Block: Typewriter
 
 2
-00:00:02.514 --> 00:00:06.308
+00:00:02.518 --> 00:00:06.395
 Add the “Keyboard” block
 
 3
-00:00:06.308 --> 00:00:10.236
+00:00:06.395 --> 00:00:10.988
 Add the “Typewriter” block
 
 4
-00:00:10.236 --> 00:00:13.206
+00:00:10.988 --> 00:00:13.881
 Set “Text (empty = use the incoming text)” to Hello, traveller! Welcome back.
 
 5
-00:00:13.206 --> 00:00:14.023
+00:00:13.881 --> 00:00:14.803
 Set “Letters per second” to 14
 
 6
-00:00:14.023 --> 00:00:16.033
+00:00:14.803 --> 00:00:16.820
 Connect the blocks
 
 7
-00:00:16.033 --> 00:00:17.846
+00:00:16.820 --> 00:00:18.645
 Add a counter and a burst effect
 
 8
-00:00:17.846 --> 00:00:22.594
+00:00:18.645 --> 00:00:23.079
 Now press Play and try it
 
 9
-00:00:22.594 --> 00:00:26.671
+00:00:23.079 --> 00:00:26.965
 Typewriter (plugin) types text one letter at a time. Space starts it.

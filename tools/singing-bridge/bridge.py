@@ -129,7 +129,7 @@ def soulx(req, out_wav, a):
                "--target_metadata_path", tmeta, "--phoneset_path", PHONE_SET, "--save_dir", d, "--control", "score", "--auto_shift", "--pitch_shift", "0"]
         if a.device == "cuda": cmd.append("--fp16")
         env = dict(os.environ, PYTHONPATH=root + os.pathsep + os.environ.get("PYTHONPATH", ""), HF_HUB_OFFLINE="1")
-        r = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=1800)
+        r = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=int(os.environ.get('VEXTRA_SING_TIMEOUT', '3600')))
         gen = os.path.join(d, "generated.wav")
         if r.returncode != 0 or not os.path.exists(gen):
             raise RuntimeError("SoulX-Singer failed: " + ((r.stderr or r.stdout or "no output").strip()[-400:]))

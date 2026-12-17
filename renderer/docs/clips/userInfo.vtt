@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.520
+00:00:00.707 --> 00:00:02.512
 Block: User Info
 
 2
-00:00:02.520 --> 00:00:06.423
+00:00:02.512 --> 00:00:06.098
 Add the “Keyboard” block
 
 3
-00:00:06.423 --> 00:00:10.980
+00:00:06.098 --> 00:00:10.254
 Add the “User Info” block
 
 4
-00:00:10.980 --> 00:00:11.927
+00:00:10.254 --> 00:00:11.026
 Set “Field” to platform
 
 5
-00:00:11.927 --> 00:00:13.823
+00:00:11.026 --> 00:00:12.947
 Connect the blocks
 
 6
-00:00:13.823 --> 00:00:15.658
+00:00:12.947 --> 00:00:14.760
 Add a counter and a burst effect
 
 7
-00:00:15.658 --> 00:00:19.852
+00:00:14.760 --> 00:00:18.587
 Now press Play and try it
 
 8
-00:00:19.852 --> 00:00:23.087
+00:00:18.587 --> 00:00:21.719
 User Info reads facts about the player’s device: platform, language, screen size, dark mode, time zone… Space shows t…

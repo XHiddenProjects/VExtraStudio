@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.709 --> 00:00:02.515
+00:00:00.706 --> 00:00:02.519
 Block: Spin Motor
 
 2
-00:00:02.515 --> 00:00:07.280
+00:00:02.519 --> 00:00:09.061
 Add the “Spin Motor” block
 
 3
-00:00:07.280 --> 00:00:08.434
+00:00:09.061 --> 00:00:10.362
 Set “Speed (°/s)” to 150
 
 4
-00:00:08.434 --> 00:00:10.148
+00:00:10.362 --> 00:00:12.354
 Set “3D axis” to z
 
 5
-00:00:10.148 --> 00:00:14.470
+00:00:12.354 --> 00:00:18.049
 Now press Play and try it
 
 6
-00:00:14.470 --> 00:00:18.038
+00:00:18.049 --> 00:00:22.374
 Spin Motor turns an object continuously (degrees per second). With “autoStart” it spins from the moment the game starts.

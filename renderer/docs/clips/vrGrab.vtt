@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.702 --> 00:00:02.535
+00:00:00.707 --> 00:00:02.532
 Block: VR Grab
 
 2
-00:00:02.535 --> 00:00:06.378
+00:00:02.532 --> 00:00:06.755
 Add the “VR Mode” block
 
 3
-00:00:06.378 --> 00:00:07.384
+00:00:06.755 --> 00:00:07.791
 Set “Use” to stereo
 
 4
-00:00:07.384 --> 00:00:11.419
+00:00:07.791 --> 00:00:12.138
 Add the “VR Grab” block
 
 5
-00:00:11.419 --> 00:00:12.548
+00:00:12.138 --> 00:00:13.218
 Set “Reach (units)” to 3
 
 6
-00:00:12.548 --> 00:00:14.372
+00:00:13.218 --> 00:00:15.054
 Add a counter and a burst effect
 
 7
-00:00:14.372 --> 00:00:20.635
+00:00:15.054 --> 00:00:22.626
 Now press Play and try it
 
 8
-00:00:20.635 --> 00:00:27.743
+00:00:22.626 --> 00:00:30.203
 VR Grab lets a hand pick up objects with the grip button (here anything tagged “grab”) and throw them when released.

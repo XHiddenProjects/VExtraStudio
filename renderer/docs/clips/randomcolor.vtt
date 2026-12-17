@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.511
+00:00:00.704 --> 00:00:02.508
 Block: Random Color
 
 2
-00:00:02.511 --> 00:00:06.212
+00:00:02.508 --> 00:00:06.154
 Add the “Keyboard” block
 
 3
-00:00:06.212 --> 00:00:10.150
+00:00:06.154 --> 00:00:10.014
 Add the “Random Color” block
 
 4
-00:00:10.150 --> 00:00:12.295
+00:00:10.014 --> 00:00:12.285
 Connect the blocks
 
 5
-00:00:12.295 --> 00:00:14.143
+00:00:12.285 --> 00:00:14.122
 Add a counter and a burst effect
 
 6
-00:00:14.143 --> 00:00:18.403
+00:00:14.122 --> 00:00:18.621
 Now press Play and try it
 
 7
-00:00:18.403 --> 00:00:22.627
+00:00:18.621 --> 00:00:22.977
 Random Color (plugin) sends a random bright colour as text. Each Space press shows a new one.

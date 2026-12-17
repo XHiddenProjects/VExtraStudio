@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.506
+00:00:00.705 --> 00:00:02.511
 Block: Message
 
 2
-00:00:02.506 --> 00:00:06.473
+00:00:02.511 --> 00:00:07.776
 Add the “Keyboard” block
 
 3
-00:00:06.473 --> 00:00:09.705
+00:00:07.776 --> 00:00:13.441
 Add the “Message” block
 
 4
-00:00:09.705 --> 00:00:10.498
+00:00:13.441 --> 00:00:14.484
 Set “Send to” to tag:friend
 
 5
-00:00:10.498 --> 00:00:11.573
+00:00:14.484 --> 00:00:16.052
 Set “Payload (empty = the incoming value)” to hi
 
 6
-00:00:11.573 --> 00:00:13.971
+00:00:16.052 --> 00:00:19.161
 Connect the blocks
 
 7
-00:00:13.971 --> 00:00:18.448
+00:00:19.161 --> 00:00:23.152
 Now press Play and try it
 
 8
-00:00:18.448 --> 00:00:22.981
+00:00:23.152 --> 00:00:27.672
 Message sends a text/value to other objects (target + channel). Here the box sends “hello”; the green Friend has a Ma…

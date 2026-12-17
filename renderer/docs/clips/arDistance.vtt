@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.510
+00:00:00.704 --> 00:00:02.518
 Block: AR Distance
 
 2
-00:00:02.510 --> 00:00:06.740
+00:00:02.518 --> 00:00:07.203
 Add the “AR Mode” block
 
 3
-00:00:06.740 --> 00:00:08.015
+00:00:07.203 --> 00:00:08.147
 Set “Use” to camera
 
 4
-00:00:08.015 --> 00:00:12.932
+00:00:08.147 --> 00:00:12.650
 Add the “AR Distance” block
 
 5
-00:00:12.932 --> 00:00:13.922
+00:00:12.650 --> 00:00:13.594
 Set “"Near" within” to 4
 
 6
-00:00:13.922 --> 00:00:15.737
+00:00:13.594 --> 00:00:15.423
 Add a counter and a burst effect
 
 7
-00:00:15.737 --> 00:00:22.086
+00:00:15.423 --> 00:00:21.584
 Now press Play and try it
 
 8
-00:00:22.086 --> 00:00:29.378
+00:00:21.584 --> 00:00:28.761
 AR Distance measures how far an object is from the camera (or from another object) and tells you when it is near.

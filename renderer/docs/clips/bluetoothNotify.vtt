@@ -1,49 +1,49 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.511
+00:00:00.703 --> 00:00:02.512
 Block: Bluetooth Notify
 
 2
-00:00:02.511 --> 00:00:06.300
+00:00:02.512 --> 00:00:06.216
 Add the “Keyboard” block
 
 3
-00:00:06.300 --> 00:00:12.288
+00:00:06.216 --> 00:00:11.173
 Add the “Bluetooth Connect” block
 
 4
-00:00:12.288 --> 00:00:13.604
+00:00:11.173 --> 00:00:12.157
 Set “Device name” to band
 
 5
-00:00:13.604 --> 00:00:15.397
+00:00:12.157 --> 00:00:13.408
 Set “Services (one per line)” to heart_rate
 
 6
-00:00:15.397 --> 00:00:17.659
+00:00:13.408 --> 00:00:14.781
 Connect the blocks
 
 7
-00:00:17.659 --> 00:00:22.504
+00:00:14.781 --> 00:00:19.809
 Add the “Bluetooth Notify” block
 
 8
-00:00:22.504 --> 00:00:23.545
+00:00:19.809 --> 00:00:20.898
 Set “Device name” to band
 
 9
-00:00:23.545 --> 00:00:25.910
+00:00:20.898 --> 00:00:22.623
 Connect the blocks
 
 10
-00:00:25.910 --> 00:00:27.745
+00:00:22.623 --> 00:00:24.441
 Add a counter and a burst effect
 
 11
-00:00:27.745 --> 00:00:32.592
+00:00:24.441 --> 00:00:28.557
 Now press Play and try it
 
 12
-00:00:32.592 --> 00:00:36.954
+00:00:28.557 --> 00:00:32.871
 Bluetooth Notify listens while the device pushes values by itself – here a heart-rate stream. Space connects and star…

@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.508
+00:00:00.707 --> 00:00:02.522
 Block: Sound Detector
 
 2
-00:00:02.508 --> 00:00:07.515
+00:00:02.522 --> 00:00:07.082
 Add the “Sound Detector” block
 
 3
-00:00:07.515 --> 00:00:08.350
+00:00:07.082 --> 00:00:08.234
 Set “Clap sharpness (%)” to 40
 
 4
-00:00:08.350 --> 00:00:09.481
+00:00:08.234 --> 00:00:09.837
 Set “Shout above (%)” to 55
 
 5
-00:00:09.481 --> 00:00:11.307
+00:00:09.837 --> 00:00:11.673
 Add a counter and a burst effect
 
 6
-00:00:11.307 --> 00:00:15.912
+00:00:11.673 --> 00:00:16.462
 Now press Play and try it
 
 7
-00:00:15.912 --> 00:00:20.349
+00:00:16.462 --> 00:00:21.092
 Sound Detector recognises claps, double claps, whistles, shouts and silence from the microphone.

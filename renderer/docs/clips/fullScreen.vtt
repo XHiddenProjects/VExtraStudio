@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.512
+00:00:00.704 --> 00:00:02.509
 Block: Full Screen
 
 2
-00:00:02.512 --> 00:00:05.600
+00:00:02.509 --> 00:00:06.266
 Add the “Keyboard” block
 
 3
-00:00:05.600 --> 00:00:09.035
+00:00:06.266 --> 00:00:10.955
 Add the “Full Screen” block
 
 4
-00:00:09.035 --> 00:00:09.519
+00:00:10.955 --> 00:00:11.708
 Set “Action” to enter
 
 5
-00:00:09.519 --> 00:00:10.815
+00:00:11.708 --> 00:00:13.543
 Connect the blocks
 
 6
-00:00:10.815 --> 00:00:12.639
+00:00:13.543 --> 00:00:15.367
 Add a counter and a burst effect
 
 7
-00:00:12.639 --> 00:00:17.043
+00:00:15.367 --> 00:00:19.273
 Now press Play and try it
 
 8
-00:00:17.043 --> 00:00:20.298
+00:00:19.273 --> 00:00:22.460
 Full Screen enters or leaves full-screen mode (a browser needs a click or key to allow it). Space toggles it.

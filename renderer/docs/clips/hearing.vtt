@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.703 --> 00:00:02.507
+00:00:00.709 --> 00:00:02.516
 Block: hearing
 
 2
-00:00:02.507 --> 00:00:06.630
+00:00:02.516 --> 00:00:07.123
 Add the “Keyboard” block
 
 3
-00:00:06.630 --> 00:00:07.894
+00:00:07.123 --> 00:00:08.203
 Set “Key” to m
 
 4
-00:00:07.894 --> 00:00:11.861
+00:00:08.203 --> 00:00:12.860
 Add the “Make Noise” block
 
 5
-00:00:11.861 --> 00:00:12.675
+00:00:12.860 --> 00:00:14.089
 Set “Range (units)” to 900
 
 6
-00:00:12.675 --> 00:00:14.910
+00:00:14.089 --> 00:00:16.372
 Connect the blocks
 
 7
-00:00:14.910 --> 00:00:19.691
+00:00:16.372 --> 00:00:21.079
 Now press Play and try it
 
 8
-00:00:19.691 --> 00:00:24.288
+00:00:21.079 --> 00:00:25.488
 Hearing lets an object react to noises: it faces and walks toward the source and remembers it. This Guard hears the b…

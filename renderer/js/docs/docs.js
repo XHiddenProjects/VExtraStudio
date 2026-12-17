@@ -5,11 +5,17 @@
   D.register = (p) => { D.statics = D.statics.filter((x) => x.id !== p.id); D.statics.push(p); };
   const GROUPS = ['Start here', 'Websites', 'Making games', 'Block reference', 'Scripting', 'Plugins', 'Share & publish', 'Reference'];
 
-  const paramLine = (p) => { const opts = p.options ? ' – ' + p.options.map((o) => '`' + (Array.isArray(o) ? o[0] : o) + '`').join(', ') : ''; return `| ${p.label} | ${p.type === 'select' ? 'choice' : p.type} | ${p.def === undefined || p.def === '' ? '–' : '`' + String(p.def).slice(0, 30) + '`'} |${opts ? ' ' + opts.slice(3).slice(0, 220) : ''} |`; };
+  /** one table cell: never a line break or a bare pipe (either would tear the row apart) */
+  const cell = (t) => String(t).replace(/\s*[\r\n]+\s*/g, ' ').replace(/\|/g, '\\|').replace(/`/g, '\u2019').trim();
+  /** a default value as inline code: whole words only, shortened with an ellipsis INSIDE the code span (never a cut-off backtick) */
+  const defCell = (v) => { let t = cell(v); if (t.length > 28) t = t.slice(0, 27).replace(/\s+\S*$/, '').trimEnd() + '\u2026'; return '`' + t + '`'; };
+  /** the choices of a select, cut between items (never inside one), with a count of what was left out */
+  const optCell = (opts) => { const names = opts.map((o) => cell(Array.isArray(o) ? o[0] : o)); let out = [], len = 0; for (const n of names) { if (len + n.length + 4 > 210 && out.length) break; out.push('`' + n + '`'); len += n.length + 4; } const rest = names.length - out.length; return out.join(', ') + (rest > 0 ? ` \u2026 and ${rest} more` : ''); };
+  const paramLine = (p) => `| ${cell(p.label)} | ${p.type === 'select' ? 'choice' : cell(p.type)} | ${p.def === undefined || p.def === '' || p.def === null ? '\u2013' : defCell(p.def)} | ${p.options ? optCell(p.options) : ''} |`;
   /** the short demo video for a block (clips are made by tools/block-demos/build.js) */
   function clipMd(def) {
     const c = window.VX && VX.docClips && VX.docClips[def.id]; const cap = (t) => String(t).replace(/[\]\[()]/g, ' ');
-    if (c) return `![video: ${cap(c)}](docs/clips/${encodeURIComponent(def.id)}.webm)\n\n*Demo – ${cap(c)}*\n\n`;
+    if (c) return `![video${window.VX && VX.docClipAudio && VX.docClipAudio[def.id] ? '+sound' : ''}: ${cap(c)}](docs/clips/${encodeURIComponent(def.id)}.webm)\n\n*Demo – ${cap(c)}*\n\n`;
     /* plugin blocks may bring their own clip: demo: { video: 'https://…/clip.webm' | 'clips/x.mp4', caption } – only https or relative .webm / .mp4 links */
     const d = def.demo; if (d && typeof d.video === 'string' && /^(https:\/\/|(?![a-z]+:)[\w./-]+)[^\s()]*\.(webm|mp4)$/i.test(d.video)) return `![video: ${cap(d.caption || def.label)}](${d.video})\n\n*Demo – ${cap(d.caption || def.label)}*\n\n`;
     return '';
@@ -21,7 +27,7 @@
       for (const p of def.params) if (p.options && p.options.some((o) => Array.isArray(o) && o[2])) md += '**' + p.label + '**\n\n' + p.options.map((o) => (Array.isArray(o) && o[2] ? '- **' + o[1] + '** – ' + o[2] : null)).filter(Boolean).join('\n') + '\n\n'; }
     return md;
   }
-  function categoryMd(cat) { const defs = Object.values(VXRT.blocks).filter((b) => b.cat === cat.id); return `# ${cat.label}\n\n${defs.length} blocks.\n\n` + (CAT_INTRO[cat.id] || '') + '\n\n' + defs.map(blockMd).join('\n'); }
+  function categoryMd(cat) { const defs = Object.values(VXRT.blocks).filter((b) => b.cat === cat.id && !b.legacy); return `# ${cat.label}\n\n${defs.length} blocks.\n\n` + (CAT_INTRO[cat.id] || '') + '\n\n' + defs.map(blockMd).join('\n'); }
   const CAT_INTRO = {
     triggers: 'Triggers start a chain of logic. They have no input socket – they *listen* for something (a key, a click, a collision, a timer…) and send a signal out when it happens.',
     logic: 'Logic & Math blocks process signals: numbers, expressions, variables, easing, random values, filters and logic gates. Wire them between triggers and actions.',
@@ -36,7 +42,7 @@
 
   function build() {
     const pages = [...D.statics];
-    pages.push({ id: 'blocks', group: 'Block reference', title: 'All blocks (overview)', md: () => `# Block reference\n\nVextra has **${Object.keys(VXRT.blocks).length} blocks** in ${VXRT.CATEGORIES.length - 1} built-in families plus any added by plugins. Each block has *inputs* on the left and *outputs* on the right; wires carry values called **signals**.\n\n` + VXRT.CATEGORIES.map((c) => { const n = Object.values(VXRT.blocks).filter((b) => b.cat === c.id).length; return n ? `- [${c.label}](doc:blocks-${c.id}) – ${n} blocks` : ''; }).filter(Boolean).join('\n') + '\n\n> Tip: in the editor, hover a block in the palette to see its description, or press the **?** on a selected block to jump straight here.' });
+    pages.push({ id: 'blocks', group: 'Block reference', title: 'All blocks (overview)', md: () => `# Block reference\n\nVextra has **${Object.values(VXRT.blocks).filter((b) => !b.legacy).length} blocks** in ${VXRT.CATEGORIES.length - 1} built-in families plus any added by plugins. Each block has *inputs* on the left and *outputs* on the right; wires carry values called **signals**.\n\n` + VXRT.CATEGORIES.map((c) => { const n = Object.values(VXRT.blocks).filter((b) => b.cat === c.id).length; return n ? `- [${c.label}](doc:blocks-${c.id}) – ${n} blocks` : ''; }).filter(Boolean).join('\n') + '\n\n> Tip: in the editor, hover a block in the palette to see its description, or press the **?** on a selected block to jump straight here.' });
     for (const c of VXRT.CATEGORIES) if (Object.values(VXRT.blocks).some((b) => b.cat === c.id)) pages.push({ id: 'blocks-' + c.id, group: 'Block reference', title: c.label, md: () => categoryMd(c) });
     pages.push({ id: 'plugins', group: 'Plugins', title: 'Installed plugins', md: () => '# Installed plugins\n\n' + ([...VXHost.plugins.values()].map((r) => `- [${r.manifest.name}](doc:plugin:${r.manifest.id}) – ${r.manifest.description || ''} ${r.enabled ? '' : '*(disabled)*'}`).join('\n') || 'No plugins installed.') + '\n\nEach plugin page lists everything the plugin adds and how to use it.' });
     for (const r of VXHost.plugins.values()) pages.push({ id: 'plugin:' + r.manifest.id, group: 'Plugins', title: r.manifest.name, md: () => VXHost.pluginDocsMarkdown(r.manifest.id), sub: true });

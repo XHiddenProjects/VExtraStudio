@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.516
+00:00:00.703 --> 00:00:02.511
 Block: Motion Sensor
 
 2
-00:00:02.516 --> 00:00:07.214
+00:00:02.511 --> 00:00:07.497
 Add the “Motion Sensor” block
 
 3
-00:00:07.214 --> 00:00:08.618
+00:00:07.497 --> 00:00:09.012
 Set “Pixel sensitivity” to 20
 
 4
-00:00:08.618 --> 00:00:10.445
+00:00:09.012 --> 00:00:10.840
 Add a counter and a burst effect
 
 5
-00:00:10.445 --> 00:00:14.362
+00:00:10.840 --> 00:00:15.492
 Now press Play and try it
 
 6
-00:00:14.362 --> 00:00:18.902
+00:00:15.492 --> 00:00:20.233
 Motion Sensor detects movement in the webcam image: how much, where (x, y) and swipe directions. The number rises as …

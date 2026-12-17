@@ -1,17 +1,17 @@
 WEBVTT
 
 1
-00:00:00.706 --> 00:00:02.511
+00:00:00.709 --> 00:00:02.516
 Block: Camera Feed
 
 2
-00:00:02.511 --> 00:00:06.831
+00:00:02.516 --> 00:00:07.172
 Add the “Camera Feed” block
 
 3
-00:00:06.831 --> 00:00:10.993
+00:00:07.172 --> 00:00:11.661
 Now press Play and try it
 
 4
-00:00:10.993 --> 00:00:15.308
+00:00:11.661 --> 00:00:16.294
 Camera Feed shows the webcam in the corner, as an overlay or behind the game (here: corner).

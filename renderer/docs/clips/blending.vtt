@@ -1,29 +1,29 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.510
+00:00:00.705 --> 00:00:02.517
 Block: Blending
 
 2
-00:00:02.510 --> 00:00:06.255
+00:00:02.517 --> 00:00:07.584
 Add the “Keyboard” block
 
 3
-00:00:06.255 --> 00:00:10.549
+00:00:07.584 --> 00:00:13.128
 Add the “Blending” block
 
 4
-00:00:10.549 --> 00:00:11.510
+00:00:13.128 --> 00:00:14.097
 Set “Blend mode” to add
 
 5
-00:00:11.511 --> 00:00:14.266
+00:00:14.097 --> 00:00:17.430
 Connect the blocks
 
 6
-00:00:14.266 --> 00:00:18.728
+00:00:17.430 --> 00:00:23.023
 Now press Play and try it
 
 7
-00:00:18.728 --> 00:00:22.143
+00:00:23.023 --> 00:00:26.841
 Blending changes how colours mix with what is behind: normal, add (glow), multiply, screen. Space switches the circle…

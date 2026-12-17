@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.507
+00:00:00.707 --> 00:00:02.516
 Block: Ad
 
 2
-00:00:02.507 --> 00:00:05.488
+00:00:02.516 --> 00:00:06.532
 Add the “Keyboard” block
 
 3
-00:00:05.488 --> 00:00:08.395
+00:00:06.532 --> 00:00:09.352
 Add the “Ad” block
 
 4
-00:00:08.395 --> 00:00:10.523
+00:00:09.352 --> 00:00:11.314
 Connect the blocks
 
 5
-00:00:10.523 --> 00:00:14.477
+00:00:11.314 --> 00:00:15.728
 Now press Play and try it
 
 6
-00:00:14.477 --> 00:00:18.763
+00:00:15.728 --> 00:00:20.191
 Ad shows an interstitial, rewarded or banner ad (house ads built in; plug in your own provider). Space shows one.

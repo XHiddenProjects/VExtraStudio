@@ -1,33 +1,33 @@
 WEBVTT
 
 1
-00:00:00.704 --> 00:00:02.515
+00:00:00.708 --> 00:00:02.513
 Block: Push Motor
 
 2
-00:00:02.515 --> 00:00:06.406
+00:00:02.513 --> 00:00:08.412
 Add the “Keyboard” block
 
 3
-00:00:06.406 --> 00:00:10.896
+00:00:08.412 --> 00:00:13.969
 Add the “Push Motor” block
 
 4
-00:00:10.896 --> 00:00:11.873
+00:00:13.969 --> 00:00:15.626
 Set “Speed / force” to 180
 
 5
-00:00:11.873 --> 00:00:12.407
+00:00:15.626 --> 00:00:17.009
 Set “Direction” to right
 
 6
-00:00:12.407 --> 00:00:14.464
+00:00:17.009 --> 00:00:20.515
 Connect the blocks
 
 7
-00:00:14.464 --> 00:00:19.496
+00:00:20.515 --> 00:00:26.008
 Now press Play and try it
 
 8
-00:00:19.496 --> 00:00:23.642
+00:00:26.008 --> 00:00:30.420
 Push Motor keeps pushing an object in a direction (speed or acceleration). Press Space to start the engine.

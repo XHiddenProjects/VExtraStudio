@@ -1,25 +1,25 @@
 WEBVTT
 
 1
-00:00:00.705 --> 00:00:02.509
+00:00:00.704 --> 00:00:02.532
 Block: Proximity
 
 2
-00:00:02.509 --> 00:00:05.900
+00:00:02.532 --> 00:00:07.897
 Add the “Once” block
 
 3
-00:00:05.900 --> 00:00:09.852
+00:00:07.897 --> 00:00:13.849
 Add the “Proximity” block
 
 4
-00:00:09.852 --> 00:00:11.672
+00:00:13.849 --> 00:00:15.701
 Add a counter and a burst effect
 
 5
-00:00:11.672 --> 00:00:16.397
+00:00:15.701 --> 00:00:21.005
 Now press Play and try it
 
 6
-00:00:16.397 --> 00:00:20.672
+00:00:21.005 --> 00:00:25.511
 Proximity fires when another object comes within a radius (here 150 px of the player). Great for doors, enemies and p…

@@ -2,9 +2,29 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.11] — current
+## [4.9.12] — current
 
-The app and the website are both 4.9.11.
+The app and the website are both 4.9.12.
+
+### Added
+- **Music studio – Import sheet music…** reads MIDI (.mid), MusicXML (.musicxml/.xml/.mxl), ABC (.abc) and PDFs that contain MusicXML or ABC text, and turns them into editable tracks (tempo, length and notes included). Printed or scanned notation (pictures, image-only PDFs) needs optical music recognition, which is not built in – the studio says so and points to exporting MusicXML/MIDI instead.
+- **Animation block plays clips inside 3D models** (new *Clip* and *Fade* options, *clips* output) – the separate Model Animation block is retired (hidden from the palette, still runs in old projects).
+- Docs: clips with sound show sound controls; documentation tables are cleaned so no row is torn apart.
+
+### Changed
+- **3D model import**: an `.obj` now comes in with its `.mtl` materials and texture images (pick them together, or drop one `.zip`) and becomes a textured model instead of a single plain block. Without the extra files you get a clear note about what was missing.
+- Dev tooling: `@tauri-apps/cli` 2.13.0 → 2.13.1.
+- **Touch Check** has no inputs – it watches touch by itself every frame and fires on start and on change.
+
+### Fixed
+- **Music studio grid** now follows the Grid size (1/4–1/32) and redraws as soon as you change it.
+- **SoulX-Singer "took too long"**: the first run (model download/load) can take many minutes; the wait is now up to an hour and `VEXTRA_SING_TIMEOUT` adjusts the bridge.
+- **Save Value, Game Save, Leaderboard and Achievements** didn't persist in the Play preview (the sandbox blocks storage); they now do.
+- Block clips: captions moved above the game so they no longer cover labels, bars, alerts or achievements; Ease, Sound, Bluetooth and Display Order demos fixed; new Hearing demo; bundle clips show the bundle being opened; clips can carry audio.
+
+## [4.9.11]
+
+The app and the website were 4.9.11.
 
 ### Added
 - **README status badges** for the two build workflows: *Desktop build* (`release-build`) and *Mobile build* (`release-mobile`, Android + iOS). They turn green or red with the latest run and link to the workflow's page.
