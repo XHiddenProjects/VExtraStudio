@@ -56,6 +56,9 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 
 ## v4.9.13 notes
 
+- **Local server port check**: when the server's port is taken, the app asks it for `GET /api/health` on `127.0.0.1` only; a program that does not answer like a Vextra server is left alone (it is never stopped) and the server starts on another free local port. The server still listens on localhost only. Only a Vextra server binary found by name is ever ended as a stale server, as before.
+- **One job lock** for the singer install/update and the Blender download, with a guard that always releases it; stopping a job before removing its files means no installer writes into a folder while it is being deleted.
+
 - **Singer port check**: before reusing a port, the app sends one `GET /health` to `127.0.0.1` only and accepts the port only if the answer is the singing bridge's; otherwise it starts the bridge on another free local port. No data is sent anywhere else, and the bridge still listens on localhost only.
 - **Install/remove**: an uninstall now cancels a running install instead of refusing; the install lock is released by a guard when the work ends, so a reloaded window cannot leave it stuck. Model downloads still go only to Hugging Face over HTTPS (`HF_HUB_DISABLE_XET=1` selects the regular HTTP download).
 

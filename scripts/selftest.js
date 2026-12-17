@@ -514,6 +514,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/62 \* 60000/.test(R('renderer/js/game/editor/music-singer-ai.js')), 'AI singer: long first-run timeout');
     ok(/convertObj/.test(R('renderer/js/game/editor/model-import.js')) && /MTLLoader/.test(R('scripts/vendor.js')) && /convertObj/.test(R('renderer/js/game/editor/assets.js')), '3D import: .obj is read with its .mtl and textures (OBJ + MTL + images or a .zip → textured glb)');
     { const lr = R('src-tauri/src/lib.rs'); ok(/fn is_bridge/.test(lr) && /struct BusyGuard/.test(lr) && !/already being installed/.test(lr) && /not found/.test(R('renderer/js/game/editor/music-singer-ai.js')), 'AI singer: the port is checked for the real bridge, the install lock is released by a guard, no "already being installed" error'); }
+    { const lr = R('src-tauri/src/lib.rs'); ok(/async fn begin_job/.test(lr) && /async fn stop_job/.test(lr) && !/Another download is running/.test(lr) && /server_version\(port\)\.is_some\(\)/.test(lr) && /adopt\(/.test(R('renderer/js/cloud/cloud.js')), 'Integrations: shared job lock with guard (singer, update, Blender) and the local server verifies its port'); }
     ok(/"@tauri-apps\/cli": "latest"/.test(R('package.json')), 'Tauri CLI tracks the latest release');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }

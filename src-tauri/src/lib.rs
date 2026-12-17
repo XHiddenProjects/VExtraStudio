@@ -1671,8 +1671,8 @@ fn find_server(app: &AppHandle) -> Option<(PathBuf, bool)> {
 
 #[tauri::command]
 async fn server_start(app: AppHandle, state: tauri::State<'_, ServerState>, port: Option<u16>) -> Res<ServerInfo> {
-    let port = port.unwrap_or(8787);
-    let url = format!("http://localhost:{port}");
+    let mut port = port.unwrap_or(8787);
+    let mut url = format!("http://localhost:{port}");
     {
         let mut g = state.inner().0.lock().map_err(err)?;
         if let Some(c) = g.as_mut() {
@@ -1694,7 +1694,14 @@ async fn server_start(app: AppHandle, state: tauri::State<'_, ServerState>, port
             }
         }
         if port_open(port) {
-            return Ok(ServerInfo { running: true, url, mode: "external".into(), detail: "a server is already listening on this port".into() });
+            if server_version(port).is_some() {
+                return Ok(ServerInfo { running: true, url, mode: "external".into(), detail: "a server is already listening on this port".into() });
+            }
+            /* some other program owns this port (it would answer "not found" to the app): use the next free one */
+            match (port.saturating_add(1)..port.saturating_add(40)).find(|p| !port_open(*p)) {
+                Some(p) => { port = p; url = format!("http://localhost:{port}"); }
+                None => return Err(format!("Another program is using port {port} and no free port was found nearby. Change the server address in Settings.")),
+            }
         }
     }
     let (path, compiled) = find_server(&app).ok_or("The server files were not found in this build. Run `npm run server` once, or rebuild the app with `npm run build:win` / `build:linux` / `build:mac`.")?;
@@ -1788,11 +1795,40 @@ struct SingerState {
     child: Mutex<Option<Child>>,
     cancel: Arc<AtomicBool>,
     busy: Arc<AtomicBool>,
+    job: Mutex<String>,
 }
 /// Clears the "installing" flag when the work really ends – even if the window that asked for it was reloaded meanwhile.
 struct BusyGuard(Arc<AtomicBool>);
 impl Drop for BusyGuard {
     fn drop(&mut self) { self.0.store(false, Ordering::SeqCst); }
+}
+/// Takes the shared "one big job at a time" lock for `name`. When a job is already running: the same kind of job is waited for
+/// (Ok(None) = it ended, ask the caller to report its outcome); a different one gives a clear message naming it.
+async fn begin_job(state: &SingerState, name: &str) -> Res<Option<BusyGuard>> {
+    if state.busy.swap(true, Ordering::SeqCst) {
+        let cur = state.job.lock().map(|j| j.clone()).unwrap_or_default();
+        if cur != name {
+            return Err(format!("Another job is running ({}). Wait for it to finish or cancel it first.", if cur.is_empty() { "installing or updating" } else { &cur }));
+        }
+        while state.busy.load(Ordering::SeqCst) {
+            tokio_sleep(500).await;
+        }
+        return Ok(None);
+    }
+    if let Ok(mut j) = state.job.lock() { *j = name.to_string(); }
+    Ok(Some(BusyGuard(state.busy.clone())))
+}
+/// Stops the running job named `name` (if any) and waits until it has really ended.
+async fn stop_job(state: &SingerState, name: &str) -> Res<()> {
+    if !state.busy.load(Ordering::SeqCst) { return Ok(()); }
+    let cur = state.job.lock().map(|j| j.clone()).unwrap_or_default();
+    if cur != name { return Err(format!("Another job is running ({}). Wait for it to finish first.", if cur.is_empty() { "installing or updating" } else { &cur })); }
+    state.cancel.store(true, Ordering::SeqCst);
+    for _ in 0..120 {
+        if !state.busy.load(Ordering::SeqCst) { return Ok(()); }
+        tokio_sleep(500).await;
+    }
+    Err("The job is still stopping. Try again in a moment.".into())
 }
 /// True when whatever answers on this port is really the singing bridge (not some other program that happens to use the port).
 fn is_bridge(port: u16) -> bool {
@@ -1809,7 +1845,7 @@ fn is_bridge(port: u16) -> bool {
 }
 impl Default for SingerState {
     fn default() -> Self {
-        SingerState { child: Mutex::new(None), cancel: Arc::new(AtomicBool::new(false)), busy: Arc::new(AtomicBool::new(false)) }
+        SingerState { child: Mutex::new(None), cancel: Arc::new(AtomicBool::new(false)), busy: Arc::new(AtomicBool::new(false)), job: Mutex::new(String::new()) }
     }
 }
 fn singer_base(app: &AppHandle) -> Res<PathBuf> {
@@ -1845,18 +1881,13 @@ fn singer_status(app: AppHandle) -> Res<singer::Status> {
 /// Installs (or resumes installing) the AI singer. Progress arrives as "singer:progress" events.
 #[tauri::command]
 async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
-    if state.busy.swap(true, Ordering::SeqCst) {
-        // already running (another click, or the window was reloaded): wait for it to end and report how it went instead of failing
-        while state.busy.load(Ordering::SeqCst) {
-            tokio_sleep(500).await;
+    let guard = match begin_job(&state, "singer install").await? {
+        Some(g) => g,
+        None => {
+            // the same install was already running: report how it ended instead of failing
+            return if singer::status(&singer_base(&app)?).installed { Ok(()) } else { Err("The installation stopped before it finished. Press the button again to resume where it left off.".into()) };
         }
-        return if singer::status(&singer_base(&app)?).installed {
-            Ok(())
-        } else {
-            Err("The installation stopped before it finished. Press the button again to resume where it left off.".into())
-        };
-    }
-    let guard = BusyGuard(state.busy.clone());
+    };
     singer_kill(&state);
     let base = singer_base(&app)?;
     let res = singer_res(&app).ok_or_else(|| "The singer files are missing from this installation.".to_string());
@@ -1940,17 +1971,7 @@ fn singer_stop(state: tauri::State<'_, SingerState>) {
 /// Deletes everything the AI singer installed (Python, libraries, models, voices).
 #[tauri::command]
 async fn singer_remove(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
-    if state.busy.load(Ordering::SeqCst) {
-        // stop a running installation first (it keeps what it already downloaded, but we are deleting it all anyway)
-        state.cancel.store(true, Ordering::SeqCst);
-        for _ in 0..120 {
-            if !state.busy.load(Ordering::SeqCst) { break; }
-            tokio_sleep(500).await;
-        }
-        if state.busy.load(Ordering::SeqCst) {
-            return Err("The installation is still stopping. Try again in a moment.".into());
-        }
-    }
+    stop_job(&state, "singer install").await?;
     singer_kill(&state);
     let base = singer_base(&app)?;
     let a2 = app.clone();
@@ -2005,9 +2026,10 @@ fn blender_remove_addon(app: AppHandle, path: String) -> Res<()> {
 /// Downloads a portable Blender into the app's folder. Progress arrives as "blender:progress" events.
 #[tauri::command]
 async fn blender_install_portable(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
-    if state.busy.swap(true, Ordering::SeqCst) {
-        return Err("Another download is running – wait for it to finish.".into());
-    }
+    let guard = match begin_job(&state, "Blender download").await? {
+        Some(g) => g,
+        None => return if blender::status(&singer_base(&app)?).managed_installed { Ok(()) } else { Err("The download stopped before it finished. Press the button again to resume.".into()) },
+    };
     let base = singer_base(&app)?;
     let res = blender_res(&app).ok_or_else(|| "The Blender add-on file is missing from this installation.".to_string());
     let cancel = state.cancel.clone();
@@ -2015,6 +2037,7 @@ async fn blender_install_portable(app: AppHandle, state: tauri::State<'_, Singer
     let a2 = app.clone();
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
+            let _guard = guard;
             integ::log(&base, "blender", "Install started");
             let last = std::cell::RefCell::new(String::new());
             let r = blender::install_portable(&base, &res, &cancel, &|p| {
@@ -2029,14 +2052,11 @@ async fn blender_install_portable(app: AppHandle, state: tauri::State<'_, Singer
         .and_then(|r| r),
         Err(e) => Err(e),
     };
-    state.busy.store(false, Ordering::SeqCst);
     out
 }
 #[tauri::command]
 async fn blender_remove_portable(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
-    if state.busy.load(Ordering::SeqCst) {
-        return Err("Wait for the download to stop first.".into());
-    }
+    stop_job(&state, "Blender download").await?;
     let base = singer_base(&app)?;
     let a2 = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
@@ -2070,7 +2090,7 @@ async fn blender_check_update(app: AppHandle) -> Res<blender::Update> {
 /// Updates the singer code in place (models are kept). Progress arrives as "singer:progress".
 #[tauri::command]
 async fn singer_update(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
-    if state.busy.swap(true, Ordering::SeqCst) { return Err("Another job is running – wait for it to finish.".into()); }
+    let guard = match begin_job(&state, "singer update").await? { Some(g) => g, None => return Ok(()) };
     singer_kill(&state);
     let base = singer_base(&app)?;
     let res = singer_res(&app).ok_or_else(|| "The singer files are missing from this installation.".to_string());
@@ -2079,6 +2099,7 @@ async fn singer_update(app: AppHandle, state: tauri::State<'_, SingerState>) -> 
     let a2 = app.clone();
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
+            let _guard = guard;
             integ::log(&base, "singer", "Update started");
             let last = std::cell::RefCell::new(String::new());
             let r = singer::update(&base, &res, &cancel, &|p| { if *last.borrow() != p.msg { *last.borrow_mut() = p.msg.clone(); integ::log(&base, "singer", &p.msg); } let _ = a2.emit("singer:progress", p); });
@@ -2087,7 +2108,6 @@ async fn singer_update(app: AppHandle, state: tauri::State<'_, SingerState>) -> 
         }).await.map_err(err).and_then(|r| r),
         Err(e) => Err(e),
     };
-    state.busy.store(false, Ordering::SeqCst);
     out
 }
 #[tauri::command]

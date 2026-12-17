@@ -17,17 +17,19 @@
     /** true when the configured server address is this computer */
     isLocal() { try { return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(C.base()).hostname); } catch { return false; } },
     localPort() { try { return +new URL(C.base()).port || 8787; } catch { return 8787; } },
+    /** the desktop app may start the server on another port when the usual one belongs to a different program – follow it */
+    adopt(r) { try { if (r && typeof r.url === 'string' && /^http:\/\/localhost:\d+$/.test(r.url) && !C.managed() && C.isLocal() && r.url !== C.base()) VX.app.set('serverUrl', r.url); } catch { /* keep the old address */ } return r; },
     /** Starts the Vextra server bundled with the desktop app (no terminal needed). */
     async startLocalServer(quiet) {
       if (C.managed() && !C.isLocal()) throw new Error('This app uses a managed server – there is nothing to start.');
       if (!window.__TAURI__) throw new Error('Starting the server from here needs the desktop app. In a browser run: npm run server');
-      const r = await window.native.server.start(C.localPort()); C._autoTried = true; await C.init(); if (!quiet) VX.ui.toast(r.mode === 'external' ? 'A server was already running – connected' : 'Local server started', 'ok'); return r;
+      const r = C.adopt(await window.native.server.start(C.localPort())); C._autoTried = true; await C.init(); if (!quiet) VX.ui.toast(r.mode === 'external' ? 'A server was already running – connected' : 'Local server started', 'ok'); return r;
     },
     /** Starts the bundled local server when something needs it and it is not running (on by default; Settings → Local server). */
     async ensureLocal() {
       if (!window.__TAURI__ || !C.isLocal() || VX.app.settings.autoServerOnDemand === false) return false;
       if (C._ensuring) return C._ensuring;
-      C._ensuring = (async () => { try { await window.native.server.start(C.localPort()); C.status = 'online'; return true; } catch { return false; } finally { setTimeout(() => { C._ensuring = null; }, 4000); } })();
+      C._ensuring = (async () => { try { C.adopt(await window.native.server.start(C.localPort())); C.status = 'online'; return true; } catch { return false; } finally { setTimeout(() => { C._ensuring = null; }, 4000); } })();
       return C._ensuring;
     },
     /** The version the server on this address reports (null = unreachable, '' = too old to say). */
@@ -42,7 +44,7 @@
       if (!window.__TAURI__ || !C.isLocal()) return false;
       let v = await C.serverVersion(); if (v !== null && !C.olderThan(v, VX.app.version)) return true;
       try { await window.native.server.stop(); } catch { /* not ours */ }
-      try { await window.native.server.start(C.localPort()); } catch { return false; }
+      try { C.adopt(await window.native.server.start(C.localPort())); } catch { return false; }
       for (let i = 0; i < 10; i++) { v = await C.serverVersion(); if (v !== null && !C.olderThan(v, VX.app.version)) break; await new Promise((r) => setTimeout(r, 400)); }
       await C.init(); return v !== null && !C.olderThan(v, VX.app.version);
     },
