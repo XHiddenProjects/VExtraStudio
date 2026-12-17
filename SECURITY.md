@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.12** (see `VERSION`). This policy was last reviewed for 4.9.12.
+Current version: **4.9.13** (see `VERSION`). This policy was last reviewed for 4.9.13.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,11 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.13 notes
+
+- **Singer port check**: before reusing a port, the app sends one `GET /health` to `127.0.0.1` only and accepts the port only if the answer is the singing bridge's; otherwise it starts the bridge on another free local port. No data is sent anywhere else, and the bridge still listens on localhost only.
+- **Install/remove**: an uninstall now cancels a running install instead of refusing; the install lock is released by a guard when the work ends, so a reloaded window cannot leave it stuck. Model downloads still go only to Hugging Face over HTTPS (`HF_HUB_DISABLE_XET=1` selects the regular HTTP download).
 
 ## v4.9.12 notes
 

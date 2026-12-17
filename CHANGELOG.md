@@ -2,9 +2,18 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.12] — current
+## [4.9.13] — current
 
-The app and the website are both 4.9.12.
+The app and the website are both 4.9.13.
+
+### Fixed
+- **AI singer install** no longer shows "The AI singer is already being installed" / "Wait for the installation to stop first" errors. A second click now simply waits for the running install and reports how it ended; **Remove** stops a running install first. The "installing" flag is also cleared when the install really ends, even if the window was reloaded meanwhile (before, it could stay stuck).
+- **"127.0.0.1:port – not found"**: if another program already used the singer's port, the studio took it for the singer and that program answered "not found". The app now checks that the thing on the port really is the singing bridge and otherwise starts the singer on the next free port. For a custom address, the message now says another program is answering and what to change.
+- The singer model download no longer prints the "Xet Storage … hf_xet is not installed" notice over and over (the regular download is used on purpose).
+
+## [4.9.12]
+
+The app and the website were 4.9.12.
 
 ### Added
 - **Music studio – Import sheet music…** reads MIDI (.mid), MusicXML (.musicxml/.xml/.mxl), ABC (.abc) and PDFs that contain MusicXML or ABC text, and turns them into editable tracks (tempo, length and notes included). Printed or scanned notation (pictures, image-only PDFs) needs optical music recognition, which is not built in – the studio says so and points to exporting MusicXML/MIDI instead.

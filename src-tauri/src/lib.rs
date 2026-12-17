@@ -1787,11 +1787,29 @@ fn app_launch_files(state: tauri::State<'_, LaunchFiles>) -> Vec<String> {
 struct SingerState {
     child: Mutex<Option<Child>>,
     cancel: Arc<AtomicBool>,
-    busy: AtomicBool,
+    busy: Arc<AtomicBool>,
+}
+/// Clears the "installing" flag when the work really ends – even if the window that asked for it was reloaded meanwhile.
+struct BusyGuard(Arc<AtomicBool>);
+impl Drop for BusyGuard {
+    fn drop(&mut self) { self.0.store(false, Ordering::SeqCst); }
+}
+/// True when whatever answers on this port is really the singing bridge (not some other program that happens to use the port).
+fn is_bridge(port: u16) -> bool {
+    use std::io::{Read, Write};
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut s) = std::net::TcpStream::connect_timeout(&addr, Duration::from_millis(500)) else { return false };
+    let _ = s.set_read_timeout(Some(Duration::from_millis(1500)));
+    let _ = s.set_write_timeout(Some(Duration::from_millis(1500)));
+    if s.write_all(b"GET /health HTTP/1.0\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() { return false; }
+    let mut buf = Vec::new();
+    let _ = s.take(16384).read_to_end(&mut buf);
+    let t = String::from_utf8_lossy(&buf);
+    t.starts_with("HTTP/1.") && t.contains(" 200 ") && (t.contains("\"ok\": true") || t.contains("\"ok\":true"))
 }
 impl Default for SingerState {
     fn default() -> Self {
-        SingerState { child: Mutex::new(None), cancel: Arc::new(AtomicBool::new(false)), busy: AtomicBool::new(false) }
+        SingerState { child: Mutex::new(None), cancel: Arc::new(AtomicBool::new(false)), busy: Arc::new(AtomicBool::new(false)) }
     }
 }
 fn singer_base(app: &AppHandle) -> Res<PathBuf> {
@@ -1828,8 +1846,17 @@ fn singer_status(app: AppHandle) -> Res<singer::Status> {
 #[tauri::command]
 async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
     if state.busy.swap(true, Ordering::SeqCst) {
-        return Err("The AI singer is already being installed.".into());
+        // already running (another click, or the window was reloaded): wait for it to end and report how it went instead of failing
+        while state.busy.load(Ordering::SeqCst) {
+            tokio_sleep(500).await;
+        }
+        return if singer::status(&singer_base(&app)?).installed {
+            Ok(())
+        } else {
+            Err("The installation stopped before it finished. Press the button again to resume where it left off.".into())
+        };
     }
+    let guard = BusyGuard(state.busy.clone());
     singer_kill(&state);
     let base = singer_base(&app)?;
     let res = singer_res(&app).ok_or_else(|| "The singer files are missing from this installation.".to_string());
@@ -1837,6 +1864,7 @@ async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) ->
     let a2 = app.clone();
     let out = match res {
         Ok(res) => tauri::async_runtime::spawn_blocking(move || {
+            let _guard = guard;
             integ::clear_log(&base, "singer");
             integ::log(&base, "singer", "Install started");
             let last = std::cell::RefCell::new(String::new());
@@ -1852,7 +1880,6 @@ async fn singer_install(app: AppHandle, state: tauri::State<'_, SingerState>) ->
         .and_then(|r| r),
         Err(e) => Err(e),
     };
-    state.busy.store(false, Ordering::SeqCst);
     out
 }
 #[tauri::command]
@@ -1862,7 +1889,7 @@ fn singer_cancel(state: tauri::State<'_, SingerState>) {
 /// Starts the singing bridge on this computer (if it is not running) and returns its port.
 #[tauri::command]
 async fn singer_start(app: AppHandle, state: tauri::State<'_, SingerState>, port: Option<u16>) -> Res<u16> {
-    let port = port.unwrap_or(singer::DEFAULT_PORT);
+    let mut port = port.unwrap_or(singer::DEFAULT_PORT);
     let up = |p: u16| std::net::TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], p)), Duration::from_millis(300)).is_ok();
     {
         let mut g = state.child.lock().map_err(err)?;
@@ -1876,7 +1903,14 @@ async fn singer_start(app: AppHandle, state: tauri::State<'_, SingerState>, port
         }
     }
     if up(port) {
-        return Ok(port); // something else (for example your own bridge) already answers there
+        if is_bridge(port) {
+            return Ok(port); // a singing bridge (for example your own) already answers there
+        }
+        // another program uses this port – it would answer "not found" to the studio. Use the next free one.
+        match (port.saturating_add(1)..port.saturating_add(40)).find(|p| !up(*p)) {
+            Some(p) => port = p,
+            None => return Err(format!("Another program is using port {} and no free port was found nearby. Change the singer port in Integrations.", port)),
+        }
     }
     let child = singer::start(&singer_base(&app)?, port)?;
     *state.child.lock().map_err(err)? = Some(child);
@@ -1907,7 +1941,15 @@ fn singer_stop(state: tauri::State<'_, SingerState>) {
 #[tauri::command]
 async fn singer_remove(app: AppHandle, state: tauri::State<'_, SingerState>) -> Res<()> {
     if state.busy.load(Ordering::SeqCst) {
-        return Err("Wait for the installation to stop first.".into());
+        // stop a running installation first (it keeps what it already downloaded, but we are deleting it all anyway)
+        state.cancel.store(true, Ordering::SeqCst);
+        for _ in 0..120 {
+            if !state.busy.load(Ordering::SeqCst) { break; }
+            tokio_sleep(500).await;
+        }
+        if state.busy.load(Ordering::SeqCst) {
+            return Err("The installation is still stopping. Try again in a moment.".into());
+        }
     }
     singer_kill(&state);
     let base = singer_base(&app)?;

@@ -35,6 +35,7 @@
   /** asks the bridge who it is; returns { ok, engine, languages, voices } */
   async function health(url, ms) {
     const base = cleanUrl(url), r = await fetchT(base + '/health', { method: 'GET' }, ms || 20000);
+    if (r.status === 404) throw new Error('Another program is answering at ' + base + ' (it says “not found”), not the AI singer. Change the singer address or port in Integrations, or close that program.');
     if (!r.ok) throw new Error('The singing bridge answered with an error (' + r.status + ').');
     let j; try { j = await r.json(); } catch { throw new Error('That address did not answer like a singing bridge.'); }
     if (!j || j.ok !== true) throw new Error('That address did not answer like a singing bridge.');

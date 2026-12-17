@@ -309,7 +309,7 @@ pub fn install(base: &Path, bridge_src: &Path, cancel: &AtomicBool, progress: &d
         let src = d.join("src");
         let code = format!("from huggingface_hub import snapshot_download as s\n{}", MODEL_REPOS.iter().map(|(r, l)| format!("s('{}', local_dir='{}')", r, l)).collect::<Vec<_>>().join("\n"));
         let mut c = Command::new(&py);
-        c.arg("-c").arg(code).current_dir(&src).env("HF_HUB_DISABLE_PROGRESS_BARS", "1").env("HF_HUB_DISABLE_TELEMETRY", "1");
+        c.arg("-c").arg(code).current_dir(&src).env("HF_HUB_DISABLE_PROGRESS_BARS", "1").env("HF_HUB_DISABLE_XET", "1").env("HF_HUB_DISABLE_TELEMETRY", "1");
         run(c, &d, "Downloading the singing models", cancel, Some(&src.join("pretrained_models")), progress, "models", 78)?;
         mark(&d, "models")?;
     }
