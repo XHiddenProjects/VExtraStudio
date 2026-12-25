@@ -87,7 +87,8 @@
 
   /* ---------- head / pointer simulation shared by the VR and AR fallbacks ---------- */
   function simHead(g, v) {
-    const I = g.input, m = I.motion; const tilt = (('ontouchstart' in window) || m.sim) && (m.ax || m.ay || m.az || m.sim);
+    const I = g.input, m = I.motion; const E = I.emu && I.emu.head; if (E) { v.head.yaw = +E.yaw || 0; v.head.pitch = U.clamp(+E.pitch || 0, -85, 85); v.head.roll = +E.roll || 0; return; } /* emulator: the head is set by the panel */
+    const tilt = (('ontouchstart' in window) || m.sim) && (m.ax || m.ay || m.az || m.sim);
     if (tilt) { if (v.sim.yaw0 === undefined) v.sim.yaw0 = m.az || 0; v.head.yaw = v.sim.yaw0 - (m.az || 0); v.head.pitch = U.clamp((m.ax || 0) - 90, -85, 85); v.head.roll = m.ay || 0; return; }
     const r = (g.activeCanvas || g.container).getBoundingClientRect(); const mx = r.width ? (I.mouse.cx || r.width / 2) / r.width - 0.5 : 0, my = r.height ? (I.mouse.cy || r.height / 2) / r.height - 0.5 : 0;
     const kx = (I.isDown('arrowright') ? 1 : 0) - (I.isDown('arrowleft') ? 1 : 0), ky = (I.isDown('arrowup') ? 1 : 0) - (I.isDown('arrowdown') ? 1 : 0);
@@ -113,6 +114,7 @@
     if (v.mode === 'stereo') { simHead(g, v); const I = g.input; const kd = (k) => (I.isDown(k) ? 1 : 0); const cam = g.cam3d, y = U.rad(cam.yaw + v.head.yaw + v.rig.yaw), p = U.rad(v.head.pitch); v.pos = v.pos || { x: cam.pos.x, y: cam.pos.y, z: cam.pos.z }; v.head.x = v.pos.x; v.head.y = v.pos.y; v.head.z = v.pos.z; /* the head is where the camera is – VR Head and VR Gaze need a real position, not 0,0,0 */ const fwd = { x: -Math.sin(y) * Math.cos(p), y: Math.sin(p), z: -Math.cos(y) * Math.cos(p) }, right = { x: Math.cos(y), y: 0, z: -Math.sin(y) };
       v.ctrl.right = { sim: true, pos: { x: v.pos.x + fwd.x * 0.6 + right.x * 0.25, y: v.pos.y + fwd.y * 0.6 - 0.25, z: v.pos.z + fwd.z * 0.6 + right.z * 0.25 }, dir: fwd, trigger: I.mouse.down ? 1 : 0, grip: kd('e') || (I.mouse.buttons && I.mouse.buttons.has && I.mouse.buttons.has(2) ? 1 : 0), a: kd('q'), b: kd('f'), stickX: kd('d') - kd('a'), stickY: kd('s') - kd('w') };
       v.ctrl.left = v.ctrl.left || { sim: true, trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, pos: v.ctrl.right.pos, dir: fwd }; Object.assign(v.ctrl.left, { pos: v.ctrl.right.pos, dir: fwd });
+      { const EC = I.emu && I.emu.ctrl; if (EC) { const at = (o) => ({ x: v.pos.x + fwd.x * (o.z || 0.5) + right.x * (o.x || 0) + 0, y: v.pos.y + (o.y || -0.25) + fwd.y * (o.z || 0.5), z: v.pos.z + fwd.z * (o.z || 0.5) + right.z * (o.x || 0) }); for (const side of ['left', 'right']) { const o = EC[side]; if (!o) continue; const c = v.ctrl[side] = v.ctrl[side] || { sim: true }; Object.assign(c, { sim: true, trigger: +o.trigger || 0, grip: +o.grip || 0, a: +o.a || 0, b: +o.b || 0, stickX: +o.stickX || 0, stickY: +o.stickY || 0, pos: at(o), dir: fwd }); } } }
     } else if (v.mode === 'webxr') {
       const T = g.THREE; for (const h of ['left', 'right']) { const c = v.ctrl[h]; if (!c || !c.obj) continue; const gp = c.src && c.src.gamepad; if (gp) { c.trigger = gp.buttons[0] ? gp.buttons[0].value : 0; c.grip = gp.buttons[1] ? gp.buttons[1].value : 0; c.a = gp.buttons[4] ? gp.buttons[4].value : 0; c.b = gp.buttons[5] ? gp.buttons[5].value : 0; c.stickX = gp.axes[2] || 0; c.stickY = gp.axes[3] || 0; }
         const wp = new T.Vector3(), wd = new T.Vector3(0, 0, -1); c.obj.getWorldPosition(wp); wd.applyQuaternion(c.obj.getWorldQuaternion(new T.Quaternion())); c.pos = { x: wp.x, y: wp.y, z: wp.z }; c.dir = { x: wd.x, y: wd.y, z: wd.z }; }
@@ -122,7 +124,7 @@
   };
   /** camera pose before drawing (called by the 3D renderer) */
   S.vrPre = (g, c) => { const v = st(g).vr; if (!v.active) return; S.vrFrame(g); const base = v.base || (v.base = { x: c.pos.x, y: c.pos.y, z: c.pos.z });
-    if (v.mode === 'stereo') { const y = U.rad(c.yaw + v.head.yaw + v.rig.yaw), p = U.rad(v.head.pitch); v.pos = { x: c.pos.x + v.rig.x, y: c.pos.y + v.rig.y, z: c.pos.z + v.rig.z }; c.pos = { x: v.pos.x, y: v.pos.y, z: v.pos.z }; c.target = { x: c.pos.x - Math.sin(y) * Math.cos(p), y: c.pos.y + Math.sin(p), z: c.pos.z - Math.cos(y) * Math.cos(p) }; v.head.x = c.pos.x; v.head.y = c.pos.y; v.head.z = c.pos.z; }
+    if (v.mode === 'stereo') { const y = U.rad(c.yaw + v.head.yaw + v.rig.yaw), p = U.rad(v.head.pitch); const EH = (g.input.emu && g.input.emu.head) || {}; v.pos = { x: c.pos.x + v.rig.x + (+EH.x || 0), y: c.pos.y + v.rig.y + (+EH.y || 0), z: c.pos.z + v.rig.z + (+EH.z || 0) }; c.pos = { x: v.pos.x, y: v.pos.y, z: v.pos.z }; c.target = { x: c.pos.x - Math.sin(y) * Math.cos(p), y: c.pos.y + Math.sin(p), z: c.pos.z - Math.cos(y) * Math.cos(p) }; v.head.x = c.pos.x; v.head.y = c.pos.y; v.head.z = c.pos.z; }
     else { c.pos = { x: c.pos.x + v.rig.x, y: c.pos.y + v.rig.y, z: c.pos.z + v.rig.z }; c.target = { x: c.pos.x - Math.sin(U.rad(v.rig.yaw)), y: c.pos.y, z: c.pos.z - Math.cos(U.rad(v.rig.yaw)) }; v.pos = { x: c.pos.x, y: c.pos.y, z: c.pos.z }; } };
   /** returns true when it drew the frame itself (split-screen stereo) */
   S.vrRender = (g, cam) => {

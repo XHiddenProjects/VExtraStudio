@@ -2,9 +2,28 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.14] — current
+## [4.9.15] — current
 
-The app and the website are both 4.9.14.
+The app and the website are both 4.9.15.
+
+### Added
+- **Device emulators in Play** (new *Emulator* menu): iPhone 15 Pro, iPhone SE, iPad Pro, Pixel 8, Galaxy S24, Android tablet, a VR headset (stereo view with head and controller sliders), and AR on an iPhone or Pixel (a virtual room replaces the camera). Each one sets the screen size, pixel ratio, user agent, touch, safe areas, notch/status bar/home bar, rotation, battery, network, dark mode and background/foreground, hides the APIs that platform lacks (no vibration on iPhone, motion permission prompt) and turns the mouse into touch. **Honest limits:** this emulates behaviour, not hardware or GPUs – it is not real WebXR, ARKit or ARCore, so always do a final check on a real device.
+- **Preset behaviours and bundles**: ✨ in the Logic list and *Add preset…* in the inspector add ready-made code behaviours – walk (top-down 2D, camera-relative 3D), run & jump (platformer), look around (mouse/touch), jump, follow camera, spin, patrol – and bundles such as *First-person player (walk + look + jump)*. They are normal behaviours you can edit.
+- **Detach** is now a labelled button on each behaviour chip, and *Detach from selection* is in the behaviour's right-click menu (the behaviour itself is kept).
+- Empty objects now have **Physics** options (static, dynamic, kinematic, collisions).
+- AI settings: **custom accent colour**.
+
+### Fixed
+- The website no longer signs a browser in from the app on its own: a `#sync=` link now shows "Sign in with the account from the app?" and only continues after you click **Sign in**.
+- **AI singer** now starts automatically when the desktop app opens (setting *Auto-start the AI singer*, on by default), fixing "Could not reach the singing bridge at http://127.0.0.1:8765/health".
+- **Settings** in the block editor is no longer hidden by the VXScript pane in simple/split mode; it floats over the graph.
+- **AI test frame** has the same permissions as Play (pointer lock, etc.), removing the "Blocked pointer lock" / SecurityError messages.
+- **AI token counter** shows the real percentage over the limit and keeps **all-chats totals** that deleting a chat no longer resets.
+- Removed the leftover `renderer/js/designer` folder (the UI designer was retired earlier).
+
+## [4.9.14]
+
+The app and the website were 4.9.14.
 
 ### Fixed
 - **AI singer model download** survives a dropped connection ("IncompleteRead … ChunkedEncodingError"): the multi-GB files are now retried up to 60 times, each time resuming the partial file, with longer network timeouts, instead of stopping the whole install.

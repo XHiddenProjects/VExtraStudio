@@ -36,8 +36,14 @@
       loop();
     }
     micStop() { const m = this.mic; if (!m) return; m.on = false; cancelAnimationFrame(m.raf); try { m.stream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ } try { m.ctx.close(); } catch { /* gone */ } this.mic = null; }
+    /* the AR emulator has no real camera: it draws a virtual room that follows the simulated phone */
+    camVirtual() {
+      const W = 480, H = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'), c = (this.cam = { virtual: true, on: true, w: W, h: H, busy: false, t: 0 });
+      const loop = (t) => { if (!c.on) return; c.raf = requestAnimationFrame(loop); if (t - c.t < 40 || c.busy) return; c.t = t; const st = this.virtualCam && this.virtualCam(); if (!st) return; c.busy = true; VX.emulator.drawRoom(cx, W, H, st); createImageBitmap(cv).then((b) => { c.busy = false; if (!c.on) { b.close(); return; } this.post('cam', { bmp: b, w: W, h: H }, [b]); }).catch(() => { c.busy = false; }); };
+      c.raf = requestAnimationFrame(loop); return { w: W, h: H };
+    }
     async camStart(facing) {
-      if (this.cam) return { w: this.cam.w, h: this.cam.h }; if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) throw Object.assign(new Error('not available'), { name: 'NotFoundError' });
+      if (this.cam) return { w: this.cam.w, h: this.cam.h }; if (this.virtualCam && this.virtualCam() && VX.emulator) return this.camVirtual(); if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) throw Object.assign(new Error('not available'), { name: 'NotFoundError' });
       /* try the nicest request first, then simpler ones – many webcams reject width / height / facingMode constraints */
       let stream = null, err = null; for (const c of [{ facingMode: facing || 'user', width: { ideal: 640 }, height: { ideal: 480 } }, { width: { ideal: 640 }, height: { ideal: 480 } }, true]) { try { stream = await navigator.mediaDevices.getUserMedia({ video: c }); break; } catch (e) { err = err || e; if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotReadableError')) throw e; } }
       if (!stream) throw err;
@@ -50,7 +56,7 @@
       const loop = (t) => { if (!c.on) return; c.raf = requestAnimationFrame(loop); if (t - c.t < 33 || c.busy || v.readyState < 2) return; c.t = t; c.busy = true; cx.drawImage(v, 0, 0, W, H); createImageBitmap(cv).then((b) => { c.busy = false; if (!c.on) { b.close(); return; } this.post('cam', { bmp: b, w: c.w, h: c.h }, [b]); }).catch(() => { c.busy = false; }); };
       c.raf = requestAnimationFrame(loop); return { w: c.w, h: c.h };
     }
-    camStop() { const c = this.cam; if (!c) return; c.on = false; cancelAnimationFrame(c.raf); try { c.stream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ } c.v.remove(); this.cam = null; }
+    camStop() { const c = this.cam; if (!c) return; c.on = false; cancelAnimationFrame(c.raf); if (c.virtual) { this.cam = null; return; } try { c.stream.getTracks().forEach((t) => t.stop()); } catch { /* gone */ } c.v.remove(); this.cam = null; }
     /* Voice commands. 1) the web engine's own speech recognition (Chrome / Edge / Safari). Embedded engines such as the desktop app's WebView2 have the API but no speech
      * service behind it, so it fails with "network" even when you are online. 2) optional fallback: record short phrases and send them to a speech-to-text
      * service you set in Settings → Voice commands (OpenAI-compatible /audio/transcriptions: OpenAI Whisper, Groq, a local whisper server …). */

@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.14** (see `VERSION`). This policy was last reviewed for 4.9.14.
+Current version: **4.9.15** (see `VERSION`). This policy was last reviewed for 4.9.15.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.15 notes
+
+- **Emulators** run only inside the existing sandboxed Play frame (no `allow-same-origin`); the device shim is injected into the game page and talks to the editor over the same token-checked message channel. No new network access, files or permissions. Emulated touch events are synthetic (`isTrusted` false), so anti-cheat input checks may flag them while an emulator is on.
+- **Website sign-in** from the app now needs an explicit click; a sync ticket in the URL is never redeemed automatically.
+- **AI test frame** gets Play's permission list (pointer lock, etc.) but stays sandboxed without `allow-same-origin`.
+- AI lifetime token totals are stored locally in app settings only.
 
 ## v4.9.14 notes
 

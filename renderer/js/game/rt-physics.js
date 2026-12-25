@@ -15,7 +15,7 @@
   }
 
   const VXRT = window.VXRT, U = VXRT.util;
-  const NONSOLID = new Set(['empty', 'light', 'camera', 'text']);
+  const NONSOLID = new Set(['light', 'camera', 'text']); /* an empty object can have a body too (an invisible wall, a trigger zone) – rays only hit it when it has one */
 
   function half(o, is3) {
     const circ = o.physics.shape === 'circle' || o.physics.shape === 'sphere';
@@ -116,7 +116,7 @@
   VXRT.raycast = function (g, from, dir, maxDist, filter) {
     const is3 = g.dim === '3d'; const len = Math.hypot(dir.x, dir.y, is3 ? dir.z || 0 : 0) || 1; const d = { x: dir.x / len, y: dir.y / len, z: (dir.z || 0) / len }; let best = null;
     for (const o of g.objects) {
-      if (!o.alive || !o.enabled || o.isScene || NONSOLID.has(o.type) || (filter && !filter(o))) continue;
+      if (!o.alive || !o.enabled || o.isScene || NONSOLID.has(o.type) || (o.type === 'empty' && !(o.physics && o.physics.body && o.physics.body !== 'none')) || (filter && !filter(o))) continue;
       const h = half(o, is3); let tmin = 0, tmax = maxDist, ok = true;
       const axes = is3 ? [['x', h.hw], ['y', h.hh], ['z', h.hd]] : [['x', h.hw], ['y', h.hh]];
       for (const [ax, hv] of axes) {

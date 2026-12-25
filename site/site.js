@@ -22,13 +22,27 @@
   var W = (window.VXWeb = { cfg: cfg, api: api, token: token, setToken: setToken });
   /* The app opens the website as  …/#sync=TICKET&server=ADDRESS  : the ticket (single use, 2 minutes) is swapped for this browser's own session. The fragment is never sent to a server. */
   var okServer = function (u) { return /^https:\/\/[^\s\/]+(:\d+)?$/i.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(u); };
+  /* Nothing signs this browser in by itself: a ticket from the app only offers to sign in, and the visitor has to press the button. */
   var syncFromApp = function () {
     var m = /[#&]sync=([A-Za-z0-9_-]{8,80})/.exec(location.hash || ''), sv = /[#&]server=([^&]+)/.exec(location.hash || ''); if (!m) return Promise.resolve();
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
     var server = ''; try { server = sv ? decodeURIComponent(sv[1]).replace(/\/+$/, '') : ''; } catch (e) { server = ''; }
     if (!cfg.serverUrl && okServer(server)) { cfg.serverUrl = server; try { localStorage.setItem('vx-site-server', server); } catch (e) { /* storage blocked */ } }
     if (!cfg.serverUrl) return Promise.resolve();
-    return api('POST', '/api/sync/redeem', { ticket: m[1] }).then(function (j) { if (j && j.token) setToken(j.token); }).catch(function () { /* expired or used: the visitor simply stays signed out */ });
+    var ticket = m[1];
+    return new Promise(function (done) {
+      var bar = document.createElement('div'); bar.setAttribute('role', 'dialog'); bar.setAttribute('aria-label', 'Sign in from the app');
+      bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px 16px;background:#161a24;color:#e8ebf5;border-bottom:1px solid #2a3042;font:14px system-ui,sans-serif';
+      var msg = document.createElement('span'); msg.textContent = 'The Vextra Studio app asked to sign you in on this website. Sign in with the account from the app?';
+      var yes = document.createElement('button'), no = document.createElement('button'); yes.type = no.type = 'button'; yes.textContent = 'Sign in'; no.textContent = 'No thanks';
+      [yes, no].forEach(function (b) { b.style.cssText = 'padding:6px 14px;border-radius:8px;border:1px solid #3a4258;background:' + (b === yes ? '#6c8cff' : 'transparent') + ';color:' + (b === yes ? '#0b0d12' : '#e8ebf5') + ';font:inherit;cursor:pointer'; });
+      var close = function () { if (bar.parentNode) bar.parentNode.removeChild(bar); done(); };
+      no.onclick = close;
+      yes.onclick = function () { yes.disabled = true; yes.textContent = 'Signing in…'; api('POST', '/api/sync/redeem', { ticket: ticket }).then(function (j) { if (j && j.token) setToken(j.token); }).catch(function () { /* expired or used: the visitor simply stays signed out */ }).then(function () { close(); try { location.reload(); } catch (e) { /* ignore */ } }); };
+      bar.appendChild(msg); bar.appendChild(yes); bar.appendChild(no); (document.body || document.documentElement).appendChild(bar);
+      /* the page must not wait for an answer: it renders signed out until the visitor decides */
+      done();
+    });
   };
   W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; if (!cfg.serverUrl) { try { var rs = localStorage.getItem('vx-site-server'); if (rs && okServer(rs)) cfg.serverUrl = rs; } catch (e) { /* storage blocked */ } } try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; }).then(function (c) { return syncFromApp().then(function () { return c; }); });
 

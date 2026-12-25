@@ -13,7 +13,8 @@
       this.loadBar = h('i', {}); this.loadTxt = h('span', {}, 'Loading…');
       this.loadEl = h('div', { class: 'play-load', role: 'progressbar', 'aria-label': 'Starting the game', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', hidden: true }, h('div', { class: 'pl-card' }, h('b', {}, 'Starting your game'), h('div', { class: 'pl-bar' }, this.loadBar), this.loadTxt));
       this.tiltWrap = h('div', { class: 'play-tilt' }, this.frame); this.stage = h('div', { class: 'play-stage' }, this.tiltWrap, this.loadEl);
-      const dev = h('select', { onchange: (e) => { this.device = e.target.value; this.layout(); } }, DEVICES.map(([v, l]) => h('option', { value: v }, l)));
+      const dev = this.deviceSel = h('select', { onchange: (e) => { this.device = e.target.value; this.layout(); } }, DEVICES.map(([v, l]) => h('option', { value: v }, l)));
+      this.emu = VX.emulator ? new VX.emulator.Controller(this) : null;
       this.tiltV = { gamma: 0, beta: 0 };
       /* tilt like a phone: left/right (gamma) and forward/back (beta); gravity is split over x, y and z the way a real accelerometer reports it (m/s²) */
       const pushTilt = () => { const g = this.tiltV.gamma * Math.PI / 180, b = this.tiltV.beta * Math.PI / 180, G = 9.81; this.send('tilt', { x: +(G * Math.sin(g) * Math.cos(b)).toFixed(3), y: +(G * Math.sin(b)).toFixed(3), z: +(G * Math.cos(g) * Math.cos(b)).toFixed(3), ax: this.tiltV.beta, ay: this.tiltV.gamma }); showTilt({ x: G * Math.sin(g) * Math.cos(b), y: G * Math.sin(b), z: G * Math.cos(g) * Math.cos(b) }); };
@@ -32,20 +33,22 @@
       this.bar = h('div', { class: 'play-bar' },
         this.restartBtn = h('button', { class: 'btn sm primary', onclick: () => this.start() }, '↻ Restart'), h('button', { class: 'btn sm', onclick: () => { this.paused = !this.paused; this.send('pause', this.paused); this.pb.textContent = this.paused ? '▶ Resume' : '⏸ Pause'; } }, this.pb = h('span', {}, '⏸ Pause')),
         h('button', { class: 'btn sm', onclick: (e) => { this.muted = !this.muted; this.send('mute', this.muted); e.currentTarget.classList.toggle('on', this.muted); } }, '🔇'), h('button', { class: 'btn sm', title: 'Show colliders & stats', onclick: (e) => { this.debug = !this.debug; this.send('debug', this.debug); e.currentTarget.classList.toggle('on', this.debug); } }, '🐞 Debug'),
-        h('span', { class: 'sp' }), h('label', { class: 'mini' }, 'Device'), dev, h('button', { class: 'btn sm', title: 'Simulate a device shake', onclick: () => this.shake() }, '📳 Shake'), h('label', { class: 'mini' }, 'Tilt'), this.tilt,
+        h('span', { class: 'sp' }), h('label', { class: 'mini' }, 'Device'), dev, ...(this.emu ? this.emu.toolbar() : []), h('button', { class: 'btn sm', title: 'Simulate a device shake', onclick: () => this.shake() }, '📳 Shake'), h('label', { class: 'mini' }, 'Tilt'), this.tilt,
         h('button', { class: 'btn sm', onclick: () => this.ctx.onStop && this.ctx.onStop() }, '■ Stop'));
-      this.el = h('div', { class: 'play' }, this.bar, this.stage);
-      this.sense = new VX.SenseHost((type, value, tr) => this.send(type, value, tr));
+      if (this.emu) this.tiltWrap.append(this.emu.ov);
+      this.el = h('div', { class: 'play' }, this.bar, ...(this.emu ? [this.emu.el] : []), this.stage);
+      this.sense = new VX.SenseHost((type, value, tr) => this.send(type, value, tr)); if (this.emu) this.emu.syncSense();
       /* saves made while testing (Save Value, Game Save, leaderboard, achievements…) live in the editor, because the preview frame itself has no storage */
       this.readStore = () => { try { const o = JSON.parse(localStorage.getItem(this.storeKey) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
       this.keepStore = (k, v) => { try { let o = this.readStore(); if (k === '*') o = {}; else if (typeof k === 'string' && k.length < 300) { if (v === null) delete o[k]; else if (typeof v === 'string' && v.length < 200000) o[k] = v; } const j = JSON.stringify(o); if (j.length < 2000000) localStorage.setItem(this.storeKey, j); } catch { /* storage full or blocked */ } };
-      this.msg = (e) => { if (e.source !== this.frame.contentWindow) return; const d = e.data; if (d && d.vx === 'sense' && this.chan && d.token === this.chan.token) { this.sense.handle(d); return; } if (d && d.vx === 'live' && this.chan && d.token === this.chan.token) { this.ctx.onLive && this.ctx.onLive(d.data); return; } if (d && d.vx === 'store' && this.chan && d.token === this.chan.token) { this.keepStore(d.k, d.v); return; } if (d && d.vx === 'exit' && this.chan && d.token === this.chan.token) { this.stop(); return; } if (d && d.vx === 'log' && this.chan && d.token === this.chan.token) this.ctx.onLog && this.ctx.onLog(d.level, d.text); };
+      this.msg = (e) => { if (e.source !== this.frame.contentWindow) return; const d = e.data; if (d && d.vx === 'sense' && this.chan && d.token === this.chan.token) { this.sense.handle(d); return; } if (d && d.vx === 'live' && this.chan && d.token === this.chan.token) { this.ctx.onLive && this.ctx.onLive(d.data); return; } if (d && d.vx === 'store' && this.chan && d.token === this.chan.token) { this.keepStore(d.k, d.v); return; } if (d && d.vx === 'emu' && this.chan && d.token === this.chan.token) { this.emu && this.emu.onFrameMsg(d); return; } if (d && d.vx === 'exit' && this.chan && d.token === this.chan.token) { this.stop(); return; } if (d && d.vx === 'log' && this.chan && d.token === this.chan.token) this.ctx.onLog && this.ctx.onLog(d.level, d.text); };
       window.addEventListener('message', this.msg); this.ro = new ResizeObserver(() => this.layout()); this.ro.observe(this.stage);
     }
     /* The game frame is sandboxed without allow-same-origin, so its origin is opaque and "*" is the only possible target. Every message carries a one-time token the game verifies, and carries no secrets. */
     send(type, value, transfer) { if (!this.chan) return; try { this.frame.contentWindow.postMessage({ vx: 'sim', token: this.chan.token, type, value }, '*', transfer || []); } catch { /* not ready */ } }
     layout() {
       const s = this.stage.getBoundingClientRect(), st = this.ctx.project().settings; let w, hh;
+      if (this.emu && this.emu.layout(s)) return; if (this.emu) this.emu.ov.style.cssText = '';
       if (this.device === 'fit') { this.frame.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; this.frame.classList.remove('dev'); return; }
       if (this.device === 'actual') { w = st.width; hh = st.height; } else [w, hh] = this.device.split('x').map(Number);
       if (s.width < 40 || s.height < 40) return; const k = Math.max(0.05, Math.min(1, (s.width - 44) / w, (s.height - 44) / hh)); this.frame.classList.add('dev');
@@ -64,11 +67,11 @@
     }
     async start() {
       if (this.loading) return; const my = ++this.token; this._p = 0; this._cap = 20; this.busy(true, 4, 'Packing your project…');
-      this.sense && this.sense.destroy(); this.paused = false; this.pb && (this.pb.textContent = '⏸ Pause');
+      this.sense && this.sense.destroy(); if (this.emu) { this.emu.syncSense(); this.emu.sys.hidden = false; } this.paused = false; this.pb && (this.pb.textContent = '⏸ Pause');
       try {
-        this.chan = { token: VX.channel.token(), origin: VX.channel.origin() }; const proj = this.ctx.project(); this.storeKey = 'vx-playstore:' + String((proj && proj.settings && (proj.settings.id || proj.settings.title)) || 'game').slice(0, 60); const html = await VX.gameExport.toHTML(proj, { channel: this.chan, live: !!this.ctx.onLive, store: this.readStore() }); if (my !== this.token) return this.busy(false);
+        this.chan = { token: VX.channel.token(), origin: VX.channel.origin() }; const proj = this.ctx.project(); this.storeKey = 'vx-playstore:' + String((proj && proj.settings && (proj.settings.id || proj.settings.title)) || 'game').slice(0, 60); const html = await VX.gameExport.toHTML(proj, { channel: this.chan, live: !!this.ctx.onLive, store: this.readStore(), emu: this.emu ? this.emu.shimSource() : null }); if (my !== this.token) return this.busy(false);
         this.progress(55, 'Starting the game…');
-        this.frame.srcdoc = html; this.layout(); this.frame.onload = () => { this.progress(88, 'Loading sounds and images…'); this.send('debug', this.debug); this.pushTilt(); this.send('mute', this.muted); if (this.ctx.onLive) for (const ms of [0, 400, 1200, 2500]) setTimeout(() => { if (my === this.token) this.send('live', true); }, ms); this.frame.focus(); setTimeout(() => { if (my !== this.token) return; this.progress(100, 'Ready'); setTimeout(() => { if (my === this.token) this.busy(false); }, 220); }, 450); };
+        this.frame.srcdoc = html; this.layout(); this.frame.onload = () => { this.emu && this.emu.onLoaded(); this.progress(88, 'Loading sounds and images…'); this.send('debug', this.debug); this.pushTilt(); this.send('mute', this.muted); if (this.ctx.onLive) for (const ms of [0, 400, 1200, 2500]) setTimeout(() => { if (my === this.token) this.send('live', true); }, ms); this.frame.focus(); setTimeout(() => { if (my !== this.token) return; this.progress(100, 'Ready'); setTimeout(() => { if (my === this.token) this.busy(false); }, 220); }, 450); };
         this.ctx.onLog && this.ctx.onLog('info', '▶ Game started');
       } catch (e) { this.busy(false); this.ctx.onLog && this.ctx.onLog('error', 'Could not start: ' + (e && e.message || 'unknown error')); VX.ui.toast('Could not start game: ' + (e && e.message || 'unknown error'), 'error'); }
     }

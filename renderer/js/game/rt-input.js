@@ -79,7 +79,7 @@
 
     /* pointer lock */
     I.listen(document, 'pointerlockchange', () => { I.locked = document.pointerLockElement === c; });
-    I.lock = (on) => { try { if (on) c.requestPointerLock(); else { g._selfUnlock = true; setTimeout(() => { g._selfUnlock = false; }, 200); document.exitPointerLock(); } } catch { /* not allowed */ } };
+    I.lock = (on) => { try { if (on) { const pr = c.requestPointerLock(); if (pr && pr.catch) pr.catch(() => { /* needs a click, or the frame may not lock */ }); } else { g._selfUnlock = true; setTimeout(() => { g._selfUnlock = false; }, 200); document.exitPointerLock(); } } catch { /* not allowed */ } };
 
     /* device motion / orientation (also driven by the editor's device simulator via postMessage) */
     I.listen(window, 'devicemotion', (e) => {
@@ -93,6 +93,7 @@
       if (d.type === 'tilt') { const v = d.value || {}; Object.assign(I.motion, v); I.motion.sim = true; delete I.motion.burst;
         /* also raise the real browser events, so scripts that listen for deviceorientation / devicemotion see the simulated device */
         try { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: v.ax || 0, gamma: v.ay || 0, absolute: false })); if (!v.burst) window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: v.x || 0, y: v.y || 0, z: v.z || 0 }, interval: 16 })); } catch { /* old webview */ } }
+      if (d.type === 'emu') { I.emu = Object.assign(I.emu || {}, d.value || {}); } /* the editor's VR / AR emulator: simulated head, controllers and room */
       if (d.type === 'key') { const k = d.key; if (d.down) { if (!I.keys.has(k)) I.pressed.add(k); I.keys.add(k); I.emit('keydown', { key: k, code: k }); } else { I.keys.delete(k); I.released.add(k); I.emit('keyup', { key: k, code: k }); } }
       if (d.type === 'pause') g.pause(d.value); if (d.type === 'restart') g.restart(); if (d.type === 'live') { g.liveOn = !!d.value; clearInterval(g._liveT); if (g.liveOn) g._liveT = setInterval(() => VXRT.liveFlush(g), 140); } if (d.type === 'debug') g.debug = !!d.value; if (d.type === 'mute') { g.audio.muted = !!d.value; g.audio.ensure(); }
     });

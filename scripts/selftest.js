@@ -51,7 +51,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
 }
 { /* AI add-on: play-testing, attachments, loop guard */
   const ai = fs.readFileSync(path.join(ROOT, 'plugins', 'vextra-ai.js'), 'utf8'), pt = fs.readFileSync(path.join(ROOT, 'renderer/js/game/editor/playtest.js'), 'utf8'), pl = fs.readFileSync(path.join(ROOT, 'renderer/js/core/plugins.js'), 'utf8');
-  ok(/setAttribute\('sandbox', 'allow-scripts'\)/.test(pt) && !/setAttribute\('sandbox'[^)]*same-origin/.test(pt), 'playtest frame is sandboxed without allow-same-origin');
+  ok(/setAttribute\('sandbox', 'allow-scripts allow-pointer-lock/.test(pt) && !/setAttribute\('sandbox'[^)]*same-origin/.test(pt), 'playtest frame is sandboxed without allow-same-origin');
   ok(/d\.token !== chan\.token/.test(pt) && /e\.source !== frame\.contentWindow/.test(pt), 'playtest messages are token- and source-checked');
   ok(/playtest: \(script/.test(pl) && /screenshotPage/.test(pl), 'vx.game.playtest / screenshotPage exist');
   ok(/const over = !!\(c\.tokenLimit && \(bud\.used >= c\.tokenLimit \|\| reason === 'token limit'\)\)/.test(ai) && /COOLDOWN/.test(ai), 'AI token limit locks for a cooldown');
@@ -516,6 +516,16 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     { const lr = R('src-tauri/src/lib.rs'); ok(/fn is_bridge/.test(lr) && /struct BusyGuard/.test(lr) && !/already being installed/.test(lr) && /not found/.test(R('renderer/js/game/editor/music-singer-ai.js')), 'AI singer: the port is checked for the real bridge, the install lock is released by a guard, no "already being installed" error'); }
     { const lr = R('src-tauri/src/lib.rs'); ok(/async fn begin_job/.test(lr) && /async fn stop_job/.test(lr) && !/Another download is running/.test(lr) && /server_version\(port\)\.is_some\(\)/.test(lr) && /adopt\(/.test(R('renderer/js/cloud/cloud.js')), 'Integrations: shared job lock with guard (singer, update, Blender) and the local server verifies its port'); }
     ok(/"@tauri-apps\/cli": "latest"/.test(R('package.json')), 'Tauri CLI tracks the latest release');
+    /* 4.9.15 */
+    ok(/emulator\.js/.test(R('renderer/index.html')) && /presets\.js/.test(R('renderer/index.html')), 'index.html loads the emulator and the behaviour presets');
+    ok(/Controller/.test(R('renderer/js/game/editor/emulator.js')) && /emuSys/.test(R('renderer/js/game/rt-input.js')) === false || /type === 'emu'/.test(R('renderer/js/game/rt-input.js')), 'emulator messages reach the game runtime');
+    ok(/Sign in with the account from the app/.test(R('site/site.js')), 'website asks before signing in from the app');
+    ok(/singerAutoStart/.test(R('renderer/js/app/main.js')) && /singerAutoStart/.test(R('renderer/js/app/pages.js')), 'AI singer starts with the app (setting)');
+    ok(/\.lg-body\.m-split \.ge-side \{[^}]*position: absolute/.test(R('renderer/css/game.css')), 'Settings panel floats over the graph in split mode');
+    ok(/lifetimeUsage/.test(R('plugins/vextra-ai.js')) && /accentCustom/.test(R('plugins/vextra-ai.js')), 'AI keeps lifetime token totals and has an accent colour');
+    ok(/allow-pointer-lock/.test(R('renderer/js/game/editor/playtest.js')), 'AI test frame may lock the pointer');
+    ok(/behaviorPresets/.test(R('renderer/js/game/editor/editor.js')) && /detachCurrent/.test(R('renderer/js/game/editor/editor.js')), 'behaviour presets and Detach are wired into the editor');
+    ok(!/\['light', 'camera', 'empty'\]/.test(R('renderer/js/game/editor/editor.js')), 'empty objects get physics options');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
