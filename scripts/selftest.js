@@ -525,6 +525,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/lifetimeUsage/.test(R('plugins/vextra-ai.js')) && /accentCustom/.test(R('plugins/vextra-ai.js')), 'AI keeps lifetime token totals and has an accent colour');
     ok(/allow-pointer-lock/.test(R('renderer/js/game/editor/playtest.js')), 'AI test frame may lock the pointer');
     ok(/addPreset/.test(R('renderer/js/game/editor/graph-editor.js')) && /detachCurrent/.test(R('renderer/js/game/editor/editor.js')) && !/presetMenu/.test(R('renderer/js/game/editor/editor.js')), 'preset bundles live in the Behavior Bundles palette; Detach is wired into the editor');
+    ok(/bundle-library\.js/.test(R('renderer/index.html')) && /More bundles/.test(R('renderer/js/game/editor/bundle-library.js')) && /drawBundleGroup/.test(R('renderer/js/game/editor/graph-editor.js')), 'palette Bundles group has New Bundle + More bundles; the library has Popular / Recent / My Bundles');
+    ok(/vextra-bundle-manifest/.test(R('renderer/js/game/editor/bundle-library.js')) && /Save to My Bundles/.test(R('renderer/js/game/editor/graph-editor.js')), 'bundle manifest.json import/export and Save to My Bundles');
     ok(/when block bundle name=/.test(R('renderer/js/game/editor/presets.js')), 'preset bundles are written in VXScript');
     ok(!/\['light', 'camera', 'empty'\]/.test(R('renderer/js/game/editor/editor.js')), 'empty objects get physics options');
     /* 4.9.16 */

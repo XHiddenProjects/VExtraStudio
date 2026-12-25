@@ -2,9 +2,23 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.16] — current
+## [4.9.17] — current
 
-The app and the website are both 4.9.16.
+The app and the website are both 4.9.17.
+
+### Added
+- **More bundles** window (Bundles group of the block palette) with three tabs: **Popular** (the ready-made VXScript bundles), **Recent** (what you added lately) and **My Bundles**. Each entry shows an icon, version, author, tags and a Markdown description, with search and an *Add to graph* button.
+- **My Bundles + manifest.json**: right-click a bundle ▸ *Save to My Bundles…* to give it an icon, description (Markdown), version, author, tags and 2D/3D. Entries can be edited, exported as `<name>.manifest.json`, deleted, and imported again from a manifest (it can carry the blocks as a `graph` or as `vxscript` text).
+
+### Changed
+- The palette's **Bundles** group is now just **New Bundle** and **More bundles…**. **New Input** and **New Output** appear only while you are inside a bundle, and the palette refreshes when you open or leave one.
+
+### Notes
+- A manifest is plain data: names and text are length-limited and shown as text, descriptions are rendered with the safe Markdown renderer with web pictures switched off, and only blocks (not scripts) are imported.
+
+## [4.9.16]
+
+The app and the website were 4.9.16.
 
 ### Fixed
 - **Open website** (Cloud tab) did nothing in the desktop app, because a pop-up cannot be opened from the app window. It now opens your normal browser.

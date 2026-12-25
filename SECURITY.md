@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.16** (see `VERSION`). This policy was last reviewed for 4.9.16.
+Current version: **4.9.17** (see `VERSION`). This policy was last reviewed for 4.9.17.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.17 notes
+
+- Bundle manifests (`*.manifest.json`) are validated on import: only known fields, capped lengths and file size (2 MB), and the graph or VXScript must compile. Descriptions go through the safe Markdown renderer (HTML escaped, web images removed); nothing in a manifest is executed except the blocks it describes, which run in the normal game sandbox. My Bundles are stored locally in the app settings.
 
 ## v4.9.16 notes
 

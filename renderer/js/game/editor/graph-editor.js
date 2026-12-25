@@ -14,7 +14,7 @@
       this.el = this._build(); this.drawPalette();
     }
     get graph() { let g = this.root; for (const id of this.path) { const n = g.nodes.find((x) => x.id === id); if (!n || !n.graph) break; g = n.graph; } return g; }
-    setGraph(graph, { readOnly = false, keepView = false } = {}) { this.root = graph || { nodes: [], wires: [] }; this.root.nodes ||= []; this.root.wires ||= []; this.path = []; this.readOnly = readOnly; this.sel.clear(); this.selWire = null; this.undo = []; this.redo = []; if (!keepView) this.view = { x: 40, y: 30, z: 1 }; this.render(); this.el.classList.toggle('ro', readOnly); this.drawSide(); this.drawCrumbs(); if (!keepView) this.fit(); }
+    setGraph(graph, { readOnly = false, keepView = false } = {}) { this.root = graph || { nodes: [], wires: [] }; this.root.nodes ||= []; this.root.wires ||= []; this.path = []; if (this.paletteEl && this.paletteEl.isConnected !== false) { try { this.drawPalette(); } catch { /* palette not ready */ } } this.readOnly = readOnly; this.sel.clear(); this.selWire = null; this.undo = []; this.redo = []; if (!keepView) this.view = { x: 40, y: 30, z: 1 }; this.render(); this.el.classList.toggle('ro', readOnly); this.drawSide(); this.drawCrumbs(); if (!keepView) this.fit(); }
     changed(commit = true) { if (commit) this._snap(); this.ctx.onChange && this.ctx.onChange(this.root); }
     _snap() { this.undo.push(JSON.stringify(this.root)); if (this.undo.length > 100) this.undo.shift(); this.redo.length = 0; }
     doUndo() { if (!this.undo.length) return; this.redo.push(JSON.stringify(this.root)); this.root = JSON.parse(this.undo.pop()); this._afterHistory(); }
@@ -57,12 +57,11 @@
       el.append(inp);
       for (const cat of VXRT.CATEGORIES) {
         const defs = Object.values(VXRT.blocks).filter((b) => !simpleHide(b) && b.cat === cat.id && (!q || b.label.toLowerCase().includes(q) || b.id.toLowerCase().includes(q) || (b.desc || '').toLowerCase().includes(q)));
-        const pre = cat.id === 'bundles' && VX.behaviorPresets ? VX.behaviorPresets.items((this.ctx && this.ctx.dim && this.ctx.dim()) || 'both').filter((p) => !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || 'bundle preset player'.includes(q)) : [];
-        if (!defs.length && !pre.length) continue;
-        const open = q || this._open?.[cat.id] !== false; const head = h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, defs.length + pre.length));
+        if (cat.id === 'bundles') { this.drawBundleGroup(el, cat, q); continue; }
+        if (!defs.length) continue;
+        const open = q || this._open?.[cat.id] !== false; const head = h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, defs.length));
         el.append(head); if (!open) continue;
         for (const d of defs) { const it = h('div', { class: 'ge-item', 'data-block': d.id, title: d.desc, onclick: () => !this.readOnly && this.addBlockCenter(d.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, VXRT.blockIcon(d)), d.label); VX.dnd.draggable(it, () => ({ kind: 'block', type: d.id }), d.label); el.append(it); }
-        for (const p of pre) { const it = h('div', { class: 'ge-item', 'data-preset': p.id, title: p.desc + ' – click or drag it in; it becomes ordinary blocks you can open and change.', onclick: () => !this.readOnly && this.addPreset(p.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, p.group ? '📦' : '🧩'), p.name); VX.dnd.draggable(it, () => ({ kind: 'preset', id: p.id }), p.name); el.append(it); }
       }
     }
     quickAdd(cx, cy) {
@@ -94,13 +93,26 @@
     }
     nodeHeight(n) { if (n.collapsed) return HEAD; const p = this.ports(n); return HEAD + Math.max(p.inputs.length, p.outputs.length, 1) * ROW + this.summary(n).length * 15 + 8; }
     summary(n) { const def = VXRT.blocks[n.type]; if (!def) return ['Missing block type “' + n.type + '”']; const d = VXRT.paramDefaults(def); const out = []; for (const p of def.params || []) { const v = (n.params || {})[p.key]; if (v === undefined || JSON.stringify(v) === JSON.stringify(d[p.key])) continue; out.push(`${p.label}: ${String(Array.isArray(v) ? v.join(',') : v).slice(0, 22)}`); if (out.length >= 3) break; } if (n.type === 'bundle') out.push(((n.graph && n.graph.nodes.length) || 0) + ' blocks inside – double-click'); return out; }
-    /** inserts a preset bundle (VXScript) at the centre of the view, or where it was dropped */
-    addPreset(id, at) {
+    /** the Bundles group of the palette: just two buttons (New Bundle, More bundles…); New Input / New Output only appear inside a bundle */
+    drawBundleGroup(el, cat, q) {
+      const items = [{ id: 'bundle', label: 'New Bundle', desc: VXRT.blocks.bundle && VXRT.blocks.bundle.desc, icon: VXRT.blocks.bundle && VXRT.blocks.bundle.icon, block: true }];
+      if (this.path.length) for (const id of ['bundleInput', 'bundleOutput']) if (VXRT.blocks[id]) items.push({ id, label: VXRT.blocks[id].label, desc: VXRT.blocks[id].desc, block: true });
+      items.push({ id: 'more', label: 'More bundles…', desc: 'Ready-made bundles (player movement, looking, jumping…), recent ones, and the bundles you saved or imported.' });
+      const shown = items.filter((i) => !q || i.label.toLowerCase().includes(q) || (i.desc || '').toLowerCase().includes(q) || 'bundle preset more'.includes(q)); if (!shown.length) return;
+      const open = q || this._open?.[cat.id] !== false; el.append(h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, shown.length))); if (!open) return;
+      for (const i of shown) {
+        if (i.block) { const d = VXRT.blocks[i.id]; const it = h('div', { class: 'ge-item', 'data-block': i.id, title: i.desc, onclick: () => !this.readOnly && this.addBlockCenter(i.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, VXRT.blockIcon(d)), i.label); VX.dnd.draggable(it, () => ({ kind: 'block', type: i.id }), i.label); el.append(it); }
+        else el.append(h('div', { class: 'ge-item', 'data-more': '1', role: 'button', tabindex: 0, title: i.desc, onclick: () => VX.bundleLibrary && VX.bundleLibrary.open(this), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); VX.bundleLibrary && VX.bundleLibrary.open(this); } } }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, '＋'), i.label));
+      }
+    }
+    addPreset(id, at) { try { this.addGraph(VX.behaviorPresets.graph(id), (VX.behaviorPresets.items('both').find((i) => i.id === id) || { name: id }).name, at); } catch (e) { VX.ui.toast(e.message, 'error'); } }
+    /** inserts a ready-made graph ({nodes, wires}) at the centre of the view (or where it was dropped) */
+    addGraph(g, name, at) {
       if (this.readOnly) return VX.ui.toast('Switch to Blocks mode to edit', 'warn');
-      let c; try { c = JSON.parse(JSON.stringify(VX.behaviorPresets.graph(id))); } catch (e) { return VX.ui.toast(e.message, 'error'); }
+      const c = JSON.parse(JSON.stringify(g)); if (!c.nodes.length) return;
       const r = this.canvas.getBoundingClientRect(), p = at || this.toWorld(r.left + r.width / 2, r.top + r.height / 2); const minX = Math.min(...c.nodes.map((n) => n.x || 0)), minY = Math.min(...c.nodes.map((n) => n.y || 0));
       c.nodes.forEach((n) => { n.x = (n.x || 0) - minX + p.x - 32 - NODE_W / 2; n.y = (n.y || 0) - minY + p.y - 32 - 30; }); this._insert(c);
-      VX.ui.toast('Added “' + (VX.behaviorPresets.items('both').find((i) => i.id === id) || { name: id }).name + '”. Double-click a bundle to open it.', 'success');
+      VX.ui.toast('Added “' + name + '”. Double-click a bundle to open it.', 'ok');
     }
     addBlockCenter(type) { const r = this.canvas.getBoundingClientRect(); const p = this.toWorld(r.left + r.width / 2, r.top + r.height / 2); this.addBlock(type, p.x - NODE_W / 2 + (Math.random() - 0.5) * 60, p.y - 30 + (Math.random() - 0.5) * 60); }
     addBlock(type, x, y, params) { const def = VXRT.blocks[type]; if (!def) return null; const n = { id: VX.uid('n'), type, params: Object.assign({}, VXRT.paramDefaults(def), params || {}), x: Math.round(x / 8) * 8, y: Math.round(y / 8) * 8 }; if (type === 'bundle') n.graph = { nodes: [], wires: [] }; if (type === 'bundleInput' || type === 'bundleOutput') n.params.name = (type === 'bundleInput' ? 'in' : 'out') + (this.graph.nodes.filter((q) => q.type === type).length + 1); this.graph.nodes.push(n); this.sel = new Set([n.id]); this.selWire = null; this.changed(); this.render(); this.drawSide(); return n; }
@@ -187,12 +199,12 @@
     _insert(c) { const map = {}; const fresh = (n) => { const id = VX.uid('n'); map[n.id] = id; n.id = id; n.x = (n.x || 0) + 32; n.y = (n.y || 0) + 32; return n; }; c.nodes.forEach(fresh); c.wires.forEach((w) => { w.from = map[w.from]; w.to = map[w.to]; }); this.graph.nodes.push(...c.nodes); this.graph.wires.push(...c.wires); this.sel = new Set(c.nodes.map((n) => n.id)); this.changed(); this.render(); this.drawSide(); }
     nodeMenu(x, y, n) {
       const def = VXRT.blocks[n.type]; const many = this.sel.size > 1;
-      VX.ui.menu(x, y, [n.type === 'bundle' && !many ? { label: 'Open bundle', run: () => this.enter(n.id) } : null, !this.readOnly && many ? { label: 'Group into bundle', run: () => this.groupSel() } : null, !this.readOnly && !many && n.type === 'bundle' ? { label: 'Ungroup', run: () => this.ungroup(n) } : null, !this.readOnly && !many ? { label: 'Rename label…', run: async () => { const v = await VX.ui.ask('Label for this block', n.label || ''); if (v !== null) { n.label = v || undefined; this.changed(); this.render(); } } } : null, def ? { label: 'Documentation', run: () => VX.docs.openBlock(def) } : null, '-', { label: 'Duplicate', hint: 'Ctrl+D', run: () => this.duplicate(), disabled: this.readOnly }, { label: 'Delete', hint: 'Del', danger: true, run: () => this.deleteSel(), disabled: this.readOnly }].filter(Boolean));
+      VX.ui.menu(x, y, [n.type === 'bundle' && !many ? { label: 'Open bundle', run: () => this.enter(n.id) } : null, !this.readOnly && many ? { label: 'Group into bundle', run: () => this.groupSel() } : null, !this.readOnly && !many && n.type === 'bundle' ? { label: 'Ungroup', run: () => this.ungroup(n) } : null, !many && n.type === 'bundle' && VX.bundleLibrary ? { label: 'Save to My Bundles…', run: () => VX.bundleLibrary.saveNode(n, this) } : null, !this.readOnly && !many ? { label: 'Rename label…', run: async () => { const v = await VX.ui.ask('Label for this block', n.label || ''); if (v !== null) { n.label = v || undefined; this.changed(); this.render(); } } } : null, def ? { label: 'Documentation', run: () => VX.docs.openBlock(def) } : null, '-', { label: 'Duplicate', hint: 'Ctrl+D', run: () => this.duplicate(), disabled: this.readOnly }, { label: 'Delete', hint: 'Del', danger: true, run: () => this.deleteSel(), disabled: this.readOnly }].filter(Boolean));
     }
 
     /* ---------------- bundles ---------------- */
-    enter(id) { this.path.push(id); this.sel.clear(); this.selWire = null; this.render(); this.drawSide(); this.drawCrumbs(); this.fit(); }
-    goto(depth) { this.path = this.path.slice(0, depth); this.sel.clear(); this.render(); this.drawSide(); this.drawCrumbs(); this.fit(); }
+    enter(id) { this.path.push(id); this.sel.clear(); this.selWire = null; this.render(); this.drawSide(); this.drawCrumbs(); this.drawPalette(); this.fit(); }
+    goto(depth) { this.path = this.path.slice(0, depth); this.sel.clear(); this.render(); this.drawSide(); this.drawCrumbs(); this.drawPalette(); this.fit(); }
     drawCrumbs() {
       this.crumbs.textContent = ''; this.crumbs.classList.toggle('hidden', !this.path.length); if (!this.path.length) return; let g = this.root; const trail = [{ name: 'Main', depth: 0 }];
       this.path.forEach((id, i) => { const n = g.nodes.find((x) => x.id === id); trail.push({ name: (n && n.params && n.params.name) || 'Bundle', depth: i + 1 }); g = n && n.graph || g; });
