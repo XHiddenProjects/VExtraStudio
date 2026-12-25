@@ -524,8 +524,13 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/\.lg-body\.m-split \.ge-side \{[^}]*position: absolute/.test(R('renderer/css/game.css')), 'Settings panel floats over the graph in split mode');
     ok(/lifetimeUsage/.test(R('plugins/vextra-ai.js')) && /accentCustom/.test(R('plugins/vextra-ai.js')), 'AI keeps lifetime token totals and has an accent colour');
     ok(/allow-pointer-lock/.test(R('renderer/js/game/editor/playtest.js')), 'AI test frame may lock the pointer');
-    ok(/behaviorPresets/.test(R('renderer/js/game/editor/editor.js')) && /detachCurrent/.test(R('renderer/js/game/editor/editor.js')), 'behaviour presets and Detach are wired into the editor');
+    ok(/addPreset/.test(R('renderer/js/game/editor/graph-editor.js')) && /detachCurrent/.test(R('renderer/js/game/editor/editor.js')) && !/presetMenu/.test(R('renderer/js/game/editor/editor.js')), 'preset bundles live in the Behavior Bundles palette; Detach is wired into the editor');
+    ok(/when block bundle name=/.test(R('renderer/js/game/editor/presets.js')), 'preset bundles are written in VXScript');
     ok(!/\['light', 'camera', 'empty'\]/.test(R('renderer/js/game/editor/editor.js')), 'empty objects get physics options');
+    /* 4.9.16 */
+    ok(/native\.openExternal/.test(R('renderer/js/cloud/cloud-ui.js')), 'Open website uses the system browser (window.open does nothing in the desktop app)');
+    ok(/loadAvatar/.test(R('site/site.js')) && /_fixed/.test(R('site/site.js')), 'website loads pictures through fetch and follows the app\u2019s server for sign-in');
+    ok(/--vxai-c/.test(R('plugins/vextra-ai.js')) && /liveColors/.test(R('plugins/vextra-ai.js')), 'AI accent colour also colours the "AI is using your device" tint');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

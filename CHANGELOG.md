@@ -2,9 +2,28 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.15] — current
+## [4.9.16] — current
 
-The app and the website are both 4.9.15.
+The app and the website are both 4.9.16.
+
+### Fixed
+- **Open website** (Cloud tab) did nothing in the desktop app, because a pop-up cannot be opened from the app window. It now opens your normal browser.
+- **Profile picture** now shows on the website: pictures are fetched from your server with the website's own requests and shown from memory, which works where the browser refused a plain image from a local or other-origin server. (The app already showed it.)
+- **Signing in on the website from the app** now follows the server the app is using. Before, a website that remembered an old server address redeemed the app's ticket on the wrong server and failed silently. If it still fails, the banner now says why and offers *Try again*.
+- **AI accent colour** now also colours the tint, banner and Stop button shown while the AI is using your device (purple by default; your colour when *Use my own accent color* is ticked).
+
+### Changed
+- **Preset behaviour bundles are now VXScript bundles** and live in the block palette under **Behavior Bundles** (the ✨ button and the inspector preset menu are gone). Click or drag one into a behaviour: it becomes ordinary bundle blocks you can open, rename and change, and *Edit as VXScript* shows the same text. Included: *First-person player* (walk + look + jump), *Platformer player*, *Top-down player*, and the single bundles Walk (2D), Run and jump (2D), Camera follows (2D), Walk (3D, camera relative), Look around (3D mouse), Jump (3D), Spin forever, Patrol left and right.
+
+### Fixed
+- The **Behavior Bundles** group disappeared from the palette in simple mode (its only blocks are hidden there). It is now always shown, with the presets in it.
+
+### Testing note
+- Tested in a headless browser: every preset compiles, and the top-down Walk bundle moves an object while a key is held and stops on release. The 3D presets compile but were not run, because 3D needs the vendored 3D engine, which was not available in the test environment.
+
+## [4.9.15]
+
+The app and the website were 4.9.15.
 
 ### Added
 - **Device emulators in Play** (new *Emulator* menu): iPhone 15 Pro, iPhone SE, iPad Pro, Pixel 8, Galaxy S24, Android tablet, a VR headset (stereo view with head and controller sliders), and AR on an iPhone or Pixel (a virtual room replaces the camera). Each one sets the screen size, pixel ratio, user agent, touch, safe areas, notch/status bar/home bar, rotation, battery, network, dark mode and background/foreground, hides the APIs that platform lacks (no vibration on iPhone, motion permission prompt) and turns the mouse into touch. **Honest limits:** this emulates behaviour, not hardware or GPUs – it is not real WebXR, ARKit or ARCore, so always do a final check on a real device.

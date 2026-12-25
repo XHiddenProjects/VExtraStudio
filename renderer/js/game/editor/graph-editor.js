@@ -34,6 +34,7 @@
       this.canvas.addEventListener('dblclick', (e) => { if (e.target === this.canvas || e.target === this.world || e.target === this.svg) this.quickAdd(e.clientX, e.clientY); });
       this.canvas.addEventListener('keydown', (e) => this._key(e)); this.canvas.addEventListener('contextmenu', (e) => { if (e.target === this.canvas || e.target === this.world || e.target.tagName === 'svg') { e.preventDefault(); this.quickAdd(e.clientX, e.clientY); } });
       VX.dnd.target(this.canvas, (d, cx, cy) => { if (this.readOnly) return VX.ui.toast('Switch to Blocks mode to edit', 'warn'); const p = this.toWorld(cx, cy); this.addBlock(d.type, p.x - NODE_W / 2, p.y - 14); }, (d) => d && d.kind === 'block');
+      VX.dnd.target(this.canvas, (d, cx, cy) => { this.addPreset(d.id, this.toWorld(cx, cy)); }, (d) => d && d.kind === 'preset');
       this.root_ = root; const tog = (cls, label, title) => h('button', { class: 'ge-tog ' + cls + ' on', title, onclick: () => this.setPanel(cls, root.classList.contains(cls + '-hidden')) }, label);
       this.tools = h('div', { class: 'ge-tools' }, tog('pal', '☰ Blocks', 'Show / hide the block palette'), h('button', { class: 'ge-tog', title: 'Collapse every block to its title bar', onclick: () => this.collapseAll(true) }, '▸ Collapse all'), h('button', { class: 'ge-tog', title: 'Expand every block', onclick: () => this.collapseAll(false) }, '▾ Expand all'), h('button', { class: 'ge-tog', title: 'Fit all blocks in view', onclick: () => this.fit() }, '⤢ Fit'), tog('side', 'ⓘ Settings', 'Show / hide the block settings panel'));
       this.canvas.append(this.tools); this._ro = new ResizeObserver(() => { this._autoPanels(); clearTimeout(this._rt); this._rt = setTimeout(() => { if (!this._moved) this.fit(); }, 120); }); this._ro.observe(root); setTimeout(() => this._autoPanels(), 0);
@@ -55,10 +56,13 @@
       const el = this.paletteEl; el.textContent = ''; const q = this.search.toLowerCase(); const inp = h('input', { class: 'search-input', placeholder: 'Search blocks…', value: this.search }); inp.addEventListener('input', () => { this.search = inp.value; this.drawPalette(); const n = this.paletteEl.querySelector('input'); n && (n.focus(), n.setSelectionRange(n.value.length, n.value.length)); });
       el.append(inp);
       for (const cat of VXRT.CATEGORIES) {
-        const defs = Object.values(VXRT.blocks).filter((b) => !simpleHide(b) && b.cat === cat.id && (!q || b.label.toLowerCase().includes(q) || b.id.toLowerCase().includes(q) || (b.desc || '').toLowerCase().includes(q))); if (!defs.length) continue;
-        const open = q || this._open?.[cat.id] !== false; const head = h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, defs.length));
+        const defs = Object.values(VXRT.blocks).filter((b) => !simpleHide(b) && b.cat === cat.id && (!q || b.label.toLowerCase().includes(q) || b.id.toLowerCase().includes(q) || (b.desc || '').toLowerCase().includes(q)));
+        const pre = cat.id === 'bundles' && VX.behaviorPresets ? VX.behaviorPresets.items((this.ctx && this.ctx.dim && this.ctx.dim()) || 'both').filter((p) => !q || p.name.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || 'bundle preset player'.includes(q)) : [];
+        if (!defs.length && !pre.length) continue;
+        const open = q || this._open?.[cat.id] !== false; const head = h('div', { class: 'ge-cat', onclick: () => { (this._open ||= {})[cat.id] = !open; this.drawPalette(); } }, h('span', { class: 'ge-dot', style: `background:${cat.color}` }), cat.label, h('small', {}, defs.length + pre.length));
         el.append(head); if (!open) continue;
         for (const d of defs) { const it = h('div', { class: 'ge-item', 'data-block': d.id, title: d.desc, onclick: () => !this.readOnly && this.addBlockCenter(d.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, VXRT.blockIcon(d)), d.label); VX.dnd.draggable(it, () => ({ kind: 'block', type: d.id }), d.label); el.append(it); }
+        for (const p of pre) { const it = h('div', { class: 'ge-item', 'data-preset': p.id, title: p.desc + ' – click or drag it in; it becomes ordinary blocks you can open and change.', onclick: () => !this.readOnly && this.addPreset(p.id) }, h('span', { class: 'ge-bic', style: `--c:${cat.color}` }, p.group ? '📦' : '🧩'), p.name); VX.dnd.draggable(it, () => ({ kind: 'preset', id: p.id }), p.name); el.append(it); }
       }
     }
     quickAdd(cx, cy) {
@@ -90,6 +94,14 @@
     }
     nodeHeight(n) { if (n.collapsed) return HEAD; const p = this.ports(n); return HEAD + Math.max(p.inputs.length, p.outputs.length, 1) * ROW + this.summary(n).length * 15 + 8; }
     summary(n) { const def = VXRT.blocks[n.type]; if (!def) return ['Missing block type “' + n.type + '”']; const d = VXRT.paramDefaults(def); const out = []; for (const p of def.params || []) { const v = (n.params || {})[p.key]; if (v === undefined || JSON.stringify(v) === JSON.stringify(d[p.key])) continue; out.push(`${p.label}: ${String(Array.isArray(v) ? v.join(',') : v).slice(0, 22)}`); if (out.length >= 3) break; } if (n.type === 'bundle') out.push(((n.graph && n.graph.nodes.length) || 0) + ' blocks inside – double-click'); return out; }
+    /** inserts a preset bundle (VXScript) at the centre of the view, or where it was dropped */
+    addPreset(id, at) {
+      if (this.readOnly) return VX.ui.toast('Switch to Blocks mode to edit', 'warn');
+      let c; try { c = JSON.parse(JSON.stringify(VX.behaviorPresets.graph(id))); } catch (e) { return VX.ui.toast(e.message, 'error'); }
+      const r = this.canvas.getBoundingClientRect(), p = at || this.toWorld(r.left + r.width / 2, r.top + r.height / 2); const minX = Math.min(...c.nodes.map((n) => n.x || 0)), minY = Math.min(...c.nodes.map((n) => n.y || 0));
+      c.nodes.forEach((n) => { n.x = (n.x || 0) - minX + p.x - 32 - NODE_W / 2; n.y = (n.y || 0) - minY + p.y - 32 - 30; }); this._insert(c);
+      VX.ui.toast('Added “' + (VX.behaviorPresets.items('both').find((i) => i.id === id) || { name: id }).name + '”. Double-click a bundle to open it.', 'success');
+    }
     addBlockCenter(type) { const r = this.canvas.getBoundingClientRect(); const p = this.toWorld(r.left + r.width / 2, r.top + r.height / 2); this.addBlock(type, p.x - NODE_W / 2 + (Math.random() - 0.5) * 60, p.y - 30 + (Math.random() - 0.5) * 60); }
     addBlock(type, x, y, params) { const def = VXRT.blocks[type]; if (!def) return null; const n = { id: VX.uid('n'), type, params: Object.assign({}, VXRT.paramDefaults(def), params || {}), x: Math.round(x / 8) * 8, y: Math.round(y / 8) * 8 }; if (type === 'bundle') n.graph = { nodes: [], wires: [] }; if (type === 'bundleInput' || type === 'bundleOutput') n.params.name = (type === 'bundleInput' ? 'in' : 'out') + (this.graph.nodes.filter((q) => q.type === type).length + 1); this.graph.nodes.push(n); this.sel = new Set([n.id]); this.selWire = null; this.changed(); this.render(); this.drawSide(); return n; }
     /** Live values: data = { nodeId: { n, ports: { port: 'text' } } } from the running game. Pass null to clear. */

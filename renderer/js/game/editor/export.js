@@ -57,6 +57,7 @@ const VXL = window.__vxl;
 try {
   VXL.set(0.3);
   const g = new VXRT.Game(DATA, { host: window.parent !== window, channel: window.__VX_CH || null });
+  window.__vxGame = g;
   window.__vxGame = g; VXL.set(0.5);
   /* decode every sprite frame first, so the game starts with its pictures ready */
   const pics = []; for (const sp of Object.values((DATA.assets && DATA.assets.sprites) || {})) for (const f of (sp.frames || [])) if (typeof f === 'string' && f.indexOf('data:image/') === 0) pics.push(f);

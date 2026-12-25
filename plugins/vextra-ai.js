@@ -338,11 +338,18 @@ CURRENT SITUATION:\n${ctx || ''}\n\nOnly use abilities you have. Paths are relat
 let liveEl = null;
 function liveCss() {
   if (document.getElementById('vx-ai-live-css')) return; const st = document.createElement('style'); st.id = 'vx-ai-live-css';
-  st.textContent = '.vx-ai-tint{position:fixed;inset:0;z-index:2147483000;pointer-events:none;box-shadow:inset 0 0 0 3px #8b5cf6,inset 0 0 90px 10px rgba(139,92,246,.38);animation:vxAiPulse 2.4s ease-in-out infinite}' +
-    '.vx-ai-banner{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483001;pointer-events:auto;display:flex;gap:10px;align-items:center;max-width:min(92vw,640px);padding:8px 12px;border-radius:999px;background:#2b1d52;color:#fff;font:13px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}' +
-    '.vx-ai-banner b{white-space:nowrap}.vx-ai-banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9}.vx-ai-banner button{border:0;border-radius:999px;padding:4px 12px;background:#fff;color:#2b1d52;font-weight:600;cursor:pointer}' +
+  st.textContent = '.vx-ai-tint{position:fixed;inset:0;z-index:2147483000;pointer-events:none;box-shadow:inset 0 0 0 3px var(--vxai-c,#8b5cf6),inset 0 0 90px 10px var(--vxai-glow,rgba(139,92,246,.38));animation:vxAiPulse 2.4s ease-in-out infinite}' +
+    '.vx-ai-banner{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483001;pointer-events:auto;display:flex;gap:10px;align-items:center;max-width:min(92vw,640px);padding:8px 12px;border-radius:999px;background:var(--vxai-bg,#2b1d52);color:#fff;font:13px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)}' +
+    '.vx-ai-banner b{white-space:nowrap}.vx-ai-banner span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.9}.vx-ai-banner button{border:0;border-radius:999px;padding:4px 12px;background:#fff;color:var(--vxai-bg,#2b1d52);font-weight:600;cursor:pointer}' +
     '@keyframes vxAiPulse{50%{opacity:.6}}@media (prefers-reduced-motion:reduce){.vx-ai-tint{animation:none}}';
   document.head.appendChild(st);
+}
+/** the tint, banner and Stop button take the AI accent colour from the AI settings (purple by default) */
+function liveColors() {
+  let c = '#8b5cf6'; try { const k = cfg(); if (k.accentCustom && /^#[0-9a-fA-F]{6}$/.test(String(k.accent))) c = k.accent; } catch { /* default */ }
+  const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255, dk = (v) => Math.round(v * 0.25);
+  const vars = { '--vxai-c': c, '--vxai-glow': `rgba(${r},${g},${b},.38)`, '--vxai-bg': `rgb(${dk(r)},${dk(g)},${dk(b)})` };
+  if (liveEl) for (const el of [liveEl.tint, liveEl.b]) for (const k in vars) el.style.setProperty(k, vars[k]);
 }
 function liveNote(text) {
   liveCss(); if (!liveEl) {
@@ -350,6 +357,7 @@ function liveNote(text) {
     const b = document.createElement('div'); b.className = 'vx-ai-banner'; b.setAttribute('role', 'status'); const t = document.createElement('b'); t.textContent = '🤖 The AI is using your device'; const sp = document.createElement('span'); const st = document.createElement('button'); st.type = 'button'; st.textContent = 'Stop'; st.title = 'Stop the AI'; st.onclick = () => requestStop();
     b.append(t, sp, st); document.body.append(tint, b); liveEl = { tint, b, sp };
   }
+  liveColors();
   liveEl.sp.textContent = text ? '– ' + String(text).slice(0, 120) : '';
 }
 function liveOff() { if (liveEl) { liveEl.tint.remove(); liveEl.b.remove(); liveEl = null; } }
@@ -1005,7 +1013,7 @@ vx.config.register({
     { key: 'baseUrl', label: 'Server URL (optional)', group: 'Model', placeholder: 'empty = provider default', hint: 'Leave empty for the default. Ollama and LM Studio only ever connect to this computer (localhost); use “Ollama Cloud” or “Custom” for a remote server.' },
     { key: 'apiKey', label: 'API key', type: 'password', group: 'Model', hint: 'Stored in Vextra\'s settings on this computer. Not needed for local models.' },
     { key: 'fallbackModel', label: 'Fallback model (optional)', group: 'Model', placeholder: 'e.g. a smaller model of the same provider', hint: 'Used when the main model answers nothing twice in a row.' },
-    { key: 'accentCustom', label: 'Use my own accent color in the AI panel', type: 'checkbox', group: 'Appearance' }, { key: 'accent', label: 'Accent color', type: 'color', group: 'Appearance', hint: 'Colors the AI panel (buttons, the usage bar, links). Only used when the box above is ticked.' },
+    { key: 'accentCustom', label: 'Use my own accent color in the AI panel', type: 'checkbox', group: 'Appearance' }, { key: 'accent', label: 'Accent color', type: 'color', group: 'Appearance', hint: 'Colors the AI panel (buttons, the usage bar, links) and the tint shown while the AI is using your device. Only used when the box above is ticked.' },
     { key: 'temperature', label: 'Temperature', type: 'number', group: 'Generation' }, { key: 'maxTokens', label: 'Max answer length (tokens)', type: 'number', group: 'Generation' },
     { key: 'timeout', label: 'Timeout (seconds, max 3600 = 1 hour)', type: 'number', group: 'Generation' }, { key: 'ctxWindow', label: 'Context window (tokens, 0 = auto)', type: 'number', group: 'Generation', hint: 'Applies to every provider: the usage bar, the Ollama context size, and older messages are dropped to fit it. 0 = a sensible default for the model.' }, { key: 'maxSteps', label: 'Max actions per request', type: 'number', group: 'Generation', hint: 'Stops runaway loops.' },
     { key: 'tokenLimit', label: 'Token limit per hour (0 = no limit)', type: 'number', group: 'Generation', hint: 'Counts the input and output tokens of every request. When the limit is reached the AI stops at once (it does not start another request), writes a hand-over note as a checkpoint and cannot run for one hour; then the count starts again.' },

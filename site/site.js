@@ -27,7 +27,7 @@
     var m = /[#&]sync=([A-Za-z0-9_-]{8,80})/.exec(location.hash || ''), sv = /[#&]server=([^&]+)/.exec(location.hash || ''); if (!m) return Promise.resolve();
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* ignore */ }
     var server = ''; try { server = sv ? decodeURIComponent(sv[1]).replace(/\/+$/, '') : ''; } catch (e) { server = ''; }
-    if (!cfg.serverUrl && okServer(server)) { cfg.serverUrl = server; try { localStorage.setItem('vx-site-server', server); } catch (e) { /* storage blocked */ } }
+    if (!cfg._fixed && okServer(server) && cfg.serverUrl !== server) { cfg.serverUrl = server; try { localStorage.setItem('vx-site-server', server); } catch (e) { /* storage blocked */ } }
     if (!cfg.serverUrl) return Promise.resolve();
     var ticket = m[1];
     return new Promise(function (done) {
@@ -38,18 +38,23 @@
       [yes, no].forEach(function (b) { b.style.cssText = 'padding:6px 14px;border-radius:8px;border:1px solid #3a4258;background:' + (b === yes ? '#6c8cff' : 'transparent') + ';color:' + (b === yes ? '#0b0d12' : '#e8ebf5') + ';font:inherit;cursor:pointer'; });
       var close = function () { if (bar.parentNode) bar.parentNode.removeChild(bar); done(); };
       no.onclick = close;
-      yes.onclick = function () { yes.disabled = true; yes.textContent = 'Signing in…'; api('POST', '/api/sync/redeem', { ticket: ticket }).then(function (j) { if (j && j.token) setToken(j.token); }).catch(function () { /* expired or used: the visitor simply stays signed out */ }).then(function () { close(); try { location.reload(); } catch (e) { /* ignore */ } }); };
+      yes.onclick = function () { yes.disabled = true; yes.textContent = 'Signing in…'; api('POST', '/api/sync/redeem', { ticket: ticket }).then(function (j) { if (!j || !j.token) throw new Error('No session came back.'); setToken(j.token); close(); try { location.reload(); } catch (e) { /* ignore */ } }).catch(function (e) { yes.disabled = false; yes.textContent = 'Try again'; msg.textContent = 'Could not sign in: ' + ((e && e.message) || 'the app\u2019s server did not answer') + '. In the app press Open website again (the link works for 2 minutes and only once).'; }); };
       bar.appendChild(msg); bar.appendChild(yes); bar.appendChild(no); (document.body || document.documentElement).appendChild(bar);
       /* the page must not wait for an answer: it renders signed out until the visitor decides */
       done();
     });
   };
-  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; if (!cfg.serverUrl) { try { var rs = localStorage.getItem('vx-site-server'); if (rs && okServer(rs)) cfg.serverUrl = rs; } catch (e) { /* storage blocked */ } } try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; }).then(function (c) { return syncFromApp().then(function () { return c; }); });
+  W.ready = fetch(BASE + 'site-config.json', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; }).then(function (c) { for (var k in c) cfg[k] = c[k]; cfg._fixed = !!cfg.serverUrl; if (!cfg.serverUrl) { try { var rs = localStorage.getItem('vx-site-server'); if (rs && okServer(rs)) cfg.serverUrl = rs; } catch (e) { /* storage blocked */ } } try { showVersion(cfg); } catch (e) { /* the version label is optional */ } return cfg; }).then(function (c) { return syncFromApp().then(function () { return c; }); });
 
   /* a round picture for an account (DOM calls only); falls back to the first letter */
+  /* fetched (CORS) and shown from a blob, so it works even where the browser refuses a plain <img> from a local/other-origin server */
+  var loadAvatar = function (d, user, v) {
+    var show = function (src, blob) { var im = new Image(); im.alt = ''; im.onload = function () { d.textContent = ''; d.appendChild(im); }; im.onerror = function () { if (blob) URL.revokeObjectURL(src); }; im.src = src; };
+    fetch(base() + '/api/avatar/' + encodeURIComponent(user) + '?v=' + encodeURIComponent(v)).then(function (r) { if (!r.ok) throw new Error('none'); return r.blob(); }).then(function (b) { show(URL.createObjectURL(b), true); }).catch(function () { show(base() + '/api/avatar/' + encodeURIComponent(user) + '?v=' + encodeURIComponent(v), false); });
+  };
   var avatarNode = function (user, hasPic, label, cls) {
     var d = document.createElement('span'); d.className = 'avatar ' + (cls || ''); d.setAttribute('aria-hidden', 'true'); d.textContent = String(label || user || '?').charAt(0).toUpperCase();
-    if (hasPic && cfg.serverUrl) { var im = new Image(); im.alt = ''; im.onload = function () { d.textContent = ''; d.appendChild(im); }; im.src = base() + '/api/avatar/' + encodeURIComponent(user) + '?v=' + encodeURIComponent(String(hasPic)); }
+    if (hasPic && cfg.serverUrl) loadAvatar(d, user, String(hasPic));
     return d;
   };
   /* header: the person signed in to the app (no log-in / register button – accounts are made in the app); otherwise a Download button */
@@ -193,7 +198,7 @@
         box.innerHTML = note + head + body;
         box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
         box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
-        box.querySelectorAll('.avatar[data-pic="1"]').forEach(function (d) { var im = new Image(); im.alt = ''; im.onload = function () { d.textContent = ''; d.appendChild(im); }; im.src = base() + '/api/avatar/' + encodeURIComponent(d.getAttribute('data-u')); });
+        box.querySelectorAll('.avatar[data-pic="1"]').forEach(function (d) { loadAvatar(d, d.getAttribute('data-u'), '1'); });
         wireRetry(); var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
         var qi = box.querySelector('#q'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n = box.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
       };

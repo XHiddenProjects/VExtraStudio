@@ -5,7 +5,7 @@
   const U = (VX.cloudUI = {});
   const err = (e) => VX.ui.toast(e.message || String(e), 'error');
   const copy = (t) => { navigator.clipboard && navigator.clipboard.writeText(t); VX.ui.toast('Copied', 'ok'); };
-  const openUrl = (u) => window.open(u, '_blank');
+  const openUrl = (u) => { if (window.native && window.native.openExternal) return window.native.openExternal(u).catch((e) => VX.ui.toast((e && e.message) || 'Could not open the link.', 'error')); window.open(u, '_blank', 'noopener,noreferrer'); };
 
   U.testConnection = async () => { try { const r = await VX.cloud.request('GET', '/api/health', null, false); VX.ui.toast(`Connected to ${VX.cloud.label()} (v${r.version}${r.register ? '' : ', sign-ups closed'})`, 'ok'); } catch (e) { err(e); } };
 

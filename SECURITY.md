@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.15** (see `VERSION`). This policy was last reviewed for 4.9.15.
+Current version: **4.9.16** (see `VERSION`). This policy was last reviewed for 4.9.16.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.16 notes
+
+- The website still never signs in on its own; the app's ticket is redeemed only after you press **Sign in**, and only against the server address the app supplies when that address is `https://` or a loopback `http://` address. Failed sign-ins show an error instead of silently continuing.
+- Profile pictures are fetched cross-origin from the Vextra server (public, CORS-enabled, served as a sandboxed image with `nosniff`) and displayed as image blobs; no new hosts.
+- *Open website* hands only a plain `https://` link (with the one-time ticket in the `#fragment`) to the system browser through the existing link opener.
+- Preset bundles are plain VXScript compiled by the same compiler as user scripts and inserted as blocks; they run inside the usual game sandbox and need no new permissions. The Play frame now exposes `window.__vxGame` inside the sandboxed game page (not to the editor) so automated tests can inspect it.
 
 ## v4.9.15 notes
 
