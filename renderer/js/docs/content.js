@@ -921,6 +921,18 @@ Options: \`node scripts/uninstall.js --mode=clean|full --auto --dry-run --keep-d
 
 You can also clean app data from **Settings → About & maintenance**.`);
 
+  A('github-pages', 'Reference', 'Publish to GitHub Pages', `# Publish to GitHub Pages
+Publish games and websites for free from your own GitHub account. Nobody needs your computer or a Vextra server to open them.
+
+1. **Integrations ▸ GitHub Pages ▸ Set up**: paste a token (classic: \`public_repo\` + \`workflow\`) and pick a repository name (default \`vextra-games\`).
+2. Press **Publish a site/game…** (or **Cloud ▸ Publish** when your server is on this computer).
+3. Tick what to publish – every open game and your website project folder – and fill in the title, address name and optional description, tags and version. Several can go at once.
+4. Wait about a minute. You get a link on the Vextra website (\`play/?src=…\`) and the direct GitHub Pages address.
+
+Websites go up as a whole folder. Use relative links (\`images/a.png\`, not \`/images/a.png\`). Only web file types are uploaded; anything else is listed as skipped. Each item writes a \`manifest.json\` that the website reads for the description, tags, version and last-updated date.
+
+**Hosting somewhere else?** Open the Vextra website's Explore page and paste the address into *Open a published link*, or share \`…/play/?src=https://your-site/game/\`. If a \`manifest.json\` sits next to your page the website shows its details. Likes and follows only work for pages published to a Vextra server.`);
+
   A('markdown', 'Reference', 'Markdown support', `# Markdown support
 Descriptions (bundles and published games), the Markdown preview and these docs all use the same Markdown. The website's play page supports the same features, except pictures and raw HTML, which are never shown.
 

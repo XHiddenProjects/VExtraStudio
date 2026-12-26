@@ -71,10 +71,34 @@ jobs:
     if (!r.ok) throw (/^\.github\//.test(rel) ? denied(r, token, 'Could not save ' + rel, 'Workflows') : denied(r, token, 'Could not save ' + rel, 'Contents')); return true;
   }
 
-  async function publish(o, deps) {
-    const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), slug = slugOf(o.slug || o.title), repo = String(o.repo || 'vextra-games').trim();
+  /* file types the games checker (ghbuild.js) accepts – anything else would make it skip the whole site, so those files are left out and reported */
+  const EXTS = new Set(['.html', '.htm', '.js', '.mjs', '.css', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.mp3', '.ogg', '.wav', '.m4a', '.mp4', '.webm', '.glb', '.gltf', '.bin', '.obj', '.mtl', '.fbx', '.ttf', '.otf', '.woff', '.woff2', '.txt', '.md', '.wasm']);
+  const MAX_SITE_FILES = 300, MAX_SITE_BYTES = 150 * 1024 * 1024, MAX_FILE_BYTES = 50 * 1024 * 1024;
+  const relOk = (r) => /^[A-Za-z0-9._@()+=, -]+(\/[A-Za-z0-9._@()+=, -]+)*$/.test(r) && !r.split('/').some((x) => x === '..' || x === '.' || x.startsWith('.'));
+  const bytesOf = (v) => (typeof v === 'string' ? v : v && typeof v.b64 === 'string' ? (typeof Buffer !== 'undefined' ? Buffer.from(v.b64, 'base64') : Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0))) : null);
+  const sizeOf = (v) => (typeof v === 'string' ? v.length : v && typeof v.b64 === 'string' ? Math.floor(v.b64.length * 0.75) : 0);
+  /** a website folder ({ "index.html": text | {b64}, … }) → what can go to GitHub Pages: { files, skipped:[{path, why}] } */
+  function siteFiles(files) {
+    const out = {}, skipped = []; let total = 0, n = 0;
+    for (const [rel0, v] of Object.entries(files || {})) {
+      const rel = String(rel0).replace(/\\/g, '/').replace(/^\.?\//, ''); const ext = (/\.[^./]+$/.exec(rel) || [''])[0].toLowerCase();
+      if (rel === 'vextra.json') { skipped.push({ path: rel, why: 'reserved for Vextra' }); continue; }
+      if (!relOk(rel)) { skipped.push({ path: rel, why: 'file name not allowed' }); continue; }
+      if (!EXTS.has(ext)) { skipped.push({ path: rel, why: 'file type ' + (ext || '(none)') + ' not allowed' }); continue; }
+      const sz = sizeOf(v); if (sz > MAX_FILE_BYTES) { skipped.push({ path: rel, why: 'larger than 50 MB' }); continue; }
+      if (n >= MAX_SITE_FILES || total + sz > MAX_SITE_BYTES) { skipped.push({ path: rel, why: 'too many / too large for one site' }); continue; }
+      out[rel] = v; n++; total += sz;
+    }
+    return { files: out, skipped };
+  }
+
+  /** o: { token, repo, vextraUser, version, items: [{ slug, title, description, kind: 'game'|'site', html | files }] } → { owner, repo, results: [{ slug, url, kind, meta }] } */
+  async function publishMany(o, deps) {
+    const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), repo = String(o.repo || 'vextra-games').trim();
+    const items = (o.items || []).map((it) => Object.assign({}, it, { slug: slugOf(it.slug || it.title), kind: it.kind === 'site' ? 'site' : 'game' }));
     if (!token) throw new Error('Paste your GitHub token first.'); if (!repoOk(repo)) throw new Error('The repository name can only use letters, numbers, - _ .');
-    if (!o.html || typeof o.html !== 'string') throw new Error('There is no game to publish.');
+    if (!items.length) throw new Error('Choose at least one game or site to publish.');
+    const seen = new Set(); for (const it of items) { if (seen.has(it.slug)) throw new Error('Two items use the address name “' + it.slug + '”. Give each one its own.'); seen.add(it.slug); if (it.kind === 'site' ? !(it.files && it.files['index.html']) : !(it.html && typeof it.html === 'string')) throw new Error(it.kind === 'site' ? '“' + (it.title || it.slug) + '” has no index.html to publish.' : 'There is no game to publish.'); }
     step('Checking your GitHub account…'); const me = await call(f, token, 'GET', '/user');
     if (me.status === 401) throw new Error('GitHub did not accept that token. Create a new one (see the link) and try again.'); if (!me.ok) throw nice(me, 'Could not reach GitHub');
     const owner = me.json.login, scopes = me.headers && me.headers.get ? me.headers.get('x-oauth-scopes') : null;
@@ -94,18 +118,33 @@ jobs:
     await put(f, token, ctx, 'tools/build-games.js', deps.buildScript, 'Vextra: game checker');
     await put(f, token, ctx, '.github/workflows/vextra-games.yml', WORKFLOW, 'Vextra: publishing workflow');
     await put(f, token, ctx, 'README.md', README(repo), 'Vextra: readme').catch(() => {});
-    step('Saving your game “' + slug + '”…');
-    const meta = { title: String(o.title || slug).slice(0, 80), description: String(o.description || '').slice(0, 240), vextraUser: String(o.vextraUser || '').toLowerCase(), created: Date.now(), generator: 'Vextra Studio ' + (o.version || '') };
-    await put(f, token, ctx, 'games/' + slug + '/index.html', o.html, 'Vextra: publish ' + slug);
-    await put(f, token, ctx, 'games/' + slug + '/vextra.json', JSON.stringify(meta, null, 2), 'Vextra: details for ' + slug);
-    const base = 'https://' + owner.toLowerCase() + '.github.io/' + (repo.toLowerCase() === owner.toLowerCase() + '.github.io' ? '' : repo + '/'), url = base + slug + '/';
-    step('GitHub is building your game (about a minute)…');
-    const tries = deps.fast ? 3 : 50;
-    for (let i = 0; i < tries; i++) {
-      try { const r = await f(url + 'vextra.json?t=' + Date.now(), { cache: 'no-store' }); if (r.status === 200) { const j = await r.json(); if (String(j.vextraUser || '').toLowerCase() === meta.vextraUser) return { url, owner, repo, slug, meta }; } } catch { /* not online yet */ }
-      await sleep(deps.fast ? 0 : 6000);
+    const results = [];
+    for (const it of items) {
+      step('Saving ' + (it.kind === 'site' ? 'your site' : 'your game') + ' “' + it.slug + '”…');
+      const now = Date.now(), meta = { title: String(it.title || it.slug).slice(0, 80), description: String(it.description || '').slice(0, 8000), kind: it.kind, vextraUser: String(o.vextraUser || owner).toLowerCase(), tags: (Array.isArray(it.tags) ? it.tags : []).map((t) => String(t).toLowerCase()).filter((t) => /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(t)).slice(0, 8), version: /^[0-9A-Za-z.+-]{1,20}$/.test(String(it.pubVersion || '')) ? String(it.pubVersion) : '', created: now, updated: now, generator: 'Vextra Studio ' + (o.version || '') };
+      if (it.kind === 'site') { const names = Object.keys(it.files); for (let k = 0; k < names.length; k++) { if (k && k % 20 === 0) step('Saving “' + it.slug + '”… ' + k + ' of ' + names.length + ' files'); await put(f, token, ctx, 'games/' + it.slug + '/' + names[k], bytesOf(it.files[names[k]]), 'Vextra: publish ' + it.slug); } }
+      else await put(f, token, ctx, 'games/' + it.slug + '/index.html', it.html, 'Vextra: publish ' + it.slug);
+      /* manifest.json: what the Vextra website reads to show this page (a site that ships its own manifest.json keeps it; vextra.json carries the same details) */
+      if (!(it.kind === 'site' && it.files['manifest.json'])) await put(f, token, ctx, 'games/' + it.slug + '/manifest.json', JSON.stringify(Object.assign({ format: 'vextra-manifest', author: meta.vextraUser }, meta), null, 2), 'Vextra: manifest for ' + it.slug);
+      await put(f, token, ctx, 'games/' + it.slug + '/vextra.json', JSON.stringify(meta, null, 2), 'Vextra: details for ' + it.slug);
+      results.push({ slug: it.slug, kind: it.kind, meta });
     }
-    const e = new Error('Your game was saved to GitHub, but the page is not online yet. GitHub can take a few minutes – open the repository’s Actions tab to watch it, then press Publish again.'); e.saved = { url, owner, repo, slug }; throw e;
+    const base = 'https://' + owner.toLowerCase() + '.github.io/' + (repo.toLowerCase() === owner.toLowerCase() + '.github.io' ? '' : repo + '/');
+    for (const r of results) r.url = base + r.slug + '/';
+    step('GitHub is building ' + (results.length > 1 ? 'your pages' : 'your page') + ' (about a minute)…');
+    const tries = deps.fast ? 3 : 50, live = new Set();
+    for (let i = 0; i < tries && live.size < results.length; i++) {
+      for (const r of results) { if (live.has(r.slug)) continue; try { const x = await f(r.url + 'vextra.json?t=' + Date.now(), { cache: 'no-store' }); if (x.status === 200) { const j = await x.json(); if (String(j.vextraUser || '').toLowerCase() === r.meta.vextraUser) live.add(r.slug); } } catch { /* not online yet */ } }
+      if (live.size < results.length) await sleep(deps.fast ? 0 : 6000);
+    }
+    if (live.size < results.length) { const e = new Error('Saved to GitHub, but ' + (results.length - live.size) + ' page(s) are not online yet. GitHub can take a few minutes – open the repository’s Actions tab to watch it, then press Publish again.'); e.saved = { owner, repo, results }; throw e; }
+    return { owner, repo, results };
+  }
+  /** one game – kept for callers that publish a single page */
+  async function publish(o, deps) {
+    const slug = slugOf(o.slug || o.title);
+    try { const r = await publishMany(Object.assign({}, o, { items: [{ slug, title: o.title, description: o.description, kind: 'game', html: o.html }] }), deps); const x = r.results[0]; return { url: x.url, owner: r.owner, repo: r.repo, slug: x.slug, meta: x.meta }; }
+    catch (e) { if (e.saved) { const x = e.saved.results[0]; e.saved = { url: x.url, owner: e.saved.owner, repo: e.saved.repo, slug: x.slug }; e.message = 'Your game was saved to GitHub, but the page is not online yet. GitHub can take a few minutes – open the repository’s Actions tab to watch it, then press Publish again.'; } throw e; }
   }
   /** https://OWNER.github.io/REPO/SLUG/  →  { owner, repo, slug }   (null when it is not a game page made by publish()) */
   function parseUrl(u) {
@@ -141,6 +180,6 @@ jobs:
     const up = await call(f, token, 'PATCH', root + '/git/refs/heads/' + encodeURIComponent(branch), { sha: nc.json.sha }); if (!up.ok) throw denied(up, token, 'Could not update the branch', 'Contents');
     return { removed: paths.length, owner, repo, slug };
   }
-  const api = { publish, remove, parseUrl, tokenKind, slugOf, repoOk, WORKFLOW, b64, TOPIC };
+  const api = { publish, publishMany, siteFiles, EXTS, remove, parseUrl, tokenKind, slugOf, repoOk, WORKFLOW, b64, TOPIC };
   root.VXGitHub = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

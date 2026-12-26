@@ -2,13 +2,17 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.18] — current
+## [4.9.19] — current
 
-The app and the website are both 4.9.18.
+The app and the website are both 4.9.19.
 
 ### Added
 - **Publish a bundle**: right-click a bundle ▸ *Publish bundle…* (or *Publish* in My Bundles). The window asks for the **bundle name**, a **Markdown description** (with Preview), a **bundle icon** (file upload, resized to 128×128) and the **version**. Published bundles appear in *More bundles ▸ Popular* for everyone on your server.
 - **Bundle icon**: the green block + blue-grey grid picture is the default icon. Published (packaged) bundles show it **with the arrow badge**; bundles that are not packaged show the **same picture without the arrow**. A custom icon replaces both.
+- **Publish without your server running**: when your server is on this computer (127.0.0.1 / localhost), **Cloud ▸ Publish** now offers *Publish to GitHub Pages* (or *Set up GitHub Pages*) instead of a link that only works on your computer. The link you get is on the Vextra website: `…/VExtraStudio/play/?src=<your GitHub Pages address>` – it works for everyone, any time, with no Vextra server and no sign-in. "This computer only" is still there.
+- **Play any published page on the website**: `play/?src=https://…` opens a game or site hosted anywhere (GitHub Pages, your own website) inside the Vextra website. The website reads `manifest.json` (or `vextra.json`) next to it for the title, Markdown description, tags, version and last-updated, and `games.json` for "More from this creator". Likes and follows need a server, so they are hidden there; a "Hosted on …, not by Vextra" notice is shown. Explore cards for GitHub games open this page, and Explore has an **Open a published link** box.
+- **Publish a site/game to GitHub Pages** (button renamed from *Publish a game…*): a popup lists every open game and your website project folder with checkboxes (pick several), each with title, address name, and optional description, tags and version. Websites are uploaded as a whole folder (only web file types; skipped files are listed). It works from the Integrations tab, needs no Vextra account, and the result shows the website link plus the direct page.
+- GitHub publishing now writes `manifest.json` (same details as `vextra.json`; a site that has its own `manifest.json` keeps it).
 - **Play page on the website**: published games and sites now open on the website itself (`play/?u=<user>&s=<name>`) in a frame, with **share**, **like / dislike**, **follow** the creator, the **Markdown description**, **last updated**, **version**, **tags** (click one to filter Explore), play count and **More from this creator**. Explore cards link to it.
 - **`manifest.json`**: every game or site published to the server now gets a `manifest.json` next to `index.html` (format `vextra-manifest`: title, author, kind, description, tags, version, updated). The play page and Explore read the same details. A site that already has its own `manifest.json` (for example a web-app manifest) keeps it.
 - **Publish form** (website and GitHub Pages) now has **Description (Markdown)**, **Tags** and **Version**.
@@ -16,6 +20,7 @@ The app and the website are both 4.9.18.
 - **Smart instruments**: if an imported track's instrument is not in the list, one is made from its name (plucked, bowed, brass, voice, pads and more) and kept on the track; the track strip shows a **Sound** box to describe it again.
 
 ### Fixed
+- **Publish to GitHub Pages** said “Open a game first” when started from the Integrations tab (the active tab there is not a game). It now publishes the game you used last, and the message explains that websites are published with Cloud ▸ Publish.
 - **Music import** put *Grand piano* on every track. Instruments are now matched from the file: General-MIDI program numbers, MusicXML part / instrument / MIDI program, ABC `%%MIDI program` and voice names, and percussion. Unknown ones become smart instruments, and the import message says which.
 
 ### Changed

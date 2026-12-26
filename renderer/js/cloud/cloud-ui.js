@@ -111,7 +111,22 @@
   const metaFields = (withDesc = true) => [].concat(withDesc ? [{ key: 'description', label: 'Description (Markdown)', type: 'textarea', rows: 5, value: '', placeholder: 'What is it? How do you play? Supports **bold**, lists, links, ==highlight==, footnotes and more.' }] : [], [{ key: 'tags', label: 'Tags (optional)', value: '', hint: 'Separate with commas, up to 8 – for example: platformer, puzzle' }, { key: 'version', label: 'Version', value: '1.0.0', hint: 'Shown on the play page, like 1.0.0' }]);
   const metaOut = (v) => ({ description: String(v.description || '').slice(0, 8000), tags: String(v.tags || '').split(/[,#\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean).slice(0, 8), version: String(v.version || '').trim().slice(0, 20) });
   U.publish = async function () {
-    const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
+    const C = VX.cloud;
+    /* a server on this computer (127.0.0.1 / localhost) can only be opened from this computer – offer the public route instead: the person's GitHub Pages, shown on the Vextra website */
+    if (C.isLocal()) {
+      const ready = !!((await window.native.secret.get('githubToken').catch(() => '')) && VX.app.settings.githubRepo);
+      const pick = await new Promise((resolve) => {
+        let done = false; const fin = (v) => { if (!done) { done = true; resolve(v); } };
+        const b = (label, v, primary) => h('button', { class: 'btn' + (primary ? ' primary' : ''), onclick: () => { fin(v); m.close(); } }, label);
+        const m = VX.ui.modal({ title: 'Publish', size: 'small', onClose: () => fin(null), body: h('div', { style: 'display:flex;flex-direction:column;gap:8px' },
+          h('p', { style: 'margin:0' }, 'Your server runs on this computer, so a link to it (127.0.0.1) only works here and only while the app is open.'),
+          h('p', { style: 'margin:0' }, ready ? 'Publish to your GitHub Pages instead: anyone can open it on the Vextra website at any time, even when your computer is off.' : 'To let anyone open it, set up GitHub Pages once (free). Then it also shows on the Vextra website, even when your computer is off.')),
+          actions: [b('Cancel', null), b('This computer only', 'local'), ready ? b('Publish to GitHub Pages', 'github', true) : b('Set up GitHub Pages', 'setup', true)] });
+      });
+      if (!pick) return; if (pick === 'github') return U.publishGitHub();
+      if (pick === 'setup') { VX.integrations && VX.integrations.open && VX.integrations.open(); return; }
+    }
+    if (!C.user) { U.authDialog('login'); return; }
     const t = VX.tabs.active(); const isGame = t && t.kind === 'game' && t.ctl;
     if (!isGame && !S.root) return VX.ui.toast('Open a project folder (or a game) to publish', 'warn');
     const title0 = isGame ? t.ctl.project.settings.title : VX.path.base(S.root); const slug0 = (isGame ? t.ctl.project.settings.title : VX.path.base(S.root)).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-site';
@@ -188,24 +203,61 @@
 
   /* ---------- publish to the user's own GitHub (storage + hosting on GitHub Pages) ---------- */
   U.publishGitHub = async function () {
-    const C = VX.cloud; if (!C.user) { U.authDialog('login'); return; }
-    const t = VX.tabs.active(); if (!(t && t.kind === 'game' && t.ctl)) return VX.ui.toast('Open a game first – this publishes games.', 'warn');
-    const proj = t.ctl.project, saved = (await window.native.secret.get('githubToken').catch(() => '')) || '', repoSaved = VX.app.settings.githubRepo || '';
+    const C = VX.cloud; /* no Vextra account or running server needed: the page lives on the person's own GitHub Pages and the website reads it from there */
+    const saved = (await window.native.secret.get('githubToken').catch(() => '')) || '', repoSaved = VX.app.settings.githubRepo || '';
     if (!saved || !repoSaved) { VX.ui.toast('Set up GitHub Pages in the Integrations tab first.', 'warn'); VX.integrations && VX.integrations.open && VX.integrations.open(); return; }
-    const v = await VX.ui.form({ title: 'Publish to GitHub Pages', submit: 'Publish', intro: 'Your game is saved in the public repository “' + repoSaved + '” on YOUR GitHub account (set up in Integrations) and played from GitHub Pages. GitHub stores and hosts it, and it appears in Explore.',
-      fields: [{ key: 'title', label: 'Title', value: proj.settings.title || 'My game', required: true }, { key: 'slug', label: 'Address name', value: VXGitHub.slugOf(proj.settings.title), required: true }, { key: 'description', label: 'Description (Markdown, optional)', type: 'textarea', rows: 4, value: '' }].concat(metaFields(false)) });
-    if (!v) return; v.token = saved; v.repo = repoSaved;
+    /* what can be published: every open game, plus the project folder as a website */
+    const cur = VX.tabs.lastGame(), choices = [];
+    for (const t of VX.tabs.list()) if (t.kind === 'game' && t.ctl) choices.push({ key: 'game:' + t.id, kind: 'game', tab: t, title: t.ctl.project.settings.title || 'My game', on: !!cur && cur.id === t.id });
+    if (S.root) choices.push({ key: 'site', kind: 'site', title: VX.path.base(S.root), on: !choices.length });
+    if (!choices.length) return VX.ui.toast('Nothing to publish yet – open a game, or open a website project folder.', 'warn');
+    const rows = choices.map((c) => {
+      c.box = h('input', { type: 'checkbox', checked: c.on, 'aria-label': 'Publish ' + c.title });
+      c.titleIn = h('input', { type: 'text', value: c.title, 'aria-label': 'Title' }); c.slugIn = h('input', { type: 'text', value: VXGitHub.slugOf(c.title), spellcheck: 'false', 'aria-label': 'Address name' });
+      c.descIn = h('textarea', { rows: 3, placeholder: 'Description (Markdown, optional)' }); c.tagsIn = h('input', { type: 'text', placeholder: 'Tags: puzzle, fun' }); c.verIn = h('input', { type: 'text', value: '1.0.0', 'aria-label': 'Version' });
+      const body = h('div', { class: 'gh-fields' }, h('label', {}, 'Title', c.titleIn), h('label', {}, 'Address name', c.slugIn), h('details', {}, h('summary', {}, 'Description, tags and version'), c.descIn, h('div', { style: 'display:flex;gap:6px;margin-top:6px' }, c.tagsIn, c.verIn)));
+      const sync = () => { body.style.display = c.box.checked ? '' : 'none'; }; c.box.onchange = sync; sync();
+      return h('div', { class: 'gh-row', style: 'border:1px solid var(--border);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px' },
+        h('label', { style: 'display:flex;gap:8px;align-items:center;font-weight:600;cursor:pointer' }, c.box, h('span', {}, (c.kind === 'site' ? '🌐 ' : '🎮 ') + c.title), h('span', { style: 'font-weight:400;opacity:.6;font-size:12px' }, c.kind === 'site' ? 'Website · project folder' : 'Game')), body);
+    });
+    const all = h('button', { class: 'btn sm', type: 'button', onclick: () => { const on = choices.some((c) => !c.box.checked); choices.forEach((c) => { c.box.checked = on; c.box.onchange(); }); all.textContent = on ? 'Select none' : 'Select all'; } }, choices.every((c) => c.on) ? 'Select none' : 'Select all');
+    const picked = await new Promise((resolve) => {
+      let done = false; const fin = (v) => { if (!done) { done = true; resolve(v); } };
+      const body = h('div', { style: 'display:flex;flex-direction:column;gap:8px;min-width:0' }, h('p', { style: 'margin:0' }, 'Choose what to publish to the public repository “' + repoSaved + '” on your GitHub account. You can pick several. They go live on GitHub Pages and show up in Explore.'), all, ...rows,
+        h('p', { class: 'as-hint', style: 'margin:0' }, 'Websites: use relative links (images/a.png, not /images/a.png), because each one lives in its own folder. Only web file types are uploaded; anything else is skipped and listed.'));
+      const m = VX.ui.modal({ title: 'Publish a site/game to GitHub Pages', size: 'medium', body, onClose: () => fin(null), actions: [h('button', { class: 'btn', onclick: () => { fin(null); m.close(); } }, 'Cancel'), h('button', { class: 'btn primary', onclick: () => {
+        const sel = choices.filter((c) => c.box.checked); if (!sel.length) return VX.ui.toast('Tick at least one game or site.', 'warn');
+        const slugs = sel.map((c) => VXGitHub.slugOf(c.slugIn.value)); if (new Set(slugs).size !== slugs.length) return VX.ui.toast('Two items have the same address name – change one.', 'warn');
+        if (sel.some((c) => !c.titleIn.value.trim())) return VX.ui.toast('Every item needs a title.', 'warn');
+        sel.forEach((c, k) => { c.slug = slugs[k]; }); fin(sel); m.close(); } }, 'Publish')] });
+    });
+    if (!picked) return;
     const log = h('ul', { style: 'margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px' }), m = VX.ui.modal({ title: 'Publishing to GitHub', size: 'small', body: log, actions: [] });
     const say = (t2) => { log.append(h('li', {}, t2)); };
     try {
-      const shared = VX.hostUI && VX.hostUI.ensureShared ? await VX.hostUI.ensureShared() : null;
-      say('Exporting the game…'); const html = await VX.gameExport.toHTML(proj, { cloudUrl: shared && shared.on ? shared.url : C.base() });
+      const shared = VX.hostUI && VX.hostUI.ensureShared ? await VX.hostUI.ensureShared() : null; const items = [], skipped = [];
+      for (const c of picked) {
+        const meta = metaOut({ description: c.descIn.value, tags: c.tagsIn.value, version: c.verIn.value }), base = { slug: c.slug, title: c.titleIn.value.trim(), description: meta.description, tags: meta.tags, pubVersion: meta.version, kind: c.kind, c };
+        if (c.kind === 'game') { say('Exporting “' + base.title + '”…'); items.push(Object.assign(base, { html: await VX.gameExport.toHTML(c.tab.ctl.project, { cloudUrl: shared && shared.on ? shared.url : C.base() }) })); }
+        else { say('Reading the files of “' + base.title + '”…'); const t = VX.tabs.active(); if (t && t.dirty) await VX.tabs.saveAll(); const sf = VXGitHub.siteFiles(await C.collect(S.root)); if (!sf.files['index.html']) throw new Error('“' + base.title + '” has no index.html in the project folder.'); skipped.push(...sf.skipped.map((x) => x.path + ' – ' + x.why)); items.push(Object.assign(base, { files: sf.files })); }
+      }
       const buildScript = await (await fetch('js/cloud/ghbuild.js')).text();
-      const r = await VXGitHub.publish({ token: v.token, repo: v.repo, slug: v.slug, title: v.title, description: v.description, html, vextraUser: C.user.username, version: VX.app.settings.version || '' }, { fetch: (u, o) => fetch(u, o), onStep: say, buildScript });
-      say('Adding it to Explore…'); let last = null;
-      for (let i = 0; i < 6; i++) { try { last = await C.request('PUT', '/api/publish/' + encodeURIComponent(r.slug), { external: r.url, kind: 'game', title: v.title, gameId: proj.settings.id, meta: metaOut(v) }); break; } catch (e) { last = e; if (!/does not say it belongs/.test(String(e.message))) break; await new Promise((res) => setTimeout(res, 8000)); } }
-      m.close(); if (last instanceof Error) throw last;
-      VX.ui.modal({ title: '🎉 Published on GitHub', size: 'small', body: h('div', {}, h('p', {}, 'Your game is live and listed in Explore:'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: r.url }), h('button', { class: 'btn', onclick: () => copy(r.url) }, 'Copy')), h('p', { style: 'color:var(--muted);font-size:12px' }, 'It is stored in github.com/' + r.owner + '/' + r.repo + ' – publish again to update it, or delete the folder games/' + r.slug + ' there to remove it.')), actions: [h('button', { class: 'btn primary', onclick: () => openUrl(r.url) }, 'Open')] });
+      const r = await VXGitHub.publishMany({ token: saved, repo: repoSaved, items, vextraUser: C.user ? C.user.username : '', version: VX.app.settings.version || '' }, { fetch: (u, o) => fetch(u, o), onStep: say, buildScript });
+      const failed = [], online = !!C.user && C.status === 'online'; if (online) say('Adding ' + (r.results.length > 1 ? 'them' : 'it') + ' to your server’s Explore list…');
+      for (const res of online ? r.results : []) {
+        const it = items.find((x) => x.slug === res.slug), c = it.c, meta = metaOut({ description: c.descIn.value, tags: c.tagsIn.value, version: c.verIn.value }); let last = null;
+        for (let i = 0; i < 6; i++) { try { last = await C.request('PUT', '/api/publish/' + encodeURIComponent(res.slug), { external: res.url, kind: res.kind, title: it.title, gameId: c.kind === 'game' ? c.tab.ctl.project.settings.id : undefined, meta }); break; } catch (e) { last = e; if (!/does not say it belongs/.test(String(e.message))) break; await new Promise((rs) => setTimeout(rs, 8000)); } }
+        if (last instanceof Error) failed.push(res.slug + ': ' + last.message);
+      }
+      m.close();
+      const web = (u) => SITE + 'play/?src=' + encodeURIComponent(u);
+      const list = h('div', {}, ...r.results.map((res) => h('div', { style: 'margin-bottom:10px' }, h('div', { style: 'font-weight:600' }, (res.kind === 'site' ? '🌐 ' : '🎮 ') + res.meta.title),
+        h('div', { class: 'as-hint' }, 'Link to share (Vextra website)'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: web(res.url) }), h('button', { class: 'btn', onclick: () => copy(web(res.url)) }, 'Copy'), h('button', { class: 'btn', onclick: () => openUrl(web(res.url)) }, 'Open')),
+        h('div', { class: 'as-hint' }, 'Direct page'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: res.url }), h('button', { class: 'btn', onclick: () => copy(res.url) }, 'Copy')))));
+      VX.ui.modal({ title: '🎉 Published on GitHub', size: 'small', body: h('div', {}, h('p', {}, r.results.length > 1 ? 'Everything is live on GitHub Pages and works without your computer running:' : 'It is live on GitHub Pages and works without your computer running:'), list,
+        failed.length ? h('p', { style: 'color:var(--warn,#c80);font-size:12px' }, 'Live, but not added to Explore: ' + failed.join(' · ')) : null,
+        skipped.length ? h('details', {}, h('summary', {}, skipped.length + ' file(s) were not uploaded'), h('div', { style: 'font-size:12px;opacity:.8;max-height:140px;overflow:auto' }, skipped.slice(0, 80).join('\n'))) : null,
+        h('p', { style: 'color:var(--muted);font-size:12px' }, 'It is stored in github.com/' + r.owner + '/' + r.repo + ' – publish again to update it, or delete its folder under games/ there to remove it.')) });
     } catch (e) { m.close(); err(e); }
   };
 

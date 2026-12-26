@@ -175,7 +175,7 @@
     return cache;
   };
   var card = function (x, me) {
-    var onSite = x.source !== 'github' && serverUsable() && x.slug, u = onSite ? playHref(x) : (/^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#'), mine = me && x.user === me;
+    var ext = x.source === 'github' && /^https:\/\//i.test(x.url || ''), onSite = ext || (x.source !== 'github' && serverUsable() && x.slug), u = ext ? BASE + 'play/?src=' + encodeURIComponent(x.url) : onSite ? playHref(x) : (/^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#'), mine = me && x.user === me;
     return '<a class="card item" href="' + esc(u) + '"' + (onSite ? '' : ' target="_blank" rel="noopener noreferrer"') + '><div class="thumb ' + (x.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (x.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.displayName || x.user) + (mine ? ' <span class="tag you">You</span>' : '') + '</p><p class="meta">' + (x.kind === 'game' ? 'Game' : 'Website') + (x.source === 'github' ? ' · hosted on GitHub' : '') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + (x.likes ? ' · 👍 ' + x.likes : '') + (x.plays ? ' · ' + x.plays + ' plays' : '') + '</p>' + ((x.tags || []).length ? '<p class="meta">' + x.tags.slice(0, 4).map(function (g) { return '#' + esc(g); }).join(' ') + '</p>' : '') + '</div></a>';
   };
   W.explore = function (box, opt) {
@@ -195,7 +195,8 @@
           var cs = (j.creators || []).filter(function (c) { return !q || (c.user + ' ' + c.displayName).toLowerCase().indexOf(q) >= 0; });
           body = '<div class="grid">' + (cs.map(function (c) { return '<button class="card person" data-user="' + esc(c.user) + '"><div class="avatar" aria-hidden="true" data-pic="' + (c.avatar ? '1' : '') + '" data-u="' + esc(c.user) + '">' + esc((c.displayName || c.user).charAt(0).toUpperCase()) + '</div><div><h3>' + esc(c.displayName) + (c.user === me ? ' <span class="tag you">You</span>' : '') + '</h3><p>@' + esc(c.user) + ' · ' + c.items + ' creation' + (c.items === 1 ? '' : 's') + '</p></div></button>'; }).join('') || '<div class="card"><p>No creators yet.</p></div>') + '</div><p class="sub" style="margin-top:12px">People appear here once they have published something.</p>';
         } else body = '<div class="grid">' + (list.map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>' + (kind === 'mine' ? 'You have not published anything yet. Open the Studio and use Cloud ▸ Publish.' : 'Nothing found.') + '</p></div>') + '</div>';
-        box.innerHTML = note + head + body;
+        box.innerHTML = note + head + body + '<form class="card" id="openlink" style="margin-top:18px"><h3>Open a published link</h3><p class="sub">Paste the address of a game or site hosted anywhere (for example on GitHub Pages) to play it here.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="url" id="olurl" placeholder="https://you.github.io/vextra-games/my-game/" aria-label="Address of a published game or site" style="flex:1;min-width:220px" required><button class="btn primary" type="submit">Open</button></div></form>';
+        var olf = box.querySelector('#openlink'); if (olf) olf.onsubmit = function (e) { e.preventDefault(); var v = box.querySelector('#olurl').value.trim(); if (/^https:\/\//i.test(v)) location.href = BASE + 'play/?src=' + encodeURIComponent(v); else box.querySelector('#olurl').setCustomValidity('Use an https:// address'); };
         box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
         box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
         box.querySelectorAll('.avatar[data-pic="1"]').forEach(function (d) { loadAvatar(d, d.getAttribute('data-u'), '1'); });
@@ -265,52 +266,75 @@
   var safeFrame = function (u) { return /^https:\/\//i.test(u || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(u || ''); };
   var playHref = function (x) { return BASE + 'play/?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug); };
   var tagLink = function (tg) { return '<a class="tag" href="' + esc(BASE + 'explore/?tag=' + encodeURIComponent(tg)) + '">#' + esc(tg) + '</a>'; };
+  /* a page that is not on a Vextra server: its own manifest.json (or the vextra.json GitHub publishing writes) tells the story. Everything read from it is untrusted: trimmed, pattern-checked, escaped later. */
+  var loadExternal = function (src) {
+    var u; try { u = new URL(src); } catch (e) { return Promise.reject({ status: 400 }); }
+    if (u.protocol !== 'https:' || u.username || u.password || u.origin === location.origin) return Promise.reject({ status: 400 }); /* never this website's own origin: a frame there could read the sign-in */
+    var base = u.origin + u.pathname.replace(/[^/]*$/, ''), parent = base.replace(/[^/]+\/$/, ''), segs = base.replace(u.origin, '').split('/').filter(Boolean), host = u.hostname;
+    var ghOwner = /^([a-z0-9-]+)\.github\.io$/i.exec(host), when = function (v) { var t = typeof v === 'number' ? v : Date.parse(String(v || '')); return isFinite(t) && t > 0 ? t : 0; };
+    return getJSON(base + 'manifest.json', 6000).then(function (m) { if (!m || m.format !== 'vextra-manifest') throw new Error('not ours'); return m; })
+      .catch(function () { return getJSON(base + 'vextra.json', 6000); }).catch(function () { return {}; }).then(function (m) {
+        m = m && typeof m === 'object' ? m : {};
+        var by = String(m.vextraUser || m.author || (ghOwner ? ghOwner[1] : host)).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || host;
+        var tags = (Array.isArray(m.tags) ? m.tags : []).map(function (t) { return String(t).toLowerCase(); }).filter(function (t) { return /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(t); }).slice(0, 8);
+        var x = { external: true, source: ghOwner ? 'github' : 'web', url: u.href, host: host, user: by.toLowerCase(), slug: segs[segs.length - 1] || host, kind: m.kind === 'site' ? 'site' : 'game', title: String(m.title || segs[segs.length - 1] || host).slice(0, 80), description: String(m.description || '').slice(0, 8000), tags: tags,
+          version: /^[0-9A-Za-z.+-]{1,20}$/.test(String(m.version || '')) ? String(m.version) : '', updated: when(m.updated) || when(m.created), creator: { displayName: by }, more: [] };
+        if (!segs.length) return x;
+        /* the catalogue next to it (GitHub publishing writes games.json) gives "More from this creator" without any server */
+        return getJSON(parent + 'games.json', 6000).then(function (j) {
+          x.more = (Array.isArray(j.games) ? j.games : []).filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')) && g.slug !== segs[segs.length - 1]; }).slice(0, 12).map(function (g) { return { title: String(g.title || g.slug).slice(0, 80), kind: g.kind === 'site' ? 'site' : 'game', src: parent + g.slug + '/' }; });
+          return x;
+        }).catch(function () { return x; });
+      });
+  };
   W.play = function (box) {
-    var q = new URLSearchParams(location.search), user = (q.get('u') || '').toLowerCase(), slug = (q.get('s') || '').toLowerCase();
+    var q = new URLSearchParams(location.search), user = (q.get('u') || '').toLowerCase(), slug = (q.get('s') || '').toLowerCase(), src = q.get('src') || '';
     var msg = function (title, text) { box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><p><a class="btn primary" href="' + esc(BASE + 'explore/') + '">Explore games</a></p></div>'; };
+    if (src) { box.innerHTML = '<p class="sub">Loading…</p>'; return loadExternal(src).then(draw, function () { msg('Cannot open that link', 'Use the full https:// address of a published game or site.'); }); }
     if (!/^[a-z0-9_.-]{1,40}$/.test(user) || !/^[a-z0-9][a-z0-9._-]{0,48}$/.test(slug)) return msg('Pick something to play', 'Open a game from Explore.');
     if (!serverUsable()) return msg('Not connected', 'This website is not connected to a Vextra server, so the game page cannot be loaded.');
     box.innerHTML = '<p class="sub">Loading…</p>';
-    api('GET', '/api/play/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug)).then(function (x) {
-      document.title = (x.title || slug) + ' – Vextra Studio';
-      var c = x.creator || {}, me = x.me, mine = !!me && me === x.user, reaction = x.mine || 0, likes = x.likes || 0, dislikes = x.dislikes || 0, following = !!c.following, followers = c.followers || 0;
+    api('GET', '/api/play/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug)).then(draw).catch(function (e) { if (e && e.status === 404) msg('Not found', 'This game was unpublished or the link is wrong.'); else msg('Could not load', 'The game page could not be loaded. Check your connection and try again.'); });
+    function draw(x) {
+      document.title = (x.title || x.slug) + ' – Vextra Studio';
+      var ex = !!x.external, c = x.creator || {}, me = x.me, mine = !ex && !!me && me === x.user, reaction = x.mine || 0, likes = x.likes || 0, dislikes = x.dislikes || 0, following = !!c.following, followers = c.followers || 0;
       var frameOk = safeFrame(x.url);
       box.innerHTML =
         '<div class="play-grid"><div class="play-main">' +
         '<div class="play-frame" id="pf">' + (frameOk ? '<iframe id="pframe" title="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen; gamepad; autoplay; clipboard-write; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-modals allow-downloads allow-orientation-lock allow-presentation"></iframe>' : '<div class="card"><p>This ' + esc(x.kind) + ' cannot be shown inside this page.</p></div>') + '</div>' +
         '<div class="play-bar"><button class="btn" id="pfs">⛶ Fullscreen</button><a class="btn" id="pnew" target="_blank" rel="noopener noreferrer">Open in a new tab</a><span class="sp"></span>' +
-        '<button class="btn" id="plike" aria-pressed="false" title="Like"></button><button class="btn" id="pdis" aria-pressed="false" title="Dislike"></button>' +
+        (ex ? '' : '<button class="btn" id="plike" aria-pressed="false" title="Like"></button><button class="btn" id="pdis" aria-pressed="false" title="Dislike"></button>') +
         '<button class="btn" id="pcopy">🔗 Copy link</button><button class="btn" id="pshare" hidden>Share…</button></div>' +
         '<h1 class="play-title">' + esc(x.title || slug) + '</h1>' +
-        '<p class="play-meta">' + esc(x.kind === 'game' ? 'Game' : 'Website') + (x.version ? ' · v' + esc(x.version) : '') + ' · updated <time datetime="' + esc(new Date(x.updated).toISOString()) + '" title="' + esc(new Date(x.updated).toLocaleString()) + '">' + esc(ago(x.updated)) + '</time> · ' + (x.plays || 0) + ' play' + (x.plays === 1 ? '' : 's') + '</p>' +
+        '<p class="play-meta">' + esc(x.kind === 'game' ? 'Game' : 'Website') + (x.version ? ' · v' + esc(x.version) : '') + (x.updated ? ' · updated <time datetime="' + esc(new Date(x.updated).toISOString()) + '" title="' + esc(new Date(x.updated).toLocaleString()) + '">' + esc(ago(x.updated)) + '</time>' : '') + (ex ? ' · hosted on ' + esc(x.host) : ' · ' + (x.plays || 0) + ' play' + (x.plays === 1 ? '' : 's')) + '</p>' +
         ((x.tags || []).length ? '<p class="play-tags">' + x.tags.map(tagLink).join(' ') + '</p>' : '') +
         '<div class="play-desc">' + (x.description ? md(x.description) : '<p class="sub">The creator has not written a description yet.</p>') + '</div>' +
         '<p class="sub" id="pstatus" role="status"></p></div>' +
-        '<aside class="play-side"><div class="card play-creator"><div id="pav"></div><div><h3>' + esc(c.displayName || x.user) + '</h3><p class="sub">@' + esc(x.user) + ' · <span id="pfol">' + followers + '</span> follower' + (followers === 1 ? '' : 's') + '</p></div></div>' +
-        '<p>' + (mine ? '<span class="sub">This is your creation.</span>' : '<button class="btn primary" id="pfollow"></button>') + ' <a class="btn" href="' + esc(BASE + 'explore/?user=' + encodeURIComponent(x.user)) + '">All by ' + esc(c.displayName || x.user) + '</a></p>' +
+        '<aside class="play-side"><div class="card play-creator"><div id="pav"></div><div><h3>' + esc(c.displayName || x.user) + '</h3><p class="sub">' + (ex ? esc(x.host) : '@' + esc(x.user) + ' · <span id="pfol">' + followers + '</span> follower' + (followers === 1 ? '' : 's')) + '</p></div></div>' +
+        '<p>' + (ex ? '<span class="sub">Hosted by its creator, not by Vextra. Likes and follows need a Vextra server.</span>' : mine ? '<span class="sub">This is your creation.</span>' : '<button class="btn primary" id="pfollow"></button>') + (ex && x.source !== 'github' ? '' : ' <a class="btn" href="' + esc(BASE + 'explore/?user=' + encodeURIComponent(x.user)) + '">All by ' + esc(c.displayName || x.user) + '</a>') + '</p>' +
         '<h3 class="play-h">More from ' + esc(c.displayName || x.user) + '</h3><div class="play-more" id="pmore"></div></aside></div>';
       var $ = function (s) { return box.querySelector(s); }, st = function (t) { $('#pstatus').textContent = t || ''; };
       var fr = $('#pframe'); if (fr) fr.setAttribute('src', x.url); var nw = $('#pnew'); if (safeFrame(x.url)) nw.setAttribute('href', x.url); else nw.hidden = true;
       $('#pav').appendChild(avatarNode(x.user, c.avatar, c.displayName || x.user, 'lg'));
       var drawReact = function () {
-        var l = $('#plike'), d = $('#pdis'); l.textContent = '👍 ' + likes; d.textContent = '👎 ' + dislikes; l.setAttribute('aria-pressed', String(reaction > 0)); d.setAttribute('aria-pressed', String(reaction < 0)); l.classList.toggle('on', reaction > 0); d.classList.toggle('on', reaction < 0);
+        if (ex) return; var l = $('#plike'), d = $('#pdis'); l.textContent = '👍 ' + likes; d.textContent = '👎 ' + dislikes; l.setAttribute('aria-pressed', String(reaction > 0)); d.setAttribute('aria-pressed', String(reaction < 0)); l.classList.toggle('on', reaction > 0); d.classList.toggle('on', reaction < 0);
       };
-      var drawFollow = function () { var f = $('#pfollow'); if (f) { f.textContent = following ? 'Following ✓' : 'Follow'; f.setAttribute('aria-pressed', String(following)); } $('#pfol').textContent = followers; };
+      var drawFollow = function () { if (ex) return; var f = $('#pfollow'); if (f) { f.textContent = following ? 'Following ✓' : 'Follow'; f.setAttribute('aria-pressed', String(following)); } $('#pfol').textContent = followers; };
       var needLogin = function () { st(token() ? 'Could not do that – try again in a moment.' : 'Sign in from the Vextra Studio app (Cloud ▸ Open website) to like games and follow people.'); };
       var react = function (v) {
         var nv = reaction === v ? 0 : v; api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/react', { value: nv }).then(function (j) { reaction = j.mine || 0; likes = j.likes || 0; dislikes = j.dislikes || 0; drawReact(); st(''); }).catch(function (e) { if (e && e.status === 401) setToken(''); needLogin(); });
       };
-      $('#plike').onclick = function () { react(1); }; $('#pdis').onclick = function () { react(-1); };
+      if (!ex) { $('#plike').onclick = function () { react(1); }; $('#pdis').onclick = function () { react(-1); }; }
       var fb = $('#pfollow'); if (fb) fb.onclick = function () { api('POST', '/api/follow/' + encodeURIComponent(x.user), { on: !following }).then(function (j) { following = !!j.following; followers = j.followers || 0; drawFollow(); st(''); }).catch(function (e) { if (e && e.status === 401) setToken(''); needLogin(); }); };
       drawReact(); drawFollow();
-      var link = location.origin + location.pathname + '?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug);
+      var link = location.origin + location.pathname + (ex ? '?src=' + encodeURIComponent(x.url) : '?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug));
       $('#pcopy').onclick = function () { var done = function () { st('Link copied.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { st(link); }); else st(link); };
       if (navigator.share) { var sb = $('#pshare'); sb.hidden = false; sb.onclick = function () { navigator.share({ title: x.title, text: 'Play ' + x.title + ' on Vextra', url: link }).catch(function () {}); }; }
       $('#pfs').onclick = function () { var t = $('#pf'); if (t.requestFullscreen) t.requestFullscreen().catch(function () { st('Fullscreen is not available here.'); }); };
-      var more = $('#pmore'); more.innerHTML = (x.more || []).map(function (m) { return '<a class="card item" href="' + esc(playHref(m)) + '"><div class="thumb ' + (m.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (m.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(m.title || m.slug) + '</h3><p class="sub">' + (m.likes || 0) + ' likes · ' + (m.plays || 0) + ' plays</p></div></a>'; }).join('') || '<p class="sub">Nothing else yet.</p>';
+      var more = $('#pmore'); more.innerHTML = (x.more || []).map(function (m) { return '<a class="card item" href="' + esc(m.src ? BASE + 'play/?src=' + encodeURIComponent(m.src) : playHref(m)) + '"><div class="thumb ' + (m.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (m.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(m.title || m.slug) + '</h3><p class="sub">' + (m.src ? (m.kind === 'game' ? 'Game' : 'Website') : (m.likes || 0) + ' likes · ' + (m.plays || 0) + ' plays') + '</p></div></a>'; }).join('') || '<p class="sub">Nothing else yet.</p>';
       /* count this visit once (the server also limits repeats) */
-      api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/view').catch(function () {});
-    }).catch(function (e) { if (e && e.status === 404) msg('Not found', 'This game was unpublished or the link is wrong.'); else msg('Could not load', 'The game page could not be loaded. Check your connection and try again.'); });
+      if (!x.external) api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/view').catch(function () {});
+    }
   };
 
   /* account page: your profile as the app has it (read-only here). Accounts are created and edited in the app; names are unique across Vextra. */

@@ -344,3 +344,6 @@ input[type=checkbox], input[type=radio] { flex: 0 0 auto; width: 18px; height: 1
 .ig-filter { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: inherit; cursor: pointer; font-size: 13px; }
 .ig-filter.on { background: var(--accent, #5b8cff); border-color: transparent; color: #fff; }
 .ig-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* Publish a site/game to GitHub Pages popup */
+.gh-fields { display: flex; flex-direction: column; gap: 6px; } .gh-fields label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
+.gh-fields input[type=text], .gh-fields textarea { width: 100%; min-width: 0; box-sizing: border-box; } .gh-fields details summary { cursor: pointer; font-size: 12px; color: var(--muted); margin: 2px 0 6px; }

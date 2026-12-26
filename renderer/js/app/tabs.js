@@ -95,6 +95,8 @@
   T.list = () => S.tabs;
   T.get = byId;
   T.active = () => byId(S.active);
+  /** the game tab the person used last (an Integrations or Settings tab is not a game, but its buttons still mean “my game”) */
+  T.lastGame = () => { const a = byId(S.active); if (a && a.kind === 'game' && a.ctl) return a; const l = byId(T.lastGameId); if (l && l.kind === 'game' && l.ctl) return l; return S.tabs.filter((x) => x.kind === 'game' && x.ctl).pop() || null; };
   T.markDirty = (t) => { if (!t.dirty) { t.dirty = true; renderTabs(); } VX.emit('editorChange', t); queueAuto(t); };
 
   /** Open or focus a tab. spec: {path} | {kind:'page', key, title, icon, render} | {kind:'code', title, text, lang} */
@@ -114,7 +116,7 @@
   };
   T.activate = function (id) {
     const t = byId(id); if (!t) return;
-    S.active = id; T.kinds[t.kind].show(t); renderTabs(); renderToolbar(); VX.emit('tabChange', t); VXHost.emit('tabChange', t);
+    S.active = id; if (t.kind === 'game' && t.ctl) T.lastGameId = id; T.kinds[t.kind].show(t); renderTabs(); renderToolbar(); VX.emit('tabChange', t); VXHost.emit('tabChange', t);
     $('#statusbar') && VX.emit('status');
     VX.dnd.prune();
   };

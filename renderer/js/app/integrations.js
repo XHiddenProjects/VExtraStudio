@@ -225,10 +225,10 @@
   /** GitHub Pages: publish games to the user's own GitHub. The token stays in the OS keychain (desktop) – the button to publish only exists once this is set up */
   async function githubCard() {
     const ready = async () => !!((await window.native.secret.get('githubToken').catch(() => '')) && VX.app.settings.githubRepo);
-    const chipEl = chip('Not set up'), pubBtn = btn('Publish a game…', () => VX.cloudUI && VX.cloudUI.publishGitHub(), { primary: true, disabled: true, title: 'Publish the open game to your GitHub Pages' });
+    const chipEl = chip('Not set up'), pubBtn = btn('Publish a site/game…', () => VX.cloudUI && VX.cloudUI.publishGitHub(), { primary: true, disabled: true, title: 'Choose games and websites to publish to your GitHub Pages' });
     const setBtn = btn('Set up', () => setupGitHub(refresh)); const rm = btn('Remove', async () => { await window.native.secret.set('githubToken', '').catch(() => {}); VX.app.set('githubRepo', ''); VX.ui.toast('GitHub Pages removed from this computer.', 'ok'); refresh(); });
     async function refresh() { const on = await ready(); chipEl.textContent = on ? 'Ready' : 'Not set up'; chipEl.className = 'ig-chip ' + (on ? 'ok' : ''); setBtn.textContent = on ? 'Edit' : 'Set up'; pubBtn.disabled = !on; rm.hidden = !on; pubBtn.hidden = !on; }
-    const c = card('github', 'Publish your games to your own GitHub account and play them from GitHub Pages (free, public).', chipEl, row(pubBtn, setBtn, rm, btn('GitHub Pages', () => ext('https://pages.github.com/')))); refresh(); return c;
+    const c = card('github', 'Publish your games and websites to your own GitHub account and share them from GitHub Pages and the Vextra website (free, public – no server needed).', chipEl, row(pubBtn, setBtn, rm, btn('GitHub Pages', () => ext('https://pages.github.com/')))); refresh(); return c;
   }
   function setupGitHub(done) {
     const tok = h('input', { type: 'password', placeholder: 'ghp_… or github_pat_…', autocomplete: 'off', spellcheck: 'false', style: 'width:100%;min-width:0' }), repo = h('input', { type: 'text', value: VX.app.settings.githubRepo || 'vextra-games', spellcheck: 'false', style: 'width:100%;min-width:0' });
