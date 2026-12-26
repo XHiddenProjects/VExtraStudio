@@ -23,7 +23,7 @@ The app and the website are both 4.9.18.
 - Deleting an account also deletes its published bundles, likes, play counts and follows.
 
 ### Security
-- Fixed the three CodeQL alerts (*DOM text reinterpreted as HTML* in the bundle description preview and the AI chat, and the related exception-text alert). Markdown shown from descriptions and AI replies is now built as DOM nodes through an allow-list (`VX.markdown.node`) instead of assigning HTML strings to `innerHTML`.
+- Fixed the CodeQL alerts (*DOM text / exception text reinterpreted as HTML* in the bundle description preview, the AI chat and the Markdown renderer). Markdown shown from descriptions and AI replies is now built as DOM nodes through an allow-list (`VX.markdown.node`) instead of assigning HTML strings to `innerHTML`.
 
 ### Removed
 - The `examples/` folder (Night Shift files) is gone from the repository. Night Shift is still in the editor's *Examples*.

@@ -95,28 +95,35 @@
   const OK_TAGS = new Set('p h1 h2 h3 h4 h5 h6 ul ol li a strong b em i s code pre blockquote hr br table thead tbody tr th td img figure video track input mark sub sup dl dt dd section span div button'.split(' '));
   const OK_ATTR = new Set('class id href src alt title data-doc data-fn data-lang type checked disabled controls loop muted playsinline preload aria-label kind srclang label target rel'.split(' '));
   const okUrl = (u) => { u = String(u).trim(); return /^(https?:|mailto:|#)/i.test(u) || /^data:image\/(png|jpe?g|gif|webp);/i.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u); }; /* web, mail, in-page or relative links only */
-  function clean(src, into) {
-    for (const n of Array.from(src.childNodes)) {
-      if (n.nodeType === 3) { into.appendChild(document.createTextNode(n.nodeValue)); continue; }
-      if (n.nodeType !== 1) continue;
-      const tag = n.tagName.toLowerCase(); if (!OK_TAGS.has(tag)) { clean(n, into); continue; } /* unknown element: keep its text, drop the element */
-      const el = document.createElement(tag);
-      for (const a of Array.from(n.attributes)) {
-        const k = a.name.toLowerCase(), v = a.value;
-        if (k === 'style') { if (/^--lnw:\d{1,3}ch$/.test(v.trim())) el.setAttribute('style', v.trim()); continue; }
-        if (!OK_ATTR.has(k)) continue;
-        if ((k === 'href' || k === 'src') && !okUrl(v)) continue;
-        el.setAttribute(k, v);
-      }
-      if (tag === 'a' && el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
-      if (tag === 'input') { el.setAttribute('type', 'checkbox'); el.setAttribute('disabled', ''); }
-      clean(n, el); into.appendChild(el);
-    }
-    return into;
-  }
+  const VOID = new Set(['hr', 'br', 'img', 'input', 'track']);
+  const unent = (t) => t.replace(/&(amp|lt|gt|quot|#39);/g, (m, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
+  /* A tiny reader for the tags render() writes (well-formed, text already escaped). Nodes are created one by one; no HTML string is ever handed to the browser's parser. */
   function node(md, opts) {
-    const doc = new DOMParser().parseFromString('<!doctype html><body>' + render(md, opts), 'text/html');
-    return clean(doc.body, document.createDocumentFragment());
+    const html = render(md, opts), root = document.createDocumentFragment(), stack = [{ tag: '', el: root }];
+    const top = () => { for (let k = stack.length - 1; k >= 0; k--) if (stack[k].el) return stack[k].el; return root; };
+    const re = /<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z][a-z0-9-]*(?:="[^"]*")?)*)\s*\/?>|[^<]+|</g; let m;
+    while ((m = re.exec(html))) {
+      if (!m[2]) { top().appendChild(document.createTextNode(unent(m[0]))); continue; }
+      const tag = m[2].toLowerCase();
+      if (m[1]) { for (let k = stack.length - 1; k > 0; k--) if (stack[k].tag === tag) { stack.length = k; break; } continue; }
+      let el = null;
+      if (OK_TAGS.has(tag)) {
+        el = document.createElement(tag);
+        const ar = /([a-z][a-z0-9-]*)(?:="([^"]*)")?/g; let am;
+        while ((am = ar.exec(m[3]))) {
+          const k = am[1].toLowerCase(), v = unent(am[2] || '');
+          if (k === 'style') { if (/^--lnw:\d{1,3}ch$/.test(v.trim())) el.setAttribute('style', v.trim()); continue; }
+          if (!OK_ATTR.has(k)) continue;
+          if ((k === 'href' || k === 'src') && !okUrl(v)) continue;
+          el.setAttribute(k, v);
+        }
+        if (tag === 'a' && el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+        if (tag === 'input') { el.setAttribute('type', 'checkbox'); el.setAttribute('disabled', ''); }
+        top().appendChild(el);
+      }
+      if (!VOID.has(tag)) stack.push({ tag, el });
+    }
+    return root;
   }
 
   /* footnote links jump inside the text that holds them (never change the app's own address) */
