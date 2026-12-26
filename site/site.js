@@ -269,7 +269,7 @@
   /* a page that is not on a Vextra server: its own manifest.json (or the vextra.json GitHub publishing writes) tells the story. Everything read from it is untrusted: trimmed, pattern-checked, escaped later. */
   var loadExternal = function (src) {
     var u; try { u = new URL(src); } catch (e) { return Promise.reject({ status: 400 }); }
-    if (u.protocol !== 'https:' || u.username || u.password || u.origin === location.origin) return Promise.reject({ status: 400 }); /* never this website's own origin: a frame there could read the sign-in */
+    if (u.protocol !== 'https:' || u.username || u.password || (u.origin === location.origin && (u.pathname + '/').indexOf(new URL(BASE, location.href).pathname) === 0)) return Promise.reject({ status: 400 }); /* never the website's own pages (this site's folder); other folders on the same host, like your own vextra-games repository, are fine */
     var base = u.origin + u.pathname.replace(/[^/]*$/, ''), parent = base.replace(/[^/]+\/$/, ''), segs = base.replace(u.origin, '').split('/').filter(Boolean), host = u.hostname;
     var ghOwner = /^([a-z0-9-]+)\.github\.io$/i.exec(host), when = function (v) { var t = typeof v === 'number' ? v : Date.parse(String(v || '')); return isFinite(t) && t > 0 ? t : 0; };
     return getJSON(base + 'manifest.json', 6000).then(function (m) { if (!m || m.format !== 'vextra-manifest') throw new Error('not ours'); return m; })

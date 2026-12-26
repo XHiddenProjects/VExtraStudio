@@ -1,6 +1,6 @@
 # Block demo clips
 
-## Recording in the real editor (4.9.19)
+## Recording in the real editor (4.9.20)
 
 `editor-build.js` is now the way the clips are made. It opens the real block editor (the same `VX.GameEditor` the app uses), searches each block in the palette with the real mouse and keyboard, drops it on the canvas, types its settings into the *Block settings* panel, ticks optional ports, drags the wires, then opens the *Play* tab and runs the scripted input. Subtitles are burned into the video (and written as `<id>.vtt`). Helper blocks that only make the result visible (counter, burst, label) are added without clicking and the subtitle says so.
 

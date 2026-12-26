@@ -2,7 +2,14 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.19] — current
+## [4.9.20] — current
+
+The app and the website are both 4.9.20.
+
+### Fixed
+- **Your own GitHub Pages games would not open** on the website (`Cannot open that link`) when they live on the same host as the website (for example `xhiddenprojects.github.io/vextra-games/…`). Only the website's own pages are refused now.
+
+## [4.9.19]
 
 The app and the website are both 4.9.19.
 

@@ -35,7 +35,7 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
     { const R4 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); const cu = R4('renderer/js/cloud/cloud-ui.js'), st = R4('site/site.js');
       ok(/C\.isLocal\(\)/.test(cu) && /Publish to GitHub Pages/.test(cu) && /play\/\?src=/.test(cu), 'a publish to a server on this computer offers GitHub Pages and a website link');
       ok(/Publish a site\/game/.test(R4('renderer/js/app/integrations.js')), 'the GitHub button is called Publish a site/game');
-      ok(/loadExternal/.test(st) && /u\.origin === location\.origin/.test(st) && /protocol !== 'https:'/.test(st), 'website: play?src= is https-only and never this website\'s own origin');
+      ok(/loadExternal/.test(st) && /u\.origin === location\.origin/.test(st) && /new URL\(BASE, location\.href\)/.test(st) && /protocol !== 'https:'/.test(st), 'website: play?src= is https-only and never the website\'s own pages');
       ok(/play\/\?src=/.test(st) && /openlink/.test(st), 'website: Explore opens GitHub pages on the play page and has an Open a published link box'); }
     { const R3 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/T\.lastGame = /.test(R3('renderer/js/app/tabs.js')) && /VX\.tabs\.lastGame\(\)/.test(R3('renderer/js/cloud/cloud-ui.js')), 'GitHub Pages publish uses the last game tab (works from the Integrations tab)'); }
     { const R2 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/node\(md, opts\)/.test(R2('renderer/js/docs/markdown.js')) && !/innerHTML\s*=\s*VX\.markdown/.test(R2('plugins/vextra-ai.js') + R2('renderer/js/game/editor/bundle-library.js')), 'markdown shown from other people / the AI is built as sanitized DOM nodes (no innerHTML)'); }
