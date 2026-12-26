@@ -121,7 +121,13 @@
 
     /* ----- sites ----- */
     sites: async () => (await C.request('GET', '/api/publish')).sites,
-    async publish(slug, { kind, title, files, gameId }) { await VX.hooks.run('publish.before', { slug, kind, title, files }); return C.request('PUT', '/api/publish/' + encodeURIComponent(slug), { kind, title, files, gameId }); },
+    async publish(slug, { kind, title, files, gameId, meta }) { await VX.hooks.run('publish.before', { slug, kind, title, files }); return C.request('PUT', '/api/publish/' + encodeURIComponent(slug), { kind, title, files, gameId, meta }); },
+    /* ----- bundles (block editor ▸ More bundles) ----- */
+    publishBundle: (slug, b) => C.request('PUT', '/api/bundles/' + encodeURIComponent(slug), b),
+    bundles: async (q) => (await C.request('GET', '/api/bundles' + (q ? '?q=' + encodeURIComponent(q) : ''), null, false)).bundles || [],
+    bundle: (user, slug) => C.request('GET', '/api/bundles/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug) + '?use=1', null, false),
+    unpublishBundle: (slug) => C.request('DELETE', '/api/bundles/' + encodeURIComponent(C.user.username) + '/' + encodeURIComponent(slug)),
+    bundleIconUrl: (b) => C.base() + '/api/bundles/' + encodeURIComponent(b.user) + '/' + encodeURIComponent(b.slug) + '/icon?v=' + encodeURIComponent(b.icon || ''),
     unpublish: (slug) => C.request('DELETE', '/api/publish/' + encodeURIComponent(slug)),
     /** Collect a folder's files for upload (text as string, binary as {b64}). */
     async collect(root, { max = 1500, maxBytes = 70 * 1024 * 1024 } = {}) {

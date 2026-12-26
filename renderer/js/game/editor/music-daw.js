@@ -71,7 +71,8 @@
             h('button', { class: 'btn sm' + (t.mute ? ' on' : ''), title: 'Mute', 'aria-pressed': String(!!t.mute), onclick: () => { t.mute = !t.mute; commit(); drawTracks(); } }, 'M'), h('button', { class: 'btn sm' + (t.solo ? ' on' : ''), title: 'Solo', 'aria-pressed': String(!!t.solo), onclick: () => { t.solo = !t.solo; commit(); drawTracks(); } }, 'S'),
             h('button', { class: 'btn sm', title: 'Duplicate track', 'aria-label': 'Duplicate ' + t.name, onclick: () => { const c = JSON.parse(JSON.stringify(t)); c.name += ' copy'; song().tracks.splice(i + 1, 0, c); S.sel = i + 1; commit(); rebuildAll(); } }, '⧉'),
             h('button', { class: 'btn sm', title: 'Remove track', 'aria-label': 'Remove ' + t.name, onclick: () => { song().tracks.splice(i, 1); S.sel = 0; D.sel.clear(); commit(); rebuildAll(); } }, '✕')),
-          instSel(t, (v) => { t.inst = v; const k = ins[v]; if (k.singer && !t.singer) t.singer = { lyrics: '', language: 'en', voice: '', mode: 'solo', size: 3, seed: 11 }; else if (!k.singer && t.singer) delete t.singer; if (k.type !== 'drum') for (const n of t.notes) { while (n.m < k.lo) n.m += 12; while (n.m > k.hi) n.m -= 12; } if (env.audition) env.audition(v, k.type === 'drum' ? 36 : 60); commit(); rebuildAll(); }),
+          instSel(t, (v) => { t.inst = v; const k = ins[v]; if (v === 'smart' && !t.smart) t.smart = kits.smartFromName(t.name); if (v !== 'smart') delete t.smart; if (k.singer && !t.singer) t.singer = { lyrics: '', language: 'en', voice: '', mode: 'solo', size: 3, seed: 11 }; else if (!k.singer && t.singer) delete t.singer; if (k.type !== 'drum') for (const n of t.notes) { while (n.m < k.lo) n.m += 12; while (n.m > k.hi) n.m -= 12; } if (env.audition) env.audition(v, k.type === 'drum' ? 36 : 60, 0.8, t); commit(); rebuildAll(); }),
+          t.inst === 'smart' ? h('label', { class: 'tr-smart', title: 'A smart instrument is made from a description. Type any instrument or sound (“koto”, “glass harmonica”, “rubber band”) and press Enter.' }, 'Sound', h('input', { value: (t.smart && t.smart.name) || t.name, maxlength: 48, 'aria-label': 'Describe the instrument for ' + t.name, onkeydown: (e) => e.stopPropagation(), onchange: (e) => { t.smart = kits.smartFromName(e.target.value); if (env.audition) env.audition('smart', 60, 0.8, t); commit(); } })) : null,
           h('div', { class: 'tr-mix' }, h('label', {}, 'Vol', h('input', { type: 'range', min: 0, max: 1, step: 0.01, value: t.vol, 'aria-label': 'Volume of ' + t.name, oninput: (e) => { t.vol = +e.target.value; }, onchange: commit })), h('label', {}, 'Pan', h('input', { type: 'range', min: -1, max: 1, step: 0.05, value: t.pan, 'aria-label': 'Pan of ' + t.name, oninput: (e) => { t.pan = +e.target.value; }, ondblclick: (e) => { e.target.value = 0; t.pan = 0; commit(); }, onchange: commit }))));
         if (singer) {
           const sg = t.singer, AI = VX.aiSinger, sized = h('select', { 'aria-label': 'Choir size', disabled: sg.mode !== 'choir', onchange: (e) => { sg.size = +e.target.value; commit(); } }, (AI ? AI.CHOIRS : [['3', 'Trio']]).map(([v, l]) => h('option', { value: v, selected: String(sg.size || 3) === v }, l)));
@@ -187,16 +188,17 @@
       let r; try { r = await VX.musicImport.importFile(f); } catch (e) { return say(e && e.friendly ? e.message : 'Could not read that file as sheet music.', true); }
       const tracks = r.tracks.filter((t) => t.notes && t.notes.length); if (!tracks.length) return say('No notes were found in that file.', true);
       const end = Math.max(...tracks.map((t) => Math.max(...t.notes.map((n) => n.t + n.d)))), bars = clamp(Math.ceil(end / 4), 2, 64);
-      const drumId = Object.keys(kits.INSTRUMENTS).find((k) => kits.INSTRUMENTS[k].type === 'drum'), first = song().tracks.length; let cut = end > 64 * 4 ? ' (cut to the first 64 bars)' : '';
+      const drumId = Object.keys(kits.INSTRUMENTS).find((k) => kits.INSTRUMENTS[k].type === 'drum'), first = song().tracks.length, smartMade = []; let cut = end > 64 * 4 ? ' (cut to the first 64 bars)' : '';
       song().bpm = clamp(Math.round(r.bpm || song().bpm), 40, 220); song().bars = bars; song().tracks.forEach((t) => { t.notes = []; });
       for (const t of tracks.slice(0, 16)) {
-        const dr = t.drum && drumId, id = dr ? drumId : 'piano', ins = kits.INSTRUMENTS[id], ns = [];
+        /* pick the instrument the file asks for (MIDI program, part / instrument name); unknown ones get a smart instrument made from the name */
+        const mt = kits.matchInstrument({ program: t.program, name: t.inst || t.name, drum: t.drum }), dr = !!mt.drum, id = dr ? drumId : mt.id, ins = kits.INSTRUMENTS[id], ns = [];
         for (const n of t.notes) { if (n.t >= bars * 4) continue; let m = Math.round(n.m); if (dr) { if (!ins.rows.some((x) => x[0] === m)) continue; } else { while (m < ins.lo) m += 12; while (m > ins.hi) m -= 12; } ns.push({ t: +n.t.toFixed(4), d: dr ? 0.25 : +Math.min(n.d, bars * 4 - n.t).toFixed(4), m, v: clamp(+n.v || 0.8, 0.1, 1) }); }
-        if (!ns.length) continue; ns.sort((a, b) => a.t - b.t); song().tracks.push({ name: String(t.name || 'Imported').slice(0, 40), inst: id, vol: 0.8, pan: 0, mute: false, solo: false, notes: ns });
+        if (!ns.length) continue; ns.sort((a, b) => a.t - b.t); { const nt = { name: String(t.name || 'Imported').slice(0, 40), inst: id, vol: 0.8, pan: 0, mute: false, solo: false, notes: ns }; if (mt.smart) { nt.smart = mt.smart; smartMade.push(mt.smart.name); } song().tracks.push(nt); }
       }
       if (song().tracks.length === first) return say('No playable notes were found in that file.', true);
       song().tracks.splice(0, first); S.sel = 0; D.sel.clear(); commit(); rebuildAll();
-      say('Imported ' + song().tracks.length + ' track' + (song().tracks.length === 1 ? '' : 's') + ' from ' + r.note + ' at ' + song().bpm + ' BPM' + cut + '. Change the instruments to taste.');
+      say('Imported ' + song().tracks.length + ' track' + (song().tracks.length === 1 ? '' : 's') + ' from ' + r.note + ' at ' + song().bpm + ' BPM' + cut + '.' + (smartMade.length ? ' No ready-made instrument for ' + [...new Set(smartMade)].slice(0, 4).join(', ') + ' – smart instruments were made from the names.' : '') + ' Change the instruments to taste.');
     } });
     tools.append(sheetIn);
     const curLbl = tools.querySelector('.daw-cur');

@@ -27,6 +27,17 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
   const md = ctx.VX.markdown.render('# T\n\n- [x] a\n\n```php\n<?php echo 1;\n```\n');
   ok(/class="codeblock"/.test(md) && /class="cb-copy"/.test(md) && /class="ln"/.test(md) && /task/.test(md), 'markdown: code block with copy button + line numbers + task list');
   ok(!/<script/i.test(ctx.VX.markdown.render('<script>alert(1)</script>')), 'markdown escapes raw HTML');
+  { const x = ctx.VX.markdown.render('### My Great Heading {#custom-id}\n\nApple\n: A fruit\n\nH~2~O E=mc^2^ ==hi== :tada: note[^a]\n\n[^a]: The note.\n');
+    ok(/<h3 id="custom-id">My Great Heading<\/h3>/.test(x), 'markdown: custom heading id {#id}');
+    ok(/<dl><dt>Apple<\/dt><dd>A fruit<\/dd><\/dl>/.test(x), 'markdown: definition list');
+    ok(/<sub>2<\/sub>/.test(x) && /<sup>2<\/sup>/.test(x) && /<mark>hi<\/mark>/.test(x) && /🎉/.test(x), 'markdown: subscript, superscript, highlight, emoji');
+    ok(/class="fnref"/.test(x) && /<li id="fn-a">The note\./.test(x), 'markdown: footnotes');
+    ok(!/<script/i.test(ctx.VX.markdown.render('==<script>x</script>== [^q] ^<img src=x onerror=1>^')), 'markdown extras stay escaped'); }
+  { const code = fs.readFileSync(path.join(__dirname, '..', 'site/site.js'), 'utf8'); const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const smd = new Function('esc', code.slice(code.indexOf('var EMOJI'), code.indexOf('W.markdown = md;')) + ';return md;')(esc2);
+    const y = smd('## Title {#t}\n\nTerm\n: Meaning\n\nH~2~O ==x== :rocket: a^b^ n[^1]\n\n[^1]: Note\n\n<img src=x onerror=alert(1)>');
+    ok(/id="user-content-t"/.test(y) && /<dl>/.test(y) && /<sub>2<\/sub>/.test(y) && /<mark>x<\/mark>/.test(y) && /🚀/.test(y) && /class="footnotes"/.test(y), 'website markdown: custom id, definitions, sub/sup, highlight, emoji, footnotes');
+    ok(!/<img/i.test(y), 'website markdown never emits raw HTML'); }
   { const g = ctx.VX.markdown.render('```\nconst a = 1; // x\n```\n\n```ts title="x"\nlet y: number = 2\n```\n\n  ```json\n  {"a": 1}\n  ```\n\n- [ ] t\n  - [x] n\n');
     ok((g.match(/tk-/g) || []).length >= 6, 'markdown: unlabelled, titled and indented fences are highlighted');
     ok((g.match(/class="task"/g) || []).length === 2, 'markdown: nested task items are rendered as tasks'); }
@@ -68,10 +79,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
 // ---- 4.2 additions
 {
   const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
-  const g = JSON.parse(R('examples/night-shift/night-shift.vxgame'));
-  let nodes = 0; (function w(o) { if (o && typeof o === 'object') { if (Array.isArray(o.nodes) && Array.isArray(o.wires)) nodes += o.nodes.length; for (const k in o) w(o[k]); } })(g);
-  ok(g.format && g.scenes.length === 7 && nodes > 500, 'Night Shift ships as a block-graph .vxgame (' + nodes + ' blocks)');
-  ok(fs.existsSync(path.join(__dirname, '..', 'examples/night-shift/night-shift.vxpack')) && fs.existsSync(path.join(__dirname, '..', 'examples/night-shift/build/night-shift.html')), 'Night Shift pack and web build present');
+  ok(!fs.existsSync(path.join(__dirname, '..', 'examples')), 'no examples/ game folder in the repo (Night Shift lives in the editor Examples)');
+  const vh = R('renderer/js/game/editor/examples/examples-vhs.js'); ok(/Night Shift/.test(vh), 'Night Shift is still an in-editor example');
   ok(/@vx-plugin/.test(R('plugins/backup.js')), 'backup plugin uses @vx-plugin');
   ok(/vhs/.test(R('renderer/js/game/rt-fx.js')), 'VHS shader effect registered');
   ok(/fileAssociations/.test(R('src-tauri/tauri.conf.json')), 'file associations configured');

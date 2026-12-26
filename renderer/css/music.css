@@ -36,3 +36,4 @@
 .mus-opts .chk { display: inline-flex; flex-direction: row; align-items: center; gap: 5px; margin: 0; } .dflt-seg { width: fit-content; max-width: 100%; }
 .daw-render progress { width: 120px; height: 8px; vertical-align: middle; margin-left: 6px; accent-color: var(--accent, #6c8cff); }
 .tr-singer { display: grid; gap: 4px; width: 100%; } .tr-singer textarea { width: 100%; resize: vertical; min-height: 40px; font: inherit; font-size: 12px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; box-sizing: border-box; } .tr-singer .tr-hint { color: var(--muted); }
+.tr-smart { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; } .tr-smart input { flex: 1; min-width: 0; }

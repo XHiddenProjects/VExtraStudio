@@ -2,7 +2,33 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.17] — current
+## [4.9.18] — current
+
+The app and the website are both 4.9.18.
+
+### Added
+- **Publish a bundle**: right-click a bundle ▸ *Publish bundle…* (or *Publish* in My Bundles). The window asks for the **bundle name**, a **Markdown description** (with Preview), a **bundle icon** (file upload, resized to 128×128) and the **version**. Published bundles appear in *More bundles ▸ Popular* for everyone on your server.
+- **Bundle icon**: the green block + blue-grey grid picture is the default icon. Published (packaged) bundles show it **with the arrow badge**; bundles that are not packaged show the **same picture without the arrow**. A custom icon replaces both.
+- **Play page on the website**: published games and sites now open on the website itself (`play/?u=<user>&s=<name>`) in a frame, with **share**, **like / dislike**, **follow** the creator, the **Markdown description**, **last updated**, **version**, **tags** (click one to filter Explore), play count and **More from this creator**. Explore cards link to it.
+- **`manifest.json`**: every game or site published to the server now gets a `manifest.json` next to `index.html` (format `vextra-manifest`: title, author, kind, description, tags, version, updated). The play page and Explore read the same details. A site that already has its own `manifest.json` (for example a web-app manifest) keeps it.
+- **Publish form** (website and GitHub Pages) now has **Description (Markdown)**, **Tags** and **Version**.
+- **Markdown**: custom heading ids (`### My Great Heading {#custom-id}`), definition lists, footnotes (`[^1]`), emoji (`:tada:`), highlight (`==text==`), subscript (`H~2~O`) and superscript (`E=mc^2^`) – in the app (docs, previews, descriptions) and on the website. New *Markdown support* docs page.
+- **Smart instruments**: if an imported track's instrument is not in the list, one is made from its name (plucked, bowed, brass, voice, pads and more) and kept on the track; the track strip shows a **Sound** box to describe it again.
+
+### Fixed
+- **Music import** put *Grand piano* on every track. Instruments are now matched from the file: General-MIDI program numbers, MusicXML part / instrument / MIDI program, ABC `%%MIDI program` and voice names, and percussion. Unknown ones become smart instruments, and the import message says which.
+
+### Changed
+- The server lets the **website embed published games** (`Content-Security-Policy: frame-ancestors https: http://localhost:* http://127.0.0.1:*` instead of `X-Frame-Options: SAMEORIGIN`).
+- Deleting an account also deletes its published bundles, likes, play counts and follows.
+
+### Removed
+- The `examples/` folder (Night Shift files) is gone from the repository. Night Shift is still in the editor's *Examples*.
+
+### Notes
+- Not tested on a real Windows/Tauri build, on real devices (emulators), 3D presets (no 3D engine in the test checkout) or against a live public website; the server endpoints and the Markdown renderers were tested locally.
+
+## [4.9.17]
 
 The app and the website are both 4.9.17.
 

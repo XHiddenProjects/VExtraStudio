@@ -445,7 +445,85 @@
     fn(ctx, out, t, Math.max(0.03, dur), midi, Math.max(0.05, Math.min(1, vel === undefined ? 0.8 : vel)), extra);
     return true;
   }
-  const api = { INSTRUMENTS, VOICES, KITS, KITMAPS, ROW_NAMES, play, seed, mtof, mulberry32, noteName, NOTE_NAMES };
+  /* ------------------------------------------------------------------ smart instrument + instrument matching (used by the sheet-music import)
+     When a score asks for an instrument that is not in the catalog (a koto, an agogo, “Rubber band”…), the import does not fall back to piano:
+     it makes a “smart instrument” – a synthesized sound worked out from the name (family, brightness, attack, vibrato, breath…) with a tiny
+     seeded variation so different names sound different. The recipe is stored in the track (track.smart) and can be re-made from any text. */
+  const hash32 = (str) => { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+  const FAMILIES = [
+    // [name, test, recipe]
+    ['percussive pitched', /bell|chime|gong|agogo|cowbell|triangle|tinkle|glass|crystal|gamelan|bonang|metallophone|handbell|cymbal/, { wave: 'sine', partials: [1, 0.0, 0.5, 0.0, 0.0, 0.3, 0, 0.2], attack: 0.003, decay: 1.4, sustain: 0.0, release: 0.9, bright: 9, cutoff: 3000, q: 0.4, detune: 0, vibrato: 0, noise: 0.02, lo: 55, hi: 108, gain: 0.2 }],
+    ['wood / drum pitched', /wood ?block|temple|tom|taiko|log drum|slit|claves|tabla|bongo|conga|djembe|tambour|drum/, { wave: 'triangle', partials: null, attack: 0.002, decay: 0.22, sustain: 0.0, release: 0.12, bright: 3, cutoff: 900, q: 0.8, detune: 0, vibrato: 0, noise: 0.18, lo: 36, hi: 84, gain: 0.32, drop: 0.5 }],
+    ['plucked', /pluck|harpsichord|clavi|dulcimer|zither|koto|shamisen|oud|lute|guzheng|erhu pluck|bouzouki|cittern|balalaika|santur|psaltery|gu ?qin|pipa|sitar|banjo|mandolin|ukulele|guitar|harp|lyre|kora/, { wave: 'sawtooth', partials: null, attack: 0.002, decay: 0.9, sustain: 0.02, release: 0.25, bright: 5, cutoff: 1200, q: 0.7, detune: 3, vibrato: 0, noise: 0.03, lo: 36, hi: 96, gain: 0.2 }],
+    ['keys', /piano|keys|keyboard|clav|rhodes|wurli|electric piano|harmonium|melodica|celeste|celesta/, { wave: 'triangle', partials: [1, 0.5, 0.35, 0.2, 0.12, 0.08], attack: 0.004, decay: 1.1, sustain: 0.18, release: 0.35, bright: 6, cutoff: 1500, q: 0.5, detune: 2, vibrato: 0, noise: 0.01, lo: 28, hi: 100, gain: 0.2 }],
+    ['organ-like', /organ|accordion|bandoneon|concertina|harmonica|reed organ|bagpipe|shanai|shehnai|hurdy|drone/, { wave: 'square', partials: null, attack: 0.03, decay: 0.1, sustain: 0.9, release: 0.1, bright: 4, cutoff: 2000, q: 0.6, detune: 5, vibrato: 0.15, noise: 0.01, lo: 36, hi: 96, gain: 0.13 }],
+    ['bowed', /violin|viola|cello|bass viol|viol|fiddle|erhu|gaohu|string|bowed|nyckelharpa|rebec|sarangi|kemenche/, { wave: 'sawtooth', partials: null, attack: 0.09, decay: 0.2, sustain: 0.85, release: 0.3, bright: 5, cutoff: 800, q: 0.5, detune: 8, vibrato: 1, noise: 0.03, lo: 36, hi: 100, gain: 0.17 }],
+    ['brass', /trumpet|trombone|tuba|horn|brass|cornet|bugle|flugel|euphonium|sousaphone|sackbut|serpent|didgeridoo/, { wave: 'sawtooth', partials: null, attack: 0.06, decay: 0.15, sustain: 0.8, release: 0.12, bright: 4, cutoff: 1100, q: 1, detune: 3, vibrato: 0.3, noise: 0.02, lo: 34, hi: 86, gain: 0.17, swell: 1 }],
+    ['reed', /sax|clarinet|oboe|bassoon|english horn|cor anglais|reed|bagpipe|duduk|zurna|shawm|crumhorn|kazoo/, { wave: 'square', partials: null, attack: 0.04, decay: 0.1, sustain: 0.85, release: 0.1, bright: 4, cutoff: 1500, q: 1.2, detune: 2, vibrato: 0.6, noise: 0.05, lo: 40, hi: 95, gain: 0.14 }],
+    ['flute-like', /flute|piccolo|recorder|whistle|ocarina|pan ?pipe|panflute|shakuhachi|bansuri|fife|pipe|quena|dizi|xiao|tin whistle|wind|breath/, { wave: 'sine', partials: [1, 0.15, 0.05], attack: 0.07, decay: 0.1, sustain: 0.85, release: 0.15, bright: 3, cutoff: 3500, q: 0.4, detune: 0, vibrato: 0.7, noise: 0.14, lo: 55, hi: 108, gain: 0.22 }],
+    ['voice', /voice|vocal|choir|chorus|sing|soprano|alto|tenor|baritone|bass voice|ooh|aah|\bah\b|vox|humming|whisper/, { wave: 'sawtooth', partials: null, attack: 0.12, decay: 0.2, sustain: 0.8, release: 0.3, bright: 3, cutoff: 700, q: 2.2, detune: 7, vibrato: 0.8, noise: 0.04, lo: 40, hi: 90, gain: 0.14 }],
+    ['bass', /bass|sub|low|contrabass|fretless|slap/, { wave: 'sawtooth', partials: null, attack: 0.008, decay: 0.3, sustain: 0.55, release: 0.1, bright: 2.5, cutoff: 350, q: 1, detune: 0, vibrato: 0, noise: 0.01, lo: 24, hi: 62, gain: 0.3 }],
+    ['pad / synth', /pad|synth|lead|saw|square|fx|atmos|ambient|sweep|choir pad|new age|space|echo|drone|texture|warm/, { wave: 'sawtooth', partials: null, attack: 0.35, decay: 0.3, sustain: 0.8, release: 0.7, bright: 3, cutoff: 900, q: 0.8, detune: 12, vibrato: 0.2, noise: 0.01, lo: 36, hi: 96, gain: 0.13 }],
+  ];
+  const DEFAULT_SMART = { wave: 'triangle', partials: [1, 0.4, 0.2, 0.1], attack: 0.02, decay: 0.5, sustain: 0.5, release: 0.25, bright: 4, cutoff: 1200, q: 0.6, detune: 4, vibrato: 0.2, noise: 0.02, lo: 36, hi: 96, gain: 0.18 };
+  /** the recipe for an instrument called `text` (any language-free guess: unknown names get a neutral, pleasant tone with a name-based colour) */
+  function smartFromName(text) {
+    const name = String(text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 48) || 'Instrument', low = name.toLowerCase();
+    const fam = FAMILIES.find((f) => f[1].test(low)); const base = Object.assign({}, DEFAULT_SMART, fam ? fam[2] : {}); const r = mulberry32(hash32(low) || 1);
+    const wiggle = (v, k) => v * (1 + (r() - 0.5) * k);
+    const out = { name, family: fam ? fam[0] : 'general', wave: base.wave, attack: +wiggle(base.attack, 0.3).toFixed(3), decay: +wiggle(base.decay, 0.3).toFixed(3), sustain: Math.min(1, +wiggle(base.sustain, 0.2).toFixed(3)), release: +wiggle(base.release, 0.3).toFixed(3), bright: +wiggle(base.bright, 0.3).toFixed(2), cutoff: Math.round(wiggle(base.cutoff, 0.35)), q: base.q, detune: base.detune, vibrato: base.vibrato, noise: base.noise, gain: base.gain, lo: base.lo, hi: base.hi, drop: base.drop || 0, swell: base.swell || 0 };
+    out.partials = base.partials ? base.partials.map((p) => +Math.max(0, p * (0.8 + r() * 0.4)).toFixed(3)) : null;
+    if (/low|bass|deep|sub/.test(low) && fam && fam[0] !== 'bass') { out.cutoff = Math.round(out.cutoff * 0.6); out.lo = Math.max(21, out.lo - 12); out.hi -= 12; }
+    if (/high|piccolo|soprano|sopranino|treble|tiny|small|mini/.test(low)) { out.lo += 12; out.hi = Math.min(108, out.hi + 12); }
+    if (/muted|soft|mellow/.test(low)) out.cutoff = Math.round(out.cutoff * 0.6); if (/bright|sharp|harsh|metal/.test(low)) out.cutoff = Math.round(out.cutoff * 1.6);
+    return out;
+  }
+  def('smart', 'Smart instrument (made from a name)', 'Smart', 'tone', 21, 108, { voice: true });
+  I.smart = (c, o, t, dur, m, v, extra) => {
+    const P = (extra && extra.track && extra.track.smart) || DEFAULT_SMART, f = mtof(m), { g, end } = ADSR(c, t, dur, v * (P.gain || 0.18), P.attack, P.decay, P.sustain, P.release);
+    const lp = F(c, 'lowpass', Math.min(16000, (P.cutoff || 1200) + f * (P.bright || 4)), P.q); lp.connect(g); g.connect(o);
+    const detunes = P.detune ? [-P.detune, 0, P.detune] : [0], oscs = [];
+    for (const dt of detunes) {
+      let osc; if (P.partials && c.createPeriodicWave) { const re = new Float32Array(P.partials.length + 1), im = new Float32Array(P.partials.length + 1); P.partials.forEach((a, i) => { im[i + 1] = a; }); osc = OW(c, c.createPeriodicWave(re, im), f, t, end, dt); } else osc = O(c, P.wave || 'triangle', f, t, end, dt);
+      if (P.drop) { osc.frequency.setValueAtTime(f * (1 + P.drop), t); osc.frequency.exponentialRampToValueAtTime(f, t + 0.06); }
+      osc.connect(lp); oscs.push(osc);
+    }
+    if (P.noise > 0) { const ns = NS(c, t, end), nf = F(c, 'bandpass', Math.min(f * 2, 9000), 0.8), ng = G(c, P.noise); ns.connect(nf); nf.connect(ng); ng.connect(lp); }
+    if (P.vibrato > 0) vib(c, t, end, oscs, 5 + P.vibrato, 10 * P.vibrato, 0.25);
+  };
+
+  /* General MIDI program → catalog instrument id (or a name to make a smart instrument from) */
+  const GM = ['piano', 'piano', 'epiano', 'piano', 'epiano', 'epiano', 'Harpsichord', 'Clavinet', 'celesta', 'glockenspiel', 'musicbox', 'vibes', 'marimba', 'xylophone', 'tubularbells', 'Dulcimer',
+    'organ', 'organ', 'organ', 'organ', 'organ', 'accordion', 'harmonica', 'accordion', 'acguitar', 'acguitar', 'cleanguitar', 'cleanguitar', 'cleanguitar', 'distguitar', 'distguitar', 'distguitar',
+    'upright', 'rockbass', 'rockbass', 'rockbass', 'synthbass', 'synthbass', 'synthbass', 'synthbass', 'violin', 'viola', 'cello', 'doublebass', 'strings', 'pizzicato', 'harp', 'timpani',
+    'strings', 'strings', 'strings', 'strings', 'choir', 'choir', 'choir', 'Orchestra hit', 'trumpet', 'trombone', 'tuba', 'trumpet', 'horn', 'brass', 'brass', 'brass',
+    'sax', 'sax', 'sax', 'sax', 'oboe', 'oboe', 'bassoon', 'clarinet', 'piccolo', 'flute', 'recorder', 'panflute', 'panflute', 'Shakuhachi', 'whistle', 'whistle',
+    'pulse50', 'synthlead', 'synthlead', 'synthlead', 'synthlead', 'synthlead', 'synthlead', 'synthlead', 'pad', 'warmpad', 'pad', 'warmpad', 'pad', 'pad', 'pad', 'pad',
+    'FX rain', 'FX soundtrack', 'FX crystal', 'FX atmosphere', 'FX brightness', 'FX goblins', 'FX echoes', 'FX sci-fi', 'sitar', 'banjo', 'Shamisen', 'Koto', 'kalimba', 'Bagpipe', 'fiddle', 'Shanai',
+    'fmbell', 'Agogo', 'steeldrum', 'Woodblock', 'Taiko drum', 'Melodic tom', 'Synth drum', 'Reverse cymbal', 'Guitar fret noise', 'Breath noise', 'Seashore', 'Bird tweet', 'Telephone ring', 'Helicopter', 'Applause', 'Gunshot'];
+  const ALIASES = [
+    [/e(lectric)?\.? ?(piano|pno)|rhodes|wurli/, 'epiano'], [/piano|pno|klavier/, 'piano'], [/organ|orgue/, 'organ'], [/accordion|akkordeon/, 'accordion'], [/harmonica|mouth ?organ/, 'harmonica'],
+    [/dist(orted)?\.? ?gu?it|overdrive|rock guitar|lead guitar/, 'distguitar'], [/e(lectric)?\.? ?gu?it|clean ?gu?it/, 'cleanguitar'], [/guit|guitarra|chitarra|gitarre/, 'acguitar'],
+    [/electric bass|bass guitar|e\.? ?bass|bajo|bassgitarre/, 'rockbass'], [/synth ?bass/, 'synthbass'], [/double ?bass|contrabass|contrab|upright|kontrabass|string bass|acoustic bass|bass viol/, 'upright'], [/\bbass\b|basso|baixo/, 'rockbass'],
+    [/violin|vln|geige|violon\b/, 'violin'], [/viola\b|vla\b|bratsche/, 'viola'], [/cello|vc\.?\b|violoncell/, 'cello'], [/pizz/, 'pizzicato'], [/string|strings|strng|orchestra|ensemble/, 'strings'], [/harp\b|arpa|harfe/, 'harp'], [/timp|kettle/, 'timpani'],
+    [/choir|chorus|vocal|voice|soprano|alto\b|tenor|vox|ooh|aah|singer/, 'choir'],
+    [/trumpet|tpt|trompete|cornet|flugel/, 'trumpet'], [/trombone|tbn/, 'trombone'], [/tuba|sousaphone|euphonium/, 'tuba'], [/horn|hrn|corno|cor\b/, 'horn'], [/brass|blech/, 'brass'],
+    [/sax/, 'sax'], [/oboe|hautbois|english horn|cor anglais/, 'oboe'], [/bassoon|fagot|fagott/, 'bassoon'], [/clarinet|clar\b|cl\./, 'clarinet'], [/piccolo/, 'piccolo'], [/flute|fl\.|flauto|fl[oö]te/, 'flute'], [/recorder/, 'recorder'], [/pan ?flute|panpipe/, 'panflute'], [/whistle|fife/, 'whistle'],
+    [/vibraphone|vibes/, 'vibes'], [/marimba/, 'marimba'], [/xylophone/, 'xylophone'], [/glockenspiel/, 'glockenspiel'], [/celesta|celeste/, 'celesta'], [/music ?box/, 'musicbox'], [/tubular|chimes/, 'tubularbells'], [/kalimba|thumb piano|mbira/, 'kalimba'], [/steel ?drum|steel ?pan/, 'steeldrum'],
+    [/ukulele|uke\b/, 'ukulele'], [/mandolin/, 'mandolin'], [/banjo/, 'banjo'], [/sitar/, 'sitar'], [/fiddle/, 'fiddle'], [/pad\b/, 'pad'], [/synth|lead\b/, 'synthlead']];
+  /** → { id } for a catalog instrument, or { id: 'smart', smart } with a recipe made from the name. `hint` = { program (0-127), drum, name } */
+  function matchInstrument(hint) {
+    hint = hint || {}; const name = String(hint.name || '').replace(/[\u0000-\u001f]/g, ' ').trim(), low = name.toLowerCase();
+    const ok = (id) => (INSTRUMENTS[id] && !INSTRUMENTS[id].singer ? INSTRUMENTS[id] : null);
+    if (hint.drum) return { id: Object.keys(INSTRUMENTS).find((k) => INSTRUMENTS[k].type === 'drum'), drum: true };
+    if (name) { for (const [re, id] of ALIASES) if (re.test(low) && ok(id)) return { id, by: 'name' }; const tokens = low.split(/[^a-z0-9]+/).filter((x) => x.length > 2); for (const k of Object.values(INSTRUMENTS)) if (!k.singer && k.type !== 'drum' && tokens.some((tk) => k.id === tk || k.name.toLowerCase().split(/[^a-z0-9]+/).includes(tk))) return { id: k.id, by: 'name' }; }
+    if (hint.program != null && hint.program >= 0 && hint.program < 128) { const g = GM[hint.program | 0]; if (ok(g)) return { id: g, by: 'program' }; return { id: 'smart', smart: smartFromName(g + (name && !/^(track|part|voice|instrument)\b/.test(low) ? ' ' + name : '')), by: 'program' }; }
+    const generic = !name || /^(track|part|voice|v\d|instrument|staff|melody|main|unnamed|imported|untitled)\b/.test(low);
+    if (generic) return { id: 'piano', by: 'default' };
+    return { id: 'smart', smart: smartFromName(name), by: 'name' };
+  }
+
+  const api = { INSTRUMENTS, VOICES, KITS, KITMAPS, ROW_NAMES, smartFromName, matchInstrument, GM, play, seed, mtof, mulberry32, noteName, NOTE_NAMES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.VXMusicKits = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

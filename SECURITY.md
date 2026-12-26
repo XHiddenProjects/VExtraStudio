@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.17** (see `VERSION`). This policy was last reviewed for 4.9.17.
+Current version: **4.9.18** (see `VERSION`). This policy was last reviewed for 4.9.18.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,15 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.18 notes
+
+- **Published bundles**: sign-in required; at most 50 per account and 30 publishes per 10 minutes; graph ≤ 1.5 MB or VXScript ≤ 200 KB; name, description, tags and version are length-limited and cleaned. Icons must be PNG, JPEG, WebP or GIF (checked by their first bytes, not their name), ≤ 200 KB, are stored as files and served with `nosniff`, a sandbox CSP and cross-origin read allowed for the website. Only the owner can delete a bundle. Downloading a bundle only adds blocks; nothing runs.
+- **Social endpoints** (`react`, `follow`) need sign-in and are rate-limited; one view counts per address per game per 10 minutes; nobody can follow themselves; a person can follow at most 500 creators; reactions accept only like, dislike or none.
+- **Embedding**: hosted games now send `frame-ancestors https: http://localhost:* http://127.0.0.1:*` (no `X-Frame-Options`) so the website can show them in a frame; they remain on their own `/p/<user>/<name>/` path and the frame on the website is sandboxed (scripts, same-origin of the game, pointer lock, fullscreen, gamepad and similar play features only; no top navigation).
+- `manifest.json` is written by the server from cleaned fields; descriptions are plain text there and are rendered on the website with a safe Markdown renderer (everything escaped first, only http/https/mailto links, no pictures, no raw HTML; heading ids get a `user-content-` prefix so they cannot clash with the page). In the app the Markdown extras (footnotes, definition lists, emoji, highlight, sub/superscript) run after escaping and never touch link addresses.
+- Smart instruments are generated from a name by a fixed recipe (no code from files); imported track names and programs are only matched against a built-in list.
+- Account deletion removes the account's bundles, icons, likes, play counts and follows.
 
 ## v4.9.17 notes
 

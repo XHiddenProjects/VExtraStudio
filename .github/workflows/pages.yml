@@ -51,7 +51,7 @@ jobs:
           test ! -e dist-web/studio   # the editor is not part of the website
           # each page must load its own files from the right place (a page in a folder reaches site.js / site.css with ../)
           grep -q 'src="site.js"' dist-web/index.html && grep -q '<title>Vextra Studio – build it' dist-web/index.html || { echo "::error::dist-web/index.html is not the home page (site/index.html was replaced by another page?)"; exit 1; }
-          for d in explore account; do grep -q 'src="../site.js"' dist-web/$d/index.html && grep -q 'href="../site.css"' dist-web/$d/index.html || { echo "::error::dist-web/$d/index.html does not load ../site.js and ../site.css (is site/$d/index.html the current version?)"; exit 1; }; done
+          for d in explore account play; do grep -q 'src="../site.js"' dist-web/$d/index.html && grep -q 'href="../site.css"' dist-web/$d/index.html || { echo "::error::dist-web/$d/index.html does not load ../site.js and ../site.css (is site/$d/index.html the current version?)"; exit 1; }; done
 
       - uses: actions/upload-pages-artifact@v5
         with:

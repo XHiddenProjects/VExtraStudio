@@ -20,3 +20,8 @@
 .tk-c{color:#7c879c;font-style:italic}.tk-s{color:#a5d6a7}.tk-k{color:#c792ea}.tk-n{color:#f78c6c}.tk-l{color:#ff9d7a}.tk-f{color:#82aaff}.tk-t{color:#ffcb6b}.tk-p{color:#89ddff}.tk-v{color:#f07178}.tk-r{color:#c3e88d}
 :root[data-theme="light"] .tk-c,body.light .tk-c{color:#6a737d}:root[data-theme="light"] .tk-s,body.light .tk-s{color:#22863a}:root[data-theme="light"] .tk-k,body.light .tk-k{color:#6f42c1}:root[data-theme="light"] .tk-n,body.light .tk-n,:root[data-theme="light"] .tk-l,body.light .tk-l{color:#b35900}:root[data-theme="light"] .tk-f,body.light .tk-f{color:#005cc5}:root[data-theme="light"] .tk-t,body.light .tk-t{color:#b08800}:root[data-theme="light"] .tk-p,body.light .tk-p{color:#0086b3}
 .md figure.doc-clip { margin: 10px 0 4px; } .md figure.doc-clip video { width: 100%; max-width: 640px; border-radius: 10px; border: 1px solid var(--border); background: #0b1220; display: block; }
+/* Markdown extras: highlight, sub/superscript, definition lists, footnotes */
+.md mark { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; padding: 0 3px; border-radius: 3px; }
+.md sub, .md sup { font-size: .75em; line-height: 0; } .md sup.fnref a { text-decoration: none; padding: 0 1px; }
+.md dl { margin: 10px 0; } .md dt { font-weight: 600; margin-top: 8px; } .md dd { margin: 2px 0 2px 18px; color: var(--muted); }
+.md .footnotes { font-size: 12.5px; color: var(--muted); } .md .footnotes ol { padding-left: 20px; } .md .footnotes hr { margin: 18px 0 8px; } .md .fn-back { text-decoration: none; margin-left: 4px; }

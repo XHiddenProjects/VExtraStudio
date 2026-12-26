@@ -29,7 +29,7 @@
       }
       p = end;
       const byCh = {}; for (const n of notes) (byCh[n.ch] = byCh[n.ch] || []).push(n);
-      for (const ch of Object.keys(byCh)) { const drum = +ch === 9; tracks.push({ name: (name || 'Track ' + (tracks.length + 1)) + (Object.keys(byCh).length > 1 ? ' ch' + (+ch + 1) : ''), drum, notes: byCh[ch].map((n) => ({ t: n.t, d: n.d, m: n.m, v: n.v })) }); }
+      for (const ch of Object.keys(byCh)) { const drum = +ch === 9; tracks.push({ name: (name || 'Track ' + (tracks.length + 1)) + (Object.keys(byCh).length > 1 ? ' ch' + (+ch + 1) : ''), inst: name, program: drum ? undefined : prog[ch], drum, notes: byCh[ch].map((n) => ({ t: n.t, d: n.d, m: n.m, v: n.v })) }); }
     }
     return { bpm: bpm || 120, tracks: tracks.filter((t) => t.notes.length) };
   }
@@ -59,15 +59,15 @@
   function parseMusicXML(text) {
     const root = xmlTree(text), score = kid(root, 'score-partwise');
     if (!score) throw fail(kid(root, 'score-timewise') ? 'Timewise MusicXML is not supported – export as partwise MusicXML.' : 'That XML file is not MusicXML sheet music.');
-    const names = {}; for (const pl of kids(score, 'part-list')) for (const sp of kids(pl, 'score-part')) names[sp.attrs.id] = tx(sp, 'part-name');
+    const names = {}, info = {}; for (const pl of kids(score, 'part-list')) for (const sp of kids(pl, 'score-part')) { names[sp.attrs.id] = tx(sp, 'part-name') || tx(sp, 'part-abbreviation'); const mi = kid(sp, 'midi-instrument'), ii = kid(sp, 'score-instrument'); info[sp.attrs.id] = { inst: (ii && tx(ii, 'instrument-name')) || '', program: mi && +tx(mi, 'midi-program') ? +tx(mi, 'midi-program') - 1 : undefined, channel: mi ? +tx(mi, 'midi-channel') || 0 : 0 }; }
     let bpm = 0; const tracks = [];
     kids(score, 'part').forEach((part, pi) => {
-      let div = 1, pos = 0, lastStart = 0; const notes = [], tied = {};
+      let div = 1, pos = 0, lastStart = 0, perc = false; const notes = [], tied = {};
       for (const me of kids(part, 'measure')) {
         const mstart = pos; let mlen = 0;
         for (const el of me.kids) {
           const nm = el.tag;
-          if (nm === 'attributes') { const d = tx(el, 'divisions'); if (d) div = Math.max(1, +d || 1); }
+          if (nm === 'attributes') { const d = tx(el, 'divisions'); if (d) div = Math.max(1, +d || 1); const cl = kid(el, 'clef'); if (cl && tx(cl, 'sign') === 'percussion') perc = true; }
           else if (nm === 'sound') { if (el.attrs.tempo && !bpm) bpm = Math.round(+el.attrs.tempo) || 0; }
           else if (nm === 'direction') { const s = kid(el, 'sound'); if (s && s.attrs.tempo && !bpm) bpm = Math.round(+s.attrs.tempo) || 0; }
           else if (nm === 'backup') pos -= (+tx(el, 'duration') || 0) / div;
@@ -77,7 +77,7 @@
             if (!chord) lastStart = pos; const t0 = chord ? lastStart : pos;
             if (!isRest && !grace) {
               const pe = kid(el, 'pitch'); let m = 60;
-              if (pe) m = 12 * ((+tx(pe, 'octave') || 4) + 1) + (STEP[tx(pe, 'step')] || 0) + (+tx(pe, 'alter') || 0); else if (kid(el, 'unpitched')) m = 38;
+              if (pe) m = 12 * ((+tx(pe, 'octave') || 4) + 1) + (STEP[tx(pe, 'step')] || 0) + (+tx(pe, 'alter') || 0); else if (kid(el, 'unpitched')) { m = 38; perc = true; }
               const ties = kids(el, 'tie').map((t) => t.attrs.type), key = tx(el, 'voice') + ':' + m;
               if (ties.includes('stop') && tied[key]) { tied[key].d += dur; if (!ties.includes('start')) delete tied[key]; }
               else { const n = { t: t0, d: dur || 0.25, m, v: 0.8 }; notes.push(n); if (ties.includes('start')) tied[key] = n; }
@@ -89,7 +89,7 @@
         if (pos < mstart + mlen) pos = mstart + mlen;
         if (notes.length > MAX_NOTES) throw fail('That score has too many notes (limit ' + MAX_NOTES + ').');
       }
-      if (notes.length) tracks.push({ name: names[part.attrs.id] || 'Part ' + (pi + 1), notes });
+      const inf = info[part.attrs.id] || {}; if (notes.length) tracks.push({ name: names[part.attrs.id] || 'Part ' + (pi + 1), inst: inf.inst || names[part.attrs.id] || '', program: inf.program, drum: perc || inf.channel === 10, notes });
     });
     return { bpm: bpm || 100, tracks };
   }
@@ -116,11 +116,12 @@
 
   /* ---------- ABC ---------- */
   function parseABC(text) {
-    const lines = String(text).replace(/\r/g, '').split('\n'); let L = 1 / 8, bpm = 0, key = 'C', meter = 4 / 4, tn = [], cur = null, started = false; const voices = {}; const order = [];
+    const lines = String(text).replace(/\r/g, '').split('\n'); let L = 1 / 8, bpm = 0, key = 'C', meter = 4 / 4, tn = [], cur = null, started = false; const voices = {}; const order = []; let progAll;
     const keySig = (k) => { const m = /^([A-G])([#b]?)\s*(m|min|minor|maj|major|dor|mix|lyd|phr|loc)?/i.exec(k.trim()); if (!m) return {}; const sharps = ['F', 'C', 'G', 'D', 'A', 'E', 'B'], flats = ['B', 'E', 'A', 'D', 'G', 'C', 'F']; const maj = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, 'C#': 7, F: -1, Bb: -2, Eb: -3, Ab: -4, Db: -5, Gb: -6, Cb: -7 }; let n = m[1].toUpperCase() + (m[2] || ''); let c = maj[n]; const mode = (m[3] || '').toLowerCase(); if (c === undefined) return {}; if (/^m(in|inor)?$/.test(mode)) c -= 3; else if (mode === 'dor') c -= 2; else if (mode === 'phr') c -= 4; else if (mode === 'lyd') c += 1; else if (mode === 'mix') c -= 1; else if (mode === 'loc') c -= 5; const acc = {}; if (c > 0) sharps.slice(0, c).forEach((x) => { acc[x] = 1; }); else if (c < 0) flats.slice(0, -c).forEach((x) => { acc[x] = -1; }); return acc; };
     let acc = {}; let vname = 'V1'; const get = (n) => { if (!voices[n]) { voices[n] = { name: n, notes: [], pos: 0 }; order.push(n); } return voices[n]; };
     const frac = (s) => { const m = /^(\d+)?(\/+)?(\d+)?$/.exec(s); if (!m) return 1; let a = m[1] ? +m[1] : 1; if (m[2]) { const den = m[3] ? +m[3] : Math.pow(2, m[2].length); return a / den; } return a; };
     for (let raw of lines) {
+      const pm = /^(?:%%MIDI|I:MIDI=?)\s*(?:channel\s+\d+\s+)?program\s+(?:\d+\s+)?(\d+)/i.exec(raw.trim()); if (pm) { const pr = Math.max(0, Math.min(127, +pm[1])); if (voices[vname]) voices[vname].program = pr; else progAll = pr; continue; }
       const line = raw.replace(/%.*$/, '').trim(); if (!line) { if (started && Object.keys(voices).length) break; continue; }
       const h = /^([A-Za-z]):\s*(.*)$/.exec(line);
       if (h && !/^[A-G][,']*\d*[A-G]/.test(line.slice(0, 4)) || (h && /^[KLMQVTXC]$/.test(h[1]))) {
@@ -129,7 +130,7 @@
         else if (k === 'M') { const m = /(\d+)\/(\d+)/.exec(v); if (m) meter = +m[1] / +m[2]; else if (/C/.test(v)) meter = 1; }
         else if (k === 'Q') { const m = /(?:(\d+)\/(\d+)=)?(\d+)/.exec(v); if (m) bpm = m[1] ? Math.round(+m[3] * (+m[1] / +m[2]) * 4) : +m[3]; }
         else if (k === 'K') { key = v; acc = keySig(v); started = true; }
-        else if (k === 'V') { vname = (v.split(/\s/)[0] || 'V1'); get(vname); }
+        else if (k === 'V') { vname = (v.split(/\s/)[0] || 'V1'); const vo = get(vname); const nm = /(?:name|nm)\s*=\s*"([^"]{1,40})"/.exec(v); if (nm) vo.label = nm[1]; const cl = /clef\s*=\s*perc/i.test(v); if (cl) vo.drum = true; }
         continue;
       }
       if (!started) continue; if (/^[wW]:/.test(line)) continue;
@@ -156,7 +157,7 @@
       }
       if (vo.notes.length > MAX_NOTES) throw fail('That ABC tune has too many notes.');
     }
-    const tracks = order.map((n) => voices[n]).filter((v) => v.notes.length).map((v, i) => ({ name: order.length > 1 ? 'Voice ' + v.name : 'Melody', notes: v.notes }));
+    const tracks = order.map((n) => voices[n]).filter((v) => v.notes.length).map((v, i) => ({ name: v.label || (order.length > 1 ? 'Voice ' + v.name : 'Melody'), inst: v.label || '', program: v.program != null ? v.program : progAll, drum: !!v.drum, notes: v.notes }));
     return { bpm: bpm || 120, tracks };
   }
 

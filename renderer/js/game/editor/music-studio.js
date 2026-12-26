@@ -10,7 +10,7 @@
   const uid = (p) => p + '_' + Math.random().toString(36).slice(2, 8);
   const fmtSize = (b) => (b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB');
   let ac = null; const audio = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
-  const audition = (inst, m, v) => { try { const c = audio(); if (c.state === 'suspended') c.resume(); const k = MK(); k.seed(c, 1); const g = c.createGain(); g.gain.value = 0.8; g.connect(c.destination); const i = k.INSTRUMENTS[inst]; k.play(inst, c, g, c.currentTime + 0.02, i && i.voice ? 0.8 : 0.4, m, v || 0.8, i && i.voice ? { track: { ens: 1, vowel: 'a' } } : undefined); } catch { /* no audio */ } };
+  const audition = (inst, m, v, trk) => { try { const c = audio(); if (c.state === 'suspended') c.resume(); const k = MK(); k.seed(c, 1); const g = c.createGain(); g.gain.value = 0.8; g.connect(c.destination); const i = k.INSTRUMENTS[inst]; k.play(inst, c, g, c.currentTime + 0.02, i && i.voice ? 0.8 : 0.4, m, v || 0.8, i && i.voice ? { track: trk || { ens: 1, vowel: 'a' } } : undefined); } catch { /* no audio */ } };
 
   /** shared bits: add a song to the project as a Sound, and a status line */
   function helpers(ctx, S, say) {

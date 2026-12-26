@@ -175,21 +175,21 @@
     return cache;
   };
   var card = function (x, me) {
-    var u = /^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#', mine = me && x.user === me;
-    return '<a class="card item" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><div class="thumb ' + (x.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (x.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.displayName || x.user) + (mine ? ' <span class="tag you">You</span>' : '') + '</p><p class="meta">' + (x.kind === 'game' ? 'Game' : 'Website') + (x.source === 'github' ? ' · hosted on GitHub' : '') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + '</p></div></a>';
+    var onSite = x.source !== 'github' && serverUsable() && x.slug, u = onSite ? playHref(x) : (/^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#'), mine = me && x.user === me;
+    return '<a class="card item" href="' + esc(u) + '"' + (onSite ? '' : ' target="_blank" rel="noopener noreferrer"') + '><div class="thumb ' + (x.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (x.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(x.title || x.slug) + '</h3><p>by ' + esc(x.displayName || x.user) + (mine ? ' <span class="tag you">You</span>' : '') + '</p><p class="meta">' + (x.kind === 'game' ? 'Game' : 'Website') + (x.source === 'github' ? ' · hosted on GitHub' : '') + (x.updated ? ' · ' + new Date(x.updated).toLocaleDateString() : '') + (x.likes ? ' · 👍 ' + x.likes : '') + (x.plays ? ' · ' + x.plays + ' plays' : '') + '</p>' + ((x.tags || []).length ? '<p class="meta">' + x.tags.slice(0, 4).map(function (g) { return '#' + esc(g); }).join(' ') + '</p>' : '') + '</div></a>';
   };
   W.explore = function (box, opt) {
     opt = opt || {}; box.innerHTML = '<p class="sub">Loading…</p>';
     W.load().then(function (j) {
-      var all = j.sites || [], me = j.me, kind = 'all', who = opt.user || '', q = '';
+      var qs = new URLSearchParams(location.search), all = j.sites || [], me = j.me, kind = 'all', who = opt.user || (/^[a-z0-9_.-]{1,40}$/i.test(qs.get('user') || '') ? qs.get('user').toLowerCase() : ''), tag = (qs.get('tag') || '').toLowerCase().slice(0, 24), q = '';
       var note = j.note ? '<p class="sub" role="status">' + esc(j.note) + ' <button class="btn small" data-retry>Refresh</button></p>' : '';
       var wireRetry = function () { var r = box.querySelector('[data-retry]'); if (r) r.onclick = function () { cache = null; W.explore(box, opt); }; };
       if (opt.limit) { box.innerHTML = '<div class="grid">' + (all.slice(0, opt.limit).map(function (x) { return card(x, me); }).join('') || '<div class="card"><p>Nothing here yet – be the first to share something from the Studio.</p></div>') + '</div>'; return; }
       var chips = [['all', 'Everything'], ['game', 'Games'], ['site', 'Websites']].concat(me ? [['mine', 'My creations']] : []).concat([['people', 'People']]);
       var draw = function () {
-        var list = all.filter(function (x) { return (kind === 'all' || kind === 'people' || (kind === 'mine' ? x.user === me : x.kind === kind)) && (!who || x.user === who) && (!q || (x.title + ' ' + x.user + ' ' + (x.displayName || '')).toLowerCase().indexOf(q) >= 0); });
+        var list = all.filter(function (x) { return (kind === 'all' || kind === 'people' || (kind === 'mine' ? x.user === me : x.kind === kind)) && (!who || x.user === who) && (!tag || (x.tags || []).indexOf(tag) >= 0) && (!q || (x.title + ' ' + x.user + ' ' + (x.displayName || '')).toLowerCase().indexOf(q) >= 0); });
         var head = '<div class="toolbar"><div class="chips" role="group" aria-label="Show">' + chips.map(function (k) { return '<button class="btn" aria-pressed="' + (kind === k[0]) + '" data-k="' + k[0] + '">' + k[1] + '</button>'; }).join('') + '</div><input type="search" id="q" placeholder="Search" aria-label="Search" value="' + esc(q) + '"></div>' +
-          (who ? '<p class="sub">Showing creations by <b>' + esc(who) + '</b> · <button class="btn" data-clear>Show everyone</button></p>' : '');
+          (who ? '<p class="sub">Showing creations by <b>' + esc(who) + '</b> · <button class="btn" data-clear>Show everyone</button></p>' : '') + (tag ? '<p class="sub">Tagged <b>#' + esc(tag) + '</b> · <button class="btn" data-cleartag>Clear tag</button></p>' : '');
         var body;
         if (kind === 'people') {
           var cs = (j.creators || []).filter(function (c) { return !q || (c.user + ' ' + c.displayName).toLowerCase().indexOf(q) >= 0; });
@@ -199,13 +199,119 @@
         box.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { kind = b.getAttribute('data-k'); who = ''; draw(); }; });
         box.querySelectorAll('[data-user]').forEach(function (b) { b.onclick = function () { who = b.getAttribute('data-user'); kind = 'all'; draw(); window.scrollTo(0, 0); }; });
         box.querySelectorAll('.avatar[data-pic="1"]').forEach(function (d) { loadAvatar(d, d.getAttribute('data-u'), '1'); });
-        wireRetry(); var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); };
+        wireRetry(); var c = box.querySelector('[data-clear]'); if (c) c.onclick = function () { who = ''; draw(); }; var ct = box.querySelector('[data-cleartag]'); if (ct) ct.onclick = function () { tag = ''; draw(); };
         var qi = box.querySelector('#q'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n = box.querySelector('#q'); n.focus(); n.setSelectionRange(pos, pos); };
       };
       draw();
     }).catch(function () { box.innerHTML = '<div class="card"><h3>Nothing to show right now</h3><p>The list could not be loaded. Check your connection and try again.</p><p><button class="btn small" data-retry>Try again</button></p></div>'; var r = box.querySelector('[data-retry]'); if (r) r.onclick = function () { cache = null; W.explore(box, opt); }; });
   };
   W.stats = function (done) { W.load().then(function (j) { done({ creators: (j.creators || []).length, items: (j.sites || []).length, games: (j.sites || []).filter(function (x) { return x.kind === 'game'; }).length }); }).catch(function () { done(null); }); };
+
+    /* ---------- play page: the game in a frame on this site + everything its manifest.json says (description, tags, version, updated) and the social bits ---------- */
+  /* tiny Markdown → HTML. Everything is escaped first; only these shapes come back: headings, **bold**, *italic*, `code`, links (http/https/mailto only), lists, quotes, rules, paragraphs. No pictures, no raw HTML. */
+  var EMOJI = {}; 'smile 😄|grin 😁|joy 😂|laughing 😆|wink 😉|blush 😊|heart_eyes 😍|sunglasses 😎|thinking 🤔|neutral_face 😐|cry 😢|sob 😭|angry 😠|scream 😱|sleeping 😴|tada 🎉|confetti_ball 🎊|party 🥳|+1 👍|thumbsup 👍|-1 👎|thumbsdown 👎|clap 👏|wave 👋|pray 🙏|muscle 💪|ok_hand 👌|point_right 👉|eyes 👀|heart ❤️|broken_heart 💔|star ⭐|sparkles ✨|fire 🔥|zap ⚡|boom 💥|rocket 🚀|bulb 💡|warning ⚠️|x ❌|white_check_mark ✅|heavy_check_mark ✔️|question ❓|exclamation ❗|info ℹ️|lock 🔒|key 🔑|bell 🔔|bug 🐛|gear ⚙️|wrench 🔧|hammer 🔨|package 📦|memo 📝|book 📖|books 📚|bookmark 🔖|link 🔗|paperclip 📎|pushpin 📌|calendar 📅|clock 🕒|hourglass ⏳|mag 🔍|chart_with_upwards_trend 📈|computer 💻|iphone 📱|video_game 🎮|joystick 🕹️|game_die 🎲|trophy 🏆|medal 🏅|crown 👑|gem 💎|art 🎨|musical_note 🎵|notes 🎶|microphone 🎤|headphones 🎧|guitar 🎸|camera 📷|movie_camera 🎥|globe_with_meridians 🌐|earth_africa 🌍|sunny ☀️|cloud ☁️|rainbow 🌈|snowflake ❄️|droplet 💧|seedling 🌱|tree 🌳|cat 🐱|dog 🐶|fox 🦊|unicorn 🦄|robot 🤖|ghost 👻|skull 💀|alien 👾|pizza 🍕|coffee ☕|cake 🍰|apple 🍎|sword ⚔️|shield 🛡️|bomb 💣|dart 🎯|flag 🏁|checkered_flag 🏁|house 🏠|car 🚗|airplane ✈️|ship 🚢|arrow_right ➡️|arrow_left ⬅️|arrow_up ⬆️|arrow_down ⬇️|100 💯|hundred 💯|poop 💩|zzz 💤'.split('|').forEach(function (p) { var k = p.indexOf(' '); EMOJI[p.slice(0, k)] = p.slice(k + 1); });
+  var textOnly = function (t, fn) { return t.split(/(<[^>]+>)/).map(function (x, k, a) { return k % 2 || (/^https?:/.test(x) && /^<a /.test(a[k - 1] || '')) ? x : fn(x); }).join(''); };
+  var cleanId = function (x) { return String(x).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, ''); };
+  var md = function (src) {
+    var fn = { defs: {}, order: [] }, P = 'user-content-';
+    var inline = function (t) {
+      var codes = []; t = String(t).replace(/`([^`]+)`/g, function (m, c) { codes.push(c); return '\u0000' + (codes.length - 1) + '\u0000'; });
+      t = esc(t);
+      t = t.replace(/\[\^([^\]\s]+)\]/g, function (m, k) { if (!Object.prototype.hasOwnProperty.call(fn.defs, k)) return m; var n = fn.order.indexOf(k) + 1; if (!n) n = fn.order.push(k); var id = cleanId(k) || String(n); return '<sup class="fnref"><a href="#' + P + 'fn-' + id + '" id="' + P + 'fnref-' + id + '">' + n + '</a></sup>'; });
+      t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/~~([^~]+)~~/g, '<s>$1</s>');
+      t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (m, a, u) { u = u.replace(/&amp;/g, '&'); if (/^#[A-Za-z][\w-]*$/.test(u)) return '<a href="#' + P + esc(u.slice(1)) + '">' + a + '</a>'; return /^(https?:\/\/|mailto:)/i.test(u) ? '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer nofollow">' + a + '</a>' : a; });
+      t = textOnly(t, function (x) {
+        return x.replace(/==([^=\s](?:[^=]*[^=\s])?)==/g, '<mark>$1</mark>').replace(/(^|[^~])~([^~\s/]+)~(?!~)/g, '$1<sub>$2</sub>').replace(/\^([^^\s]+)\^/g, '<sup>$1</sup>')
+          .replace(/:([a-z0-9_+-]+):/g, function (m, n) { return Object.prototype.hasOwnProperty.call(EMOJI, n) ? EMOJI[n] : m; });
+      });
+      return t.replace(/\u0000(\d+)\u0000/g, function (m, i) { return '<code>' + esc(codes[+i]) + '</code>'; });
+    };
+    var out = [], list = null, para = [], seen = {}, flush = function () { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } }, closeList = function () { if (list) { out.push('</' + list + '>'); list = null; } };
+    var raw = String(src || '').replace(/\r/g, '').split('\n'), lines = [], fence = false;
+    for (var q = 0; q < raw.length; q++) { /* [^note]: text – collected first (indented lines continue it) */
+      if (/^\s{0,3}(```|~~~)/.test(raw[q])) fence = !fence;
+      var d = !fence && /^\[\^([^\]\s]+)\]:\s*(.*)$/.exec(raw[q]);
+      if (d) { var text = d[2]; while (q + 1 < raw.length && /^( {2,}|\t)\S/.test(raw[q + 1])) text += ' ' + raw[++q].trim(); fn.defs[d[1]] = text; } else lines.push(raw[q]);
+    }
+    lines.forEach(function (line) {
+      var m;
+      if (!line.trim()) { flush(); closeList(); return; }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(line))) {
+        flush(); closeList(); var n = Math.min(6, m[1].length + 2), txt = m[2].replace(/\s*#+\s*$/, ''), cm = /\s*\{#([A-Za-z][A-Za-z0-9_-]*)\}$/.exec(txt), id = '';
+        if (cm) { txt = txt.slice(0, cm.index); id = cm[1]; if (seen[id]) id = ''; else seen[id] = 1; }
+        out.push('<h' + n + (id ? ' id="' + P + id + '"' : '') + '>' + inline(txt) + '</h' + n + '>'); return;
+      }
+      if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(line)) { flush(); closeList(); out.push('<hr>'); return; }
+      if ((m = /^ {0,3}:\s+(.*)$/.exec(line)) && (para.length || list === 'dl')) { /* definition list: Term, then ": meaning" */
+        if (para.length) { var term = para.pop(); flush(); if (list !== 'dl') { closeList(); out.push('<dl>'); list = 'dl'; } out.push('<dt>' + inline(term) + '</dt>'); }
+        out.push('<dd>' + inline(m[1]) + '</dd>'); return;
+      }
+      if ((m = /^\s*[-*+]\s+(.*)$/.exec(line))) { flush(); if (list !== 'ul') { closeList(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(line))) { flush(); if (list !== 'ol') { closeList(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); return; }
+      if ((m = /^>\s?(.*)$/.exec(line))) { flush(); closeList(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); return; }
+      if (list !== 'dl') closeList(); para.push(line.trim());
+    });
+    flush(); closeList();
+    if (fn.order.length) {
+      var items = fn.order.map(function (k) { var id = cleanId(k) || String(fn.order.indexOf(k) + 1); return '<li id="' + P + 'fn-' + id + '">' + inline(fn.defs[k]) + ' <a href="#' + P + 'fnref-' + id + '" class="fn-back" aria-label="Back to the text">↩</a></li>'; });
+      out.push('<section class="footnotes"><hr><ol>' + items.join('') + '</ol></section>');
+    }
+    return out.join('\n');
+  };
+  W.markdown = md;
+  var ago = function (t) {
+    var s = Math.max(0, (Date.now() - t) / 1000); if (s < 90) return 'just now'; var m = s / 60; if (m < 90) return Math.round(m) + ' minutes ago'; var h = m / 60; if (h < 36) return Math.round(h) + ' hours ago'; var d = h / 24; if (d < 45) return Math.round(d) + ' days ago'; var mo = d / 30; if (mo < 18) return Math.round(mo) + ' months ago'; return Math.round(d / 365) + ' years ago';
+  };
+  var safeFrame = function (u) { return /^https:\/\//i.test(u || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(u || ''); };
+  var playHref = function (x) { return BASE + 'play/?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug); };
+  var tagLink = function (tg) { return '<a class="tag" href="' + esc(BASE + 'explore/?tag=' + encodeURIComponent(tg)) + '">#' + esc(tg) + '</a>'; };
+  W.play = function (box) {
+    var q = new URLSearchParams(location.search), user = (q.get('u') || '').toLowerCase(), slug = (q.get('s') || '').toLowerCase();
+    var msg = function (title, text) { box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><p><a class="btn primary" href="' + esc(BASE + 'explore/') + '">Explore games</a></p></div>'; };
+    if (!/^[a-z0-9_.-]{1,40}$/.test(user) || !/^[a-z0-9][a-z0-9._-]{0,48}$/.test(slug)) return msg('Pick something to play', 'Open a game from Explore.');
+    if (!serverUsable()) return msg('Not connected', 'This website is not connected to a Vextra server, so the game page cannot be loaded.');
+    box.innerHTML = '<p class="sub">Loading…</p>';
+    api('GET', '/api/play/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug)).then(function (x) {
+      document.title = (x.title || slug) + ' – Vextra Studio';
+      var c = x.creator || {}, me = x.me, mine = !!me && me === x.user, reaction = x.mine || 0, likes = x.likes || 0, dislikes = x.dislikes || 0, following = !!c.following, followers = c.followers || 0;
+      var frameOk = safeFrame(x.url);
+      box.innerHTML =
+        '<div class="play-grid"><div class="play-main">' +
+        '<div class="play-frame" id="pf">' + (frameOk ? '<iframe id="pframe" title="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen; gamepad; autoplay; clipboard-write; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-modals allow-downloads allow-orientation-lock allow-presentation"></iframe>' : '<div class="card"><p>This ' + esc(x.kind) + ' cannot be shown inside this page.</p></div>') + '</div>' +
+        '<div class="play-bar"><button class="btn" id="pfs">⛶ Fullscreen</button><a class="btn" id="pnew" target="_blank" rel="noopener noreferrer">Open in a new tab</a><span class="sp"></span>' +
+        '<button class="btn" id="plike" aria-pressed="false" title="Like"></button><button class="btn" id="pdis" aria-pressed="false" title="Dislike"></button>' +
+        '<button class="btn" id="pcopy">🔗 Copy link</button><button class="btn" id="pshare" hidden>Share…</button></div>' +
+        '<h1 class="play-title">' + esc(x.title || slug) + '</h1>' +
+        '<p class="play-meta">' + esc(x.kind === 'game' ? 'Game' : 'Website') + (x.version ? ' · v' + esc(x.version) : '') + ' · updated <time datetime="' + esc(new Date(x.updated).toISOString()) + '" title="' + esc(new Date(x.updated).toLocaleString()) + '">' + esc(ago(x.updated)) + '</time> · ' + (x.plays || 0) + ' play' + (x.plays === 1 ? '' : 's') + '</p>' +
+        ((x.tags || []).length ? '<p class="play-tags">' + x.tags.map(tagLink).join(' ') + '</p>' : '') +
+        '<div class="play-desc">' + (x.description ? md(x.description) : '<p class="sub">The creator has not written a description yet.</p>') + '</div>' +
+        '<p class="sub" id="pstatus" role="status"></p></div>' +
+        '<aside class="play-side"><div class="card play-creator"><div id="pav"></div><div><h3>' + esc(c.displayName || x.user) + '</h3><p class="sub">@' + esc(x.user) + ' · <span id="pfol">' + followers + '</span> follower' + (followers === 1 ? '' : 's') + '</p></div></div>' +
+        '<p>' + (mine ? '<span class="sub">This is your creation.</span>' : '<button class="btn primary" id="pfollow"></button>') + ' <a class="btn" href="' + esc(BASE + 'explore/?user=' + encodeURIComponent(x.user)) + '">All by ' + esc(c.displayName || x.user) + '</a></p>' +
+        '<h3 class="play-h">More from ' + esc(c.displayName || x.user) + '</h3><div class="play-more" id="pmore"></div></aside></div>';
+      var $ = function (s) { return box.querySelector(s); }, st = function (t) { $('#pstatus').textContent = t || ''; };
+      var fr = $('#pframe'); if (fr) fr.setAttribute('src', x.url); var nw = $('#pnew'); if (safeFrame(x.url)) nw.setAttribute('href', x.url); else nw.hidden = true;
+      $('#pav').appendChild(avatarNode(x.user, c.avatar, c.displayName || x.user, 'lg'));
+      var drawReact = function () {
+        var l = $('#plike'), d = $('#pdis'); l.textContent = '👍 ' + likes; d.textContent = '👎 ' + dislikes; l.setAttribute('aria-pressed', String(reaction > 0)); d.setAttribute('aria-pressed', String(reaction < 0)); l.classList.toggle('on', reaction > 0); d.classList.toggle('on', reaction < 0);
+      };
+      var drawFollow = function () { var f = $('#pfollow'); if (f) { f.textContent = following ? 'Following ✓' : 'Follow'; f.setAttribute('aria-pressed', String(following)); } $('#pfol').textContent = followers; };
+      var needLogin = function () { st(token() ? 'Could not do that – try again in a moment.' : 'Sign in from the Vextra Studio app (Cloud ▸ Open website) to like games and follow people.'); };
+      var react = function (v) {
+        var nv = reaction === v ? 0 : v; api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/react', { value: nv }).then(function (j) { reaction = j.mine || 0; likes = j.likes || 0; dislikes = j.dislikes || 0; drawReact(); st(''); }).catch(function (e) { if (e && e.status === 401) setToken(''); needLogin(); });
+      };
+      $('#plike').onclick = function () { react(1); }; $('#pdis').onclick = function () { react(-1); };
+      var fb = $('#pfollow'); if (fb) fb.onclick = function () { api('POST', '/api/follow/' + encodeURIComponent(x.user), { on: !following }).then(function (j) { following = !!j.following; followers = j.followers || 0; drawFollow(); st(''); }).catch(function (e) { if (e && e.status === 401) setToken(''); needLogin(); }); };
+      drawReact(); drawFollow();
+      var link = location.origin + location.pathname + '?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug);
+      $('#pcopy').onclick = function () { var done = function () { st('Link copied.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { st(link); }); else st(link); };
+      if (navigator.share) { var sb = $('#pshare'); sb.hidden = false; sb.onclick = function () { navigator.share({ title: x.title, text: 'Play ' + x.title + ' on Vextra', url: link }).catch(function () {}); }; }
+      $('#pfs').onclick = function () { var t = $('#pf'); if (t.requestFullscreen) t.requestFullscreen().catch(function () { st('Fullscreen is not available here.'); }); };
+      var more = $('#pmore'); more.innerHTML = (x.more || []).map(function (m) { return '<a class="card item" href="' + esc(playHref(m)) + '"><div class="thumb ' + (m.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (m.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(m.title || m.slug) + '</h3><p class="sub">' + (m.likes || 0) + ' likes · ' + (m.plays || 0) + ' plays</p></div></a>'; }).join('') || '<p class="sub">Nothing else yet.</p>';
+      /* count this visit once (the server also limits repeats) */
+      api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/view').catch(function () {});
+    }).catch(function (e) { if (e && e.status === 404) msg('Not found', 'This game was unpublished or the link is wrong.'); else msg('Could not load', 'The game page could not be loaded. Check your connection and try again.'); });
+  };
 
   /* account page: your profile as the app has it (read-only here). Accounts are created and edited in the app; names are unique across Vextra. */
   W.account = function (root) {

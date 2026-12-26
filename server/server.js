@@ -53,6 +53,8 @@ store.projects = load('projects', {});    // id -> {id, name, owner, members:{us
 store.published = load('published', {});  // user/slug -> {user, slug, kind, title, updated, files:int}
 store.boards = load('boards', {});        // gameId -> board -> [{name, score, user, at}]
 store.anticheat = load('anticheat', { events: [], bans: {} }); // events: [{game, player, check, detail, strikes, action, at, ip}], bans: 'game|player' -> {until, at}
+store.bundles = load('bundles', {});      // user/slug -> {user, slug, name, version, description, tags, dim, updated, downloads, icon:'png'|…, vxscript|graph}
+store.social = load('social', { likes: {}, follows: {}, plays: {} }); // likes: 'user/slug' -> {username: 1|-1}; follows: follower -> [creators]; plays: 'user/slug' -> n
 store.saves = load('saves', {});          // user/gameId/slot -> {data, at}
 const flushers = {}; const dirty = (n) => { clearTimeout(flushers[n]); flushers[n] = setTimeout(() => save(n), 150); };
 process.on('SIGINT', () => { for (const n of Object.keys(store)) save(n); process.exit(0); });
@@ -131,12 +133,12 @@ const presence = {}; // pid -> user -> {file, at}
 /* ------------------------------------------------------------------ routes */
 async function api(req, res, url, ip) {
   const m = req.method, p = url.pathname, seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.17', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
+  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.18', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
 
   /* --- hosting (this computer only) --- */
   if (p.startsWith('/api/host')) {
     if (!HOST_.isAdmin(req)) return fail(res, 403, 'Hosting can only be changed from the Vextra app on the computer that runs this server');
-    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.17' });
+    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.18' });
     if (m !== 'POST') return fail(res, 405, 'Use POST');
     const b = await readJson(req);
     try {
@@ -224,7 +226,11 @@ async function api(req, res, url, ip) {
       for (const [id, pr] of Object.entries(store.projects)) { if (pr.owner === u.username) { fs.rmSync(projDir(id), { recursive: true, force: true }); delete store.projects[id]; } else delete pr.members[u.username]; }
       for (const [k, v] of Object.entries(store.published)) if (v.user === u.username) delete store.published[k]; fs.rmSync(path.join(DATA, 'published', u.username), { recursive: true, force: true });
       for (const k of Object.keys(store.saves)) if (k.startsWith(u.username + '/')) delete store.saves[k];
-      delete store.users[u.username]; for (const n of ['users', 'sessions', 'projects', 'published', 'saves']) dirty(n); return send(res, 200, { ok: true });
+      for (const k of Object.keys(store.bundles)) if (k.startsWith(u.username + '/')) delete store.bundles[k]; fs.rmSync(path.join(DATA, 'bundles', u.username), { recursive: true, force: true });
+      for (const k of Object.keys(store.social.likes)) { if (k.startsWith(u.username + '/')) delete store.social.likes[k]; else if (store.social.likes[k]) delete store.social.likes[k][u.username]; }
+      for (const k of Object.keys(store.social.plays)) if (k.startsWith(u.username + '/')) delete store.social.plays[k];
+      delete store.social.follows[u.username]; for (const k of Object.keys(store.social.follows)) store.social.follows[k] = store.social.follows[k].filter((x) => x !== u.username);
+      delete store.users[u.username]; for (const n of ['users', 'sessions', 'projects', 'published', 'saves', 'bundles', 'social']) dirty(n); return send(res, 200, { ok: true });
     }
   }
   if (p === '/api/me/password' && m === 'POST') {
@@ -288,7 +294,7 @@ async function api(req, res, url, ip) {
         const eu = ghPageUrl(b.external); if (!eu) return fail(res, 400, 'The address must be a GitHub Pages address (https://NAME.github.io/…)');
         if (Object.values(store.published).filter((x) => x.user === u.username).length >= 30 && !store.published[key]) return fail(res, 403, 'Site limit reached');
         if (!(await ghProof(eu, u.username))) return fail(res, 400, 'That page does not say it belongs to you yet (vextra.json with your username). GitHub Pages can take a minute or two after publishing – try again.');
-        store.published[key] = { user: u.username, slug, kind: b.kind === 'site' ? 'site' : 'game', title: String(b.title || slug).slice(0, 80), updated: Date.now(), files: 0, bytes: 0, external: eu.href, source: 'github', gameId: b.gameId ? String(b.gameId).slice(0, 80) : undefined }; dirty('published');
+        store.published[key] = { user: u.username, slug, kind: b.kind === 'site' ? 'site' : 'game', title: String(b.title || slug).slice(0, 80), updated: Date.now(), files: 0, bytes: 0, external: eu.href, source: 'github', gameId: b.gameId ? String(b.gameId).slice(0, 80) : undefined, ...metaOf(b) }; dirty('published');
         fs.rmSync(pubDir(u.username, slug), { recursive: true, force: true });
         return send(res, 200, { url: eu.href, site: store.published[key] });
       }
@@ -296,12 +302,14 @@ async function api(req, res, url, ip) {
       if (names.length > 2000) return fail(res, 413, 'Too many files'); let total = 0; const bufs = {};
       for (const n of names) { const rel = safePath(n); if (!rel) return fail(res, 400, 'Invalid file name: ' + n); const buf = decode(files[n]); if (!buf) return fail(res, 400, 'Invalid content for ' + n); total += buf.length; bufs[rel] = buf; }
       if (total > 80 * 1024 * 1024) return fail(res, 413, 'Site is larger than 80 MB'); if (Object.values(store.published).filter((x) => x.user === u.username).length >= 30 && !store.published[key]) return fail(res, 403, 'Site limit reached');
-      const dir = pubDir(u.username, slug), tmp = dir + '.tmp-' + rid(3); fs.mkdirSync(tmp, { recursive: true }); for (const [rel, buf] of Object.entries(bufs)) { const full = path.join(tmp, rel); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, buf); }
+      const meta = metaOf(b), dir = pubDir(u.username, slug), tmp = dir + '.tmp-' + rid(3); fs.mkdirSync(tmp, { recursive: true }); for (const [rel, buf] of Object.entries(bufs)) { const full = path.join(tmp, rel); fs.mkdirSync(path.dirname(full), { recursive: true }); fs.writeFileSync(full, buf); }
+      /* manifest.json: what this game says about itself (written by the server from the publish form). A site that already ships its own manifest.json (e.g. a web-app manifest) keeps it untouched. */
+      if (!fs.existsSync(path.join(tmp, 'manifest.json'))) fs.writeFileSync(path.join(tmp, 'manifest.json'), JSON.stringify({ format: 'vextra-manifest', title: String(b.title || slug).slice(0, 80), author: u.username, kind: b.kind === 'game' ? 'game' : 'site', ...meta, updated: new Date().toISOString() }, null, 2));
       fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(path.dirname(dir), { recursive: true }); fs.renameSync(tmp, dir);
-      store.published[key] = { user: u.username, slug, kind: b.kind === 'game' ? 'game' : 'site', title: String(b.title || slug).slice(0, 80), updated: Date.now(), files: names.length, bytes: total, gameId: b.gameId ? String(b.gameId).slice(0, 80) : undefined }; dirty('published');
+      store.published[key] = { user: u.username, slug, kind: b.kind === 'game' ? 'game' : 'site', title: String(b.title || slug).slice(0, 80), updated: Date.now(), files: names.length, bytes: total, gameId: b.gameId ? String(b.gameId).slice(0, 80) : undefined, ...meta }; dirty('published');
       return send(res, 200, { url: siteUrl(req, u.username, slug), site: store.published[key] });
     }
-    if (m === 'DELETE') { delete store.published[key]; fs.rmSync(pubDir(u.username, slug), { recursive: true, force: true }); dirty('published'); return send(res, 200, { ok: true }); }
+    if (m === 'DELETE') { delete store.published[key]; delete store.social.likes[key]; delete store.social.plays[key]; dirty('social'); fs.rmSync(pubDir(u.username, slug), { recursive: true, force: true }); dirty('published'); return send(res, 200, { ok: true }); }
   }
 
   /* --- game services: leaderboards & cloud saves --- */
@@ -334,13 +342,75 @@ async function api(req, res, url, ip) {
     if (m === 'DELETE') { delete store.saves[key]; dirty('saves'); return send(res, 200, { ok: true }); }
   }
   /* auth for games hosted on this server: players sign in against the same account store */
+  /* --- the play page of the website: details, views, like / dislike, follow --- */
+  if (seg[1] === 'play' && seg[2] && seg[3]) {
+    const user = String(seg[2]).toLowerCase(), slug = String(seg[3]).toLowerCase(), key = user + '/' + slug, x = store.published[key]; if (!x) return fail(res, 404, 'Not found');
+    const me = authUser(req);
+    if (!seg[4] && m === 'GET') {
+      const mine = Object.values(store.published).filter((y) => y.user === user && y.slug !== slug).sort((a, b) => b.updated - a.updated).slice(0, 12).map((y) => siteBrief(req, y));
+      return send(res, 200, { ...siteBrief(req, x), description: x.description || '', ...likeCounts(key, me), creator: creatorCard(user, me), more: mine, me: me ? me.username : null });
+    }
+    if (seg[4] === 'view' && m === 'POST') { if (!limited(ip, 'view:' + key, 1, 10 * 60e3)) { store.social.plays[key] = (store.social.plays[key] || 0) + 1; dirty('social'); } return send(res, 200, { plays: store.social.plays[key] || 0 }); }
+    if (seg[4] === 'react' && m === 'POST') {
+      const u = need(req, res); if (!u) return; if (limited(ip, 'react', 60, 60e3)) return fail(res, 429, 'Slow down'); const b = await readJson(req), v = Math.sign(Number(b.value) || 0);
+      const l = (store.social.likes[key] ||= {}); if (v) l[u.username] = v; else delete l[u.username]; dirty('social'); return send(res, 200, likeCounts(key, u));
+    }
+  }
+  if (seg[1] === 'creator' && seg[2] && m === 'GET') { const user = String(seg[2]).toLowerCase(); if (!store.users[user]) return fail(res, 404, 'Not found'); const me = authUser(req); return send(res, 200, { creator: creatorCard(user, me), sites: Object.values(store.published).filter((y) => y.user === user).sort((a, b) => b.updated - a.updated).slice(0, 60).map((y) => siteBrief(req, y)), bundles: Object.values(store.bundles).filter((y) => y.user === user).map(bundleBrief) }); }
+  if (seg[1] === 'follow' && seg[2] && m === 'POST') {
+    const u = need(req, res); if (!u) return; const user = String(seg[2]).toLowerCase(); if (!store.users[user]) return fail(res, 404, 'Not found'); if (user === u.username) return fail(res, 400, 'You cannot follow yourself');
+    if (limited(ip, 'follow', 60, 60e3)) return fail(res, 429, 'Slow down'); const b = await readJson(req), list = (store.social.follows[u.username] ||= []).filter((x) => x !== user);
+    if (b.on !== false) { if (list.length >= 500) return fail(res, 403, 'You follow too many people'); list.push(user); } store.social.follows[u.username] = list; dirty('social'); return send(res, 200, creatorCard(user, u));
+  }
+  /* --- published bundles (Vextra Studio ▸ block editor ▸ More bundles) --- */
+  if (seg[1] === 'bundles') {
+    if (!seg[2] && m === 'GET') { const q = String(url.searchParams.get('q') || '').toLowerCase().slice(0, 60); const list = Object.values(store.bundles).filter((x) => !q || (x.name + ' ' + x.description + ' ' + x.tags.join(' ') + ' ' + x.user).toLowerCase().includes(q)).sort((a, b) => (b.downloads || 0) - (a.downloads || 0) || b.updated - a.updated).slice(0, 100); return send(res, 200, { bundles: list.map(bundleBrief) }); }
+    if (seg[2] && !seg[3] && m === 'PUT') {
+      const u = need(req, res); if (!u) return; const slug = seg[2].toLowerCase(); if (!safeSlug(slug)) return fail(res, 400, 'Bundle address: letters, numbers, - _ . (max 49)'); const key = u.username + '/' + slug;
+      if (limited(ip, 'bundlepub', 30, 600e3)) return fail(res, 429, 'Too many publishes, wait a few minutes'); const b = await readJson(req);
+      if (Object.values(store.bundles).filter((x) => x.user === u.username).length >= 50 && !store.bundles[key]) return fail(res, 403, 'Bundle limit reached (50)');
+      const name = cleanText(b.name, 60).trim(); if (!name) return fail(res, 400, 'Give the bundle a name');
+      const o = { user: u.username, slug, name, version: cleanVersion(b.version), description: cleanText(b.description, 8000), tags: cleanTags(b.tags), dim: ['2d', '3d', 'both'].includes(b.dim) ? b.dim : 'both', updated: Date.now(), downloads: (store.bundles[key] || {}).downloads || 0 };
+      if (typeof b.vxscript === 'string' && b.vxscript.trim()) { if (b.vxscript.length > 200000) return fail(res, 413, 'The bundle is too large'); o.vxscript = b.vxscript; }
+      else if (b.graph && Array.isArray(b.graph.nodes) && Array.isArray(b.graph.wires)) { const js = JSON.stringify({ nodes: b.graph.nodes, wires: b.graph.wires }); if (js.length > 1.5e6) return fail(res, 413, 'The bundle is too large'); o.graph = JSON.parse(js); }
+      else return fail(res, 400, 'The bundle has no blocks');
+      let ic = null; if (b.icon) { ic = iconBytes(b.icon); if (ic.err) return fail(res, 400, ic.err); }
+      const ip_ = bundleIconPath(u.username, slug);
+      if (ic) { fs.mkdirSync(path.dirname(ip_), { recursive: true }); fs.writeFileSync(ip_, ic.bytes); o.icon = ic.ext; } else if (b.icon === null && !b.keepIcon) { try { fs.rmSync(ip_, { force: true }); } catch { /* none */ } } else if (store.bundles[key] && store.bundles[key].icon) o.icon = store.bundles[key].icon;
+      store.bundles[key] = o; dirty('bundles'); return send(res, 200, { ok: true, bundle: bundleBrief(o) });
+    }
+    if (seg[2] && seg[3] && !seg[4] && m === 'GET') { const key = String(seg[2]).toLowerCase() + '/' + String(seg[3]).toLowerCase(), x = store.bundles[key]; if (!x) return fail(res, 404, 'Not found'); if (url.searchParams.get('use') === '1' && !limited(ip, 'dl:' + key, 1, 600e3)) { x.downloads = (x.downloads || 0) + 1; dirty('bundles'); } return send(res, 200, { ...bundleBrief(x), vxscript: x.vxscript, graph: x.graph }); }
+    if (seg[2] && seg[3] && seg[4] === 'icon' && m === 'GET') { const key = String(seg[2]).toLowerCase() + '/' + String(seg[3]).toLowerCase(), x = store.bundles[key]; if (!x || !x.icon) return fail(res, 404, 'No icon'); let buf; try { buf = fs.readFileSync(bundleIconPath(x.user, x.slug)); } catch { return fail(res, 404, 'No icon'); } res.writeHead(200, { ...CORS, 'Content-Type': 'image/' + x.icon, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'cross-origin' }); return res.end(buf); }
+    if (seg[2] && seg[3] && !seg[4] && m === 'DELETE') { const u = need(req, res); if (!u) return; if (String(seg[2]).toLowerCase() !== u.username) return fail(res, 403, 'That is not your bundle'); const key = u.username + '/' + String(seg[3]).toLowerCase(); delete store.bundles[key]; try { fs.rmSync(bundleIconPath(u.username, String(seg[3]).toLowerCase()), { force: true }); } catch { /* none */ } dirty('bundles'); return send(res, 200, { ok: true }); }
+    return fail(res, 404, 'Not found');
+  }
   if (p === '/api/explore' && m === 'GET') {   /* public: everything that was published, and who made it */
     const all = Object.values(store.published).sort((a, b) => b.updated - a.updated), me = authUser(req), who = new Map();
     for (const x of all) { const c = who.get(x.user) || { user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, avatar: !!(store.users[x.user] && store.users[x.user].avatar), items: 0, updated: 0 }; c.items++; c.updated = Math.max(c.updated, x.updated); who.set(x.user, c); }
-    return send(res, 200, { me: me ? me.username : null, creators: [...who.values()].sort((a, b) => b.updated - a.updated).slice(0, 200), sites: all.slice(0, 200).map((x) => ({ user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, slug: x.slug, title: x.title, kind: x.kind, updated: x.updated, source: x.source || 'vextra', url: siteUrl(req, x.user, x.slug) })) });
+    return send(res, 200, { me: me ? me.username : null, creators: [...who.values()].sort((a, b) => b.updated - a.updated).slice(0, 200), sites: all.slice(0, 200).map((x) => siteBrief(req, x)) });
   }
   return fail(res, 404, 'Not found');
 }
+/* ------------------------------------------------------------------ manifest (what a published game says about itself) & bundles */
+const cleanText = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').slice(0, n);
+const cleanTags = (t) => (Array.isArray(t) ? t : String(t || '').split(',')).map((x) => cleanText(x, 24).trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '')).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8);
+const cleanVersion = (v) => (/^\d{1,4}(\.\d{1,4}){0,2}(-[0-9A-Za-z.-]{1,16})?$/.test(String(v || '').trim()) ? String(v).trim() : '1.0.0');
+/** the public part of a published game's manifest.json */
+function metaOf(b) { const m = (b && typeof b.meta === 'object' && b.meta) || {}; return { description: cleanText(m.description, 8000), tags: cleanTags(m.tags), version: cleanVersion(m.version) }; }
+const ICON_RE = /^data:image\/(png|jpeg|webp|gif);base64,([A-Za-z0-9+/=]+)$/;
+function iconBytes(dataUrl) {
+  const mt = ICON_RE.exec(String(dataUrl || '')); if (!mt) return { err: 'Use a PNG, JPEG, WebP or GIF picture for the icon' };
+  const bytes = Buffer.from(mt[2], 'base64'); if (bytes.length < 50 || bytes.length > 200 * 1024) return { err: 'The icon is too big (200 KB max – the app shrinks it for you)' };
+  const png = bytes.slice(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), jpg = bytes[0] === 0xff && bytes[1] === 0xd8, webp = bytes.slice(0, 4).toString() === 'RIFF' && bytes.slice(8, 12).toString() === 'WEBP', gif = bytes.slice(0, 3).toString() === 'GIF';
+  if (!((mt[1] === 'png' && png) || (mt[1] === 'jpeg' && jpg) || (mt[1] === 'webp' && webp) || (mt[1] === 'gif' && gif))) return { err: 'That file is not really a ' + mt[1].toUpperCase() + ' picture' };
+  return { ext: mt[1], bytes };
+}
+const bundleIconPath = (u, s) => path.join(DATA, 'bundles', u, s + '.icon');
+const likeCounts = (key, me) => { const l = store.social.likes[key] || {}; let up = 0, down = 0; for (const v of Object.values(l)) { if (v > 0) up++; else if (v < 0) down++; } return { likes: up, dislikes: down, mine: me ? l[me.username] || 0 : 0 }; };
+const followerCount = (user) => Object.values(store.social.follows).filter((a) => a.includes(user)).length;
+const creatorCard = (user, me) => { const u = store.users[user]; return { user, displayName: (u && u.display) || user, avatar: u && u.avatar ? String(u.avatarAt || 1) : '', followers: followerCount(user), following: !!(me && (store.social.follows[me.username] || []).includes(user)), items: Object.values(store.published).filter((x) => x.user === user).length, bundles: Object.values(store.bundles).filter((x) => x.user === user).length }; };
+const siteBrief = (req, x) => ({ user: x.user, displayName: (store.users[x.user] && store.users[x.user].display) || x.user, slug: x.slug, title: x.title, kind: x.kind, updated: x.updated, source: x.source || 'vextra', url: siteUrl(req, x.user, x.slug), version: x.version || '', tags: x.tags || [], likes: likeCounts(x.user + '/' + x.slug).likes, plays: store.social.plays[x.user + '/' + x.slug] || 0 });
+const bundleBrief = (x) => ({ user: x.user, slug: x.slug, name: x.name, version: x.version, description: x.description, tags: x.tags, dim: x.dim, updated: x.updated, downloads: x.downloads || 0, icon: x.icon ? String(x.updated) : '', displayName: (store.users[x.user] && store.users[x.user].display) || x.user });
 function siteUrl(req, user, slug) { const ex = store.published[user + '/' + slug]; if (ex && ex.external) return ex.external; const hs = HOST_.status(); const base = PUBLIC_URL || (hs.on && hs.url ? String(hs.url).replace(/\/$/, '') : '') || `http://${req.headers.host}`; return `${base}/p/${user}/${slug}/`; }
 
 /* ------------------------------------------------------------------ public hosting */
@@ -351,7 +421,7 @@ function serveSite(req, res, url) {
   const rel = safePath(rest.join('/')) || 'index.html'; const root = pubDir(user, slug); let full = path.join(root, rel);
   if (!full.startsWith(root + path.sep) && full !== root) return send(res, 403, 'Forbidden');
   try { if (fs.statSync(full).isDirectory()) full = path.join(full, 'index.html'); } catch { /* handled below */ }
-  fs.readFile(full, (err, buf) => { if (err) { fs.readFile(path.join(root, '404.html'), (e2, b2) => (e2 ? send(res, 404, 'Not found') : send(res, 404, b2, { 'Content-Type': MIME.html }))); return; } const ext = path.extname(full).slice(1).toLowerCase(); send(res, 200, buf, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'public, max-age=30', 'X-Frame-Options': 'SAMEORIGIN' }); });
+  fs.readFile(full, (err, buf) => { if (err) { fs.readFile(path.join(root, '404.html'), (e2, b2) => (e2 ? send(res, 404, 'Not found') : send(res, 404, b2, { 'Content-Type': MIME.html }))); return; } const ext = path.extname(full).slice(1).toLowerCase(); send(res, 200, buf, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'public, max-age=30', 'Content-Security-Policy': 'frame-ancestors https: http://localhost:* http://127.0.0.1:*' }); });
 }
 function explorePage(req, res) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));

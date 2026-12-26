@@ -52,8 +52,8 @@ fs.writeFileSync(idx, html);
 
 /* the main website (site/) + its settings. VEXTRA_SERVER_URL = the Vextra server that handles accounts and sharing (empty = no accounts). */
 /* The three pages are kept under site/pages/ with DIFFERENT file names (home.html, explore.html, account.html) and placed here as index.html files. When all three were called index.html in different folders, copying or unzipping the project on some systems flattened them and the last one (Explore) replaced the home page. Anything else called index.html / explore / account directly in site/ is an old leftover and is ignored. */
-fs.cpSync(path.join(root, 'site'), out, { recursive: true, filter: (src) => { const r = path.relative(path.join(root, 'site'), src).split(path.sep); return !(r[0] === 'pages' || (r.length === 1 && r[0] === 'index.html') || r[0] === 'explore' || r[0] === 'account'); } });
-const PAGES = { 'home.html': 'index.html', 'explore.html': 'explore/index.html', 'account.html': 'account/index.html' };
+fs.cpSync(path.join(root, 'site'), out, { recursive: true, filter: (src) => { const r = path.relative(path.join(root, 'site'), src).split(path.sep); return !(r[0] === 'pages' || (r.length === 1 && r[0] === 'index.html') || r[0] === 'explore' || r[0] === 'account' || r[0] === 'play'); } });
+const PAGES = { 'home.html': 'index.html', 'explore.html': 'explore/index.html', 'account.html': 'account/index.html', 'play.html': 'play/index.html' };
 for (const [from, to] of Object.entries(PAGES)) {
   const src = path.join(root, 'site', 'pages', from); let t; try { t = fs.readFileSync(src, 'utf8'); } catch { console.error('[web] missing site/pages/' + from); process.exit(1); }
   const depth = to.split('/').length - 1, okAssets = depth === 0 ? /src="site\.js"/.test(t) && /href="site\.css"/.test(t) : /src="\.\.\/site\.js"/.test(t) && /href="\.\.\/site\.css"/.test(t);

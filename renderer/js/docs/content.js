@@ -921,6 +921,20 @@ Options: \`node scripts/uninstall.js --mode=clean|full --auto --dry-run --keep-d
 
 You can also clean app data from **Settings → About & maintenance**.`);
 
+  A('markdown', 'Reference', 'Markdown support', `# Markdown support
+Descriptions (bundles and published games), the Markdown preview and these docs all use the same Markdown. The website's play page supports the same features, except pictures and raw HTML, which are never shown.
+
+| You type | You get |
+|---|---|
+| \`### My Great Heading {#custom-id}\` | A heading with your own link target. Link to it with \`[jump](#custom-id)\`. |
+| \`Term\` then a new line \`: Meaning\` | A definition list. Add more \`: Meaning\` lines for more definitions. |
+| \`Text[^1]\` and \`[^1]: The note.\` | A footnote. The notes are collected at the end with a ↩ link back. |
+| \`:tada:\` \`:rocket:\` \`:+1:\` | Emoji (about 130 names). Unknown names stay as typed. |
+| \`==highlight==\` | Highlighted text. |
+| \`H~2~O\` and \`E=mc^2^\` | Subscript and superscript (no spaces inside). |
+
+Also supported: headings, **bold**, *italic*, ~~strikethrough~~, \`code\`, links, lists, task lists, tables, quotes, rules and code blocks. Everything is escaped, so raw HTML is shown as text.`);
+
   A('vxscript', 'Making games', 'Project packs & Night Shift', `# Project packs & the Night Shift game
 
 > Open the Code view beside the blocks and edit the VXScript text; the blocks follow as you type.
@@ -934,7 +948,7 @@ In the Explorer, **Ctrl/Cmd+click** adds or removes a file, **Shift+click** sele
 A pack is a ZIP of a project. **Opening one** (double-click, File → Open or the Command Palette) unpacks it into its own folder and builds everything: \`.vxs\` scripts become blocks, every \`.vxgame\` is checked and gets a web build in \`build/\`. Programs (.exe, .sh …) and unsafe paths are never written. Make one with *Pack this folder*.
 
 ## Night Shift: Tape 07
-A 3D found-footage horror game seen through a VHS camcorder (the **VHS Tape** shader block): three levels, four cutscenes, objectives, a flashlight with a battery and a stalker that hunts by sound. It is built **only from blocks**: open it from the game editor's *Examples*, or open \`examples/night-shift/night-shift.vxgame\` from the download, and edit any behaviour in the Logic tab. The folder also has a ready \`.vxpack\` and a web build.
+A 3D found-footage horror game seen through a VHS camcorder (the **VHS Tape** shader block): three levels, four cutscenes, objectives, a flashlight with a battery and a stalker that hunts by sound. It is built **only from blocks**: open it from the game editor's *Examples*, and edit any behaviour in the Logic tab.
 
 ## Pause menu, frame rate & FPS\n![video: Game settings – the dialog, then the player's pause menu and Settings screen](docs/clips/game-settings.webm)\n\n*Demo – Game settings in the editor, and what players see.*\n\nPress **Esc** (or ☰ on a touch screen) in any game: **Resume, Settings, Restart level, Quit**. *Game settings* sets the **frame rate** (automatic or 30–240 FPS), turns the pause menu on or off, and **Debug mode** shows the FPS counter while playing. Players can also change volume, frame rate and the counter in the pause menu; their choice is remembered.\n\n# Hosting & collaborating
 **Settings → Host & share.** Private by default. Public mode offers a **ghost domain** (a tunnel address that hides your real IP; the helper is downloaded only after you agree) or a **direct port forward** (UPnP, which shows your real IP). For a direct port forward, Vextra **finds your public address by itself** (UPnP, or an address lookup) and shows the full link, e.g. \`https://203.0.113.7:8788\`; if it can't (or you use a domain name), type it under **Your public address** and press Save. The **self-signed certificate** is made for that share, **lives exactly as long as the share** (the same auto-stop time) and is **deleted when sharing stops**; **Delete certificate** removes it earlier (not while it is in use). Hand out invite codes and set an auto-stop as needed. Switch back to private to stop everything.
