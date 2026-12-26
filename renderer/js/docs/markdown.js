@@ -90,6 +90,35 @@
     return out.join('\n');
   }
 
+  /* render() as real DOM nodes: the HTML is parsed in an inert document and only allow-listed tags / attributes are copied over, so text written by other people or by the AI
+     can never bring scripts, event handlers or javascript: links into the page (no innerHTML on the live page). */
+  const OK_TAGS = new Set('p h1 h2 h3 h4 h5 h6 ul ol li a strong b em i s code pre blockquote hr br table thead tbody tr th td img figure video track input mark sub sup dl dt dd section span div button'.split(' '));
+  const OK_ATTR = new Set('class id href src alt title data-doc data-fn data-lang type checked disabled controls loop muted playsinline preload aria-label kind srclang label target rel'.split(' '));
+  const okUrl = (u) => { u = String(u).trim(); return /^(https?:|mailto:|#)/i.test(u) || /^data:image\/(png|jpe?g|gif|webp);/i.test(u) || !/^[a-z][a-z0-9+.-]*:/i.test(u); }; /* web, mail, in-page or relative links only */
+  function clean(src, into) {
+    for (const n of Array.from(src.childNodes)) {
+      if (n.nodeType === 3) { into.appendChild(document.createTextNode(n.nodeValue)); continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.tagName.toLowerCase(); if (!OK_TAGS.has(tag)) { clean(n, into); continue; } /* unknown element: keep its text, drop the element */
+      const el = document.createElement(tag);
+      for (const a of Array.from(n.attributes)) {
+        const k = a.name.toLowerCase(), v = a.value;
+        if (k === 'style') { if (/^--lnw:\d{1,3}ch$/.test(v.trim())) el.setAttribute('style', v.trim()); continue; }
+        if (!OK_ATTR.has(k)) continue;
+        if ((k === 'href' || k === 'src') && !okUrl(v)) continue;
+        el.setAttribute(k, v);
+      }
+      if (tag === 'a' && el.getAttribute('target') === '_blank') el.setAttribute('rel', 'noopener noreferrer');
+      if (tag === 'input') { el.setAttribute('type', 'checkbox'); el.setAttribute('disabled', ''); }
+      clean(n, el); into.appendChild(el);
+    }
+    return into;
+  }
+  function node(md, opts) {
+    const doc = new DOMParser().parseFromString('<!doctype html><body>' + render(md, opts), 'text/html');
+    return clean(doc.body, document.createDocumentFragment());
+  }
+
   /* footnote links jump inside the text that holds them (never change the app's own address) */
   if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest && e.target.closest('a[data-fn]'); if (!a) return; e.preventDefault();
@@ -97,5 +126,5 @@
     const t = box.querySelector('#' + (window.CSS && CSS.escape ? CSS.escape(id) : id)) || document.getElementById(id); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
-  VX.markdown = { render, inline, slug, esc };
+  VX.markdown = { node, render, inline, slug, esc };
 })();

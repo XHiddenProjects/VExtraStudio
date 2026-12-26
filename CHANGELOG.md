@@ -22,6 +22,9 @@ The app and the website are both 4.9.18.
 - The server lets the **website embed published games** (`Content-Security-Policy: frame-ancestors https: http://localhost:* http://127.0.0.1:*` instead of `X-Frame-Options: SAMEORIGIN`).
 - Deleting an account also deletes its published bundles, likes, play counts and follows.
 
+### Security
+- Fixed the three CodeQL alerts (*DOM text reinterpreted as HTML* in the bundle description preview and the AI chat, and the related exception-text alert). Markdown shown from descriptions and AI replies is now built as DOM nodes through an allow-list (`VX.markdown.node`) instead of assigning HTML strings to `innerHTML`.
+
 ### Removed
 - The `examples/` folder (Night Shift files) is gone from the repository. Night Shift is still in the editor's *Examples*.
 

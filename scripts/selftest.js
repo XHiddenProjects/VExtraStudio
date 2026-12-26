@@ -32,6 +32,7 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
     ok(/<dl><dt>Apple<\/dt><dd>A fruit<\/dd><\/dl>/.test(x), 'markdown: definition list');
     ok(/<sub>2<\/sub>/.test(x) && /<sup>2<\/sup>/.test(x) && /<mark>hi<\/mark>/.test(x) && /🎉/.test(x), 'markdown: subscript, superscript, highlight, emoji');
     ok(/class="fnref"/.test(x) && /<li id="fn-a">The note\./.test(x), 'markdown: footnotes');
+    { const R2 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/node\(md, opts\)/.test(R2('renderer/js/docs/markdown.js')) && !/innerHTML\s*=\s*VX\.markdown/.test(R2('plugins/vextra-ai.js') + R2('renderer/js/game/editor/bundle-library.js')), 'markdown shown from other people / the AI is built as sanitized DOM nodes (no innerHTML)'); }
     ok(!/<script/i.test(ctx.VX.markdown.render('==<script>x</script>== [^q] ^<img src=x onerror=1>^')), 'markdown extras stay escaped'); }
   { const code = fs.readFileSync(path.join(__dirname, '..', 'site/site.js'), 'utf8'); const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const smd = new Function('esc', code.slice(code.indexOf('var EMOJI'), code.indexOf('W.markdown = md;')) + ';return md;')(esc2);
