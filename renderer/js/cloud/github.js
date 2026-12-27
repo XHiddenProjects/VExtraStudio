@@ -83,6 +83,13 @@ jobs:
   const ID_RE = /^[a-z0-9]{8,16}$/, ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
   /* a new id is 11 characters: g (a game) or s (a site) and 10 random ones – the website can then say "game" or "site" even for a link that no longer exists. Older 10-character ids keep working. */
   const newId = (taken, kind) => { for (let k = 0; k < 50; k++) { const a = new Uint8Array(10); (typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : require('crypto').webcrypto).getRandomValues(a); const id = (kind === 'site' ? 's' : 'g') + Array.from(a, (x) => ID_CHARS[x % ID_CHARS.length]).join(''); if (!taken.has(id)) return id; } throw new Error('Could not make a unique id – try again.'); };
+  /** the list of everything published in a repository: catalog.json (older repositories: games.json) → array of items, or null when it is not online yet */
+  async function catalogOf(f, base) {
+    for (const name of ['catalog.json', 'games.json']) {
+      try { const r = await f(base + name + '?t=' + Date.now(), { cache: 'no-store' }); if (r.status === 200) { const j = await r.json(); const l = Array.isArray(j.items) ? j.items : Array.isArray(j.games) ? j.games : null; if (l) return l; } } catch { /* try the next name */ }
+    }
+    return null;
+  }
   const dirOf = (kind) => (kind === 'site' ? 'sites' : 'games');
   const cleanAvatar = (v) => { v = String(v || '').trim(); return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 40000 ? v : ''; };
   const cleanTagList = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(x)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 8);
@@ -160,7 +167,7 @@ jobs:
     const results = [];
     const base = 'https://' + owner.toLowerCase() + '.github.io/' + (repo.toLowerCase() === owner.toLowerCase() + '.github.io' ? '' : repo + '/');
     /* ids already used in this repository (so a new one never repeats an old one) */
-    const live = {}; try { const gj = await f(base + 'games.json?t=' + Date.now(), { cache: 'no-store' }); if (gj.ok) for (const g of ((await gj.json()).games || [])) if (g && g.slug && ID_RE.test(g.id || '')) live[g.slug] = g.id; } catch { /* fine: not published yet */ }
+    const live = {}; for (const g of (await catalogOf(f, base)) || []) if (g && g.slug && ID_RE.test(g.id || '')) live[g.slug] = g.id;
     const acct = o.account || {}, authorName = t(acct.displayName || acct.username, 40), authorAvatar = cleanAvatar(acct.avatar);
     for (const it of items) {
       step('Saving ' + (it.kind === 'site' ? 'your site' : 'your game') + ' “' + it.slug + '”…');
@@ -183,7 +190,7 @@ jobs:
     step('GitHub is building ' + (results.length > 1 ? 'your pages' : 'your page') + ' (about a minute)…');
     const tries = deps.fast ? 3 : 50, up = new Set();
     for (let i = 0; i < tries && up.size < results.length; i++) {
-      let cat = null; try { const gj = await f(base + 'games.json?t=' + Date.now(), { cache: 'no-store' }); if (gj.status === 200) cat = (await gj.json()).games || []; } catch { /* not online yet */ }
+      const cat = await catalogOf(f, base);
       for (const r of results) { if (up.has(r.slug)) continue; try { const x = await f(r.url + 'vextra.json?t=' + Date.now(), { cache: 'no-store' }); if (x.status === 200) { const j = await x.json(); /* online when the page itself AND the catalogue the short link reads (games.json) both list the new version */ if (String(j.vextraUser || '').toLowerCase() === r.meta.vextraUser && j.id === r.meta.id && Number(j.updated) === r.meta.updated && cat && cat.some((g) => g && g.id === r.meta.id && g.slug === r.slug)) up.add(r.slug); } } catch { /* not online yet */ } }
       if (up.size < results.length) await sleep(deps.fast ? 0 : 6000);
     }

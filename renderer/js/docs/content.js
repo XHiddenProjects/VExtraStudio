@@ -929,7 +929,7 @@ Publish games and websites for free from your own GitHub account. Nobody needs y
 3. Tick what to publish – every open game and your website project folder – and fill in the title, address name and optional description, tags and version. Several can go at once.
 4. Wait about a minute. You get a short link on the Vextra website (\`play/?g=you/k7x2m9qa4b\`, a unique id that never changes for that page) and the direct GitHub Pages address. Publishing the same name again updates it and loads its description, tags and version back into the form.
 
-Games are saved in \`games/<name>/\` and websites in \`sites/<name>/\` of that repository. The public address is the same for both (\`…/vextrastudio-libs/<name>/\`), so a name can be used once. A site that an older version put in \`games/\` moves to \`sites/\` when you publish it again. Short links start with \`g\` for a game or \`s\` for a site.
+Games are saved in \`games/<name>/\` and websites in \`sites/<name>/\` of that repository. The public address is the same for both (\`…/vextrastudio-libs/<name>/\`), so a name can be used once. A site that an older version put in \`games/\` moves to \`sites/\` when you publish it again. A file \`catalog.json\` in the repository lists everything published (games and websites); the short links read it. Short links start with \`g\` for a game or \`s\` for a site.
 
 Websites go up as a whole folder. Use relative links (\`images/a.png\`, not \`/images/a.png\`). Only web file types are uploaded; anything else is listed as skipped. Each item writes a \`manifest.json\` that the website reads for the description, tags, version and last-updated date.
 

@@ -61,8 +61,9 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 - **Runner fallbacks** only change the machine image (GitHub-hosted images); no new third-party actions were added. Tauri's own signing/updater settings are untouched.
 - **Full screen / quit messages** between a game and the page around it carry only `{ vx: 'fullscreen' | 'fsstate' | 'quit', on }` – no data, no tokens. The Vextra website acts only on messages whose sender is its own game frame (`event.source`), and the game acts on `fsstate` only from its parent window. Quit goes to `history.back()` or the website's own Explore page – never to an address taken from a message.
 - **`sites/` folder**: the same checks as `games/` (allowed file types, sizes, no links out of the folder). The builder now leaves out a bad *file* instead of skipping the whole page; nothing that is not on the allow-list is ever copied to the published site. The folder name is still limited to `[a-z0-9._-]`, and a name is used once per repository.
+- **`catalog.json`** (formerly `games.json`) is read over https from the repository owner's own `github.io` address, limited to 6 seconds, and every entry is validated (`slug` `[a-z0-9._-]`, id `[a-z0-9]{8,16}`, text trimmed and cut) before it is used. The old name is only a fallback.
 - **Short ids** start with `g` or `s`; the website uses that letter only to choose a word ("game" / "site") for an error message – never to decide what is loaded or trusted.
-- **Card links**: the id for a GitHub-hosted card is read from the repository's own `games.json` over https (validated `[a-z0-9]{8,16}`), on at most 12 repositories per page load; it never sends a token.
+- **Card links**: the id for a GitHub-hosted card is read from the repository's own `catalog.json` over https (validated `[a-z0-9]{8,16}`), on at most 12 repositories per page load; it never sends a token.
 - **Markdown editor**: still only edits text. The preview uses the same tag / attribute allow-list DOM builder (no HTML string is parsed); icons are created with `createElementNS`. Pasting an address over selected text only accepts `http(s)://` addresses.
 
 ## v4.9.21 notes

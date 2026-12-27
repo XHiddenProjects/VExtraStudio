@@ -4,7 +4,7 @@
  * A game lives in games/<slug>/ and a website in sites/<slug>/, each with index.html and vextra.json ({ title, kind, id, vextraUser, description, created, … }).
  * (Older versions kept websites in games/ too: what vextra.json says it is – "kind" – wins over the folder it is in.)
  * It checks every page (allowed file types, sizes, no links out of the folder), copies the good files into _site/<slug>/, fingerprints them (sha256)
- * and writes _site/games.json (the catalogue the short links read), _site/404.html and _site/index.html (a small gallery).
+ * and writes _site/catalog.json (the list of everything published – games and websites – that the short links read), _site/404.html and _site/index.html (a small gallery).
  * One odd file never takes a whole page down: that file is left out and reported as a warning. A folder with no index.html is skipped. Nothing here stops the others. */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
@@ -54,7 +54,7 @@ function build(gamesDir, outDir, sitesDir) {
   }
   /* GitHub shows this for any address in the repository that does not exist, instead of its own plain 404 */
   fs.writeFileSync(path.join(outDir, '404.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Not found</title><style>body{font:16px/1.5 system-ui,sans-serif;background:#0f1218;color:#e6e9ef;margin:0;display:grid;place-items:center;min-height:100vh;text-align:center}main{max-width:460px;padding:28px}h1{margin:.2em 0;font-size:28px}p{color:#aab2c0}a{display:inline-block;margin:6px 4px;padding:10px 16px;border-radius:10px;background:#e8ebf5;color:#111;text-decoration:none;font-weight:600}a.o{background:transparent;color:#e6e9ef;border:1px solid #556}</style></head><body><main><div style="font-size:54px" aria-hidden="true">🎮</div><h1>Nothing here (404)</h1><p>This game or site is not published at this address. It may have been unpublished or renamed, or it was published just now and GitHub is still building it (about a minute).</p><p><a id="g" href="/">Browse this gallery</a><a class="o" href="https://xhiddenprojects.github.io/VExtraStudio/explore/">Explore on Vextra Studio</a></p></main><script>(function(){var s=location.pathname.split('/')[1];if(/\\.github\\.io$/.test(location.hostname)&&s&&s.indexOf('.')<0)document.getElementById('g').href='/'+s+'/';})();</script></body></html>`);
-  fs.writeFileSync(path.join(outDir, 'games.json'), JSON.stringify({ generated: new Date().toISOString(), games: report.games }, null, 2));
+  fs.writeFileSync(path.join(outDir, 'catalog.json'), JSON.stringify({ generated: new Date().toISOString(), items: report.games }, null, 2));
   const cardsOf = (kind) => report.games.filter((g) => g.kind === kind).map((g) => `<a class="c" href="${esc(g.slug)}/"><b>${esc(g.title)}</b><span>${esc(g.description)}</span></a>`).join('');
   const section = (name, kind) => { const c = cardsOf(kind); return c ? `<h2>${name}</h2><div class="g">${c}</div>` : ''; };
   const body = section('Games', 'game') + section('Websites', 'site') || '<p>Nothing published yet.</p>';

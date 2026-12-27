@@ -128,9 +128,11 @@
   var cache = null, CK = 'vx-explore-cache';
   var timeout = function (ms) { return new Promise(function (_, no) { setTimeout(function () { no(new Error('timeout')); }, ms); }); };
   var getJSON = function (url, ms) { return Promise.race([fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }), timeout(ms || 8000)]); };
+  /* the list of everything a repository published (games and websites): catalog.json, or games.json in repositories that were not published again yet → array */
+  var getCatalog = function (root, ms) { return getJSON(root + 'catalog.json', ms).catch(function () { return getJSON(root + 'games.json', ms); }).then(function (j) { return Array.isArray(j.items) ? j.items : Array.isArray(j.games) ? j.games : []; }); };
   var lsGet = function (k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   var lsSet = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
-  /* games that live on people's own GitHub: found through the "vextra-games" topic, read from each repository's published games.json. No Vextra server is needed. */
+  /* games that live on people's own GitHub: found through the "vextra-games" topic, read from each repository's published catalog.json. No Vextra server is needed. */
   var fromGitHub = function () {
     var c = lsGet('vx-gh-cache'); if (c && c.t > Date.now() - 10 * 60e3 && c.sites) return Promise.resolve(c.sites);
     return getJSON('https://api.github.com/search/repositories?q=topic:vextra-games&sort=updated&per_page=30', 8000).then(function (r) {
@@ -138,8 +140,8 @@
         var own = String((repo.owner && repo.owner.login) || ''), name = String(repo.name || '');
         if (!/^[A-Za-z0-9-]{1,39}$/.test(own) || !/^[A-Za-z0-9._-]{1,100}$/.test(name)) return [];
         var root = 'https://' + own.toLowerCase() + '.github.io/' + (name.toLowerCase() === own.toLowerCase() + '.github.io' ? '' : name + '/');
-        return getJSON(root + 'games.json', 6000).then(function (j) {
-          return (Array.isArray(j.games) ? j.games : []).filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')); }).map(function (g) {
+        return getCatalog(root, 6000).then(function (list) {
+          return list.filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')); }).map(function (g) {
             var by = /^[A-Za-z0-9_.-]{1,40}$/.test(String(g.vextraUser || '')) ? String(g.vextraUser) : own;
             var gid = /^[a-z0-9]{8,16}$/.test(String(g.id || '')) ? String(g.id) : '', dn = String(g.authorName || '').trim().slice(0, 40);
             return { user: by.toLowerCase(), displayName: dn || by, slug: g.slug, kind: g.kind === 'site' ? 'site' : 'game', title: String(g.title || g.slug).trim().slice(0, 80), url: root + g.slug + '/', updated: Number(g.updated) || 0, source: 'github', tags: (Array.isArray(g.tags) ? g.tags : []).map(function (t) { return String(t).toLowerCase(); }).filter(function (t) { return /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(t); }).slice(0, 8), share: gid ? own.toLowerCase() + '/' + (name === 'vextrastudio-libs' || name === 'vextra-games' ? '' : name + '/') + gid : '' };
@@ -175,12 +177,12 @@
     });
     return cache;
   };
-  /* Items the Vextra server lists as "hosted on GitHub" only know the page address. Their short id lives in the games.json of the repository, so it is read from there (once per repository) and the card links to ?g=owner/id. Never fails: a card without an id keeps the long link. */
+  /* Items the Vextra server lists as "hosted on GitHub" only know the page address. Their short id lives in the catalog.json of the repository, so it is read from there (once per repository) and the card links to ?g=owner/id. Never fails: a card without an id keeps the long link. */
   var addShares = function (sites) {
     var roots = {}; (sites || []).forEach(function (x) { if (x && x.source === 'github' && !x.share && /^https:\/\//i.test(x.url || '')) { var m = /^(https:\/\/([a-z0-9-]+)\.github\.io\/(?:([A-Za-z0-9._-]+)\/)?)([A-Za-z0-9._-]+)\/?$/i.exec(x.url); if (m) { var k = m[1]; (roots[k] = roots[k] || { root: k, owner: m[2].toLowerCase(), repo: m[3] || '', items: [] }).items.push({ x: x, slug: m[4] }); } } });
     return Promise.all(Object.keys(roots).slice(0, 12).map(function (k) {
       var r = roots[k]; if (!r.repo) return null;
-      return getJSON(r.root + 'games.json', 6000).then(function (j) { var by = {}; (Array.isArray(j.games) ? j.games : []).forEach(function (g) { if (g && /^[a-z0-9]{8,16}$/.test(String(g.id || ''))) by[g.slug] = g.id; }); r.items.forEach(function (it) { var id = by[it.slug]; if (id) it.x.share = r.owner + '/' + (r.repo === 'vextrastudio-libs' || r.repo === 'vextra-games' ? '' : r.repo + '/') + id; }); }).catch(function () {});
+      return getCatalog(r.root, 6000).then(function (list) { var by = {}; list.forEach(function (g) { if (g && /^[a-z0-9]{8,16}$/.test(String(g.id || ''))) by[g.slug] = g.id; }); r.items.forEach(function (it) { var id = by[it.slug]; if (id) it.x.share = r.owner + '/' + (r.repo === 'vextrastudio-libs' || r.repo === 'vextra-games' ? '' : r.repo + '/') + id; }); }).catch(function () {});
     })).then(function () { return sites; }, function () { return sites; });
   };
   var card = function (x, me) {
@@ -281,15 +283,15 @@
   var safeFrame = function (u) { return /^https:\/\//i.test(u || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(u || ''); };
   var playHref = function (x) { return BASE + 'play/?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug); };
   var tagLink = function (tg) { return '<a class="tag" href="' + esc(BASE + 'explore/?tag=' + encodeURIComponent(tg)) + '">#' + esc(tg) + '</a>'; };
-  /* a short link  owner/id  (or owner/repo/id)  →  the page's address, through the games.json that GitHub publishing keeps in the repository. Nothing is stored on this website, and an id never repeats inside one owner. */
+  /* a short link  owner/id  (or owner/repo/id)  →  the page's address, through the catalog.json that GitHub publishing keeps in the repository. Nothing is stored on this website, and an id never repeats inside one owner. */
   var resolveId = function (code) {
     var m = /^([A-Za-z0-9-]{1,39})\/(?:([A-Za-z0-9._-]{1,100})\/)?([a-z0-9]{8,16})$/.exec(String(code || '').trim()); if (!m) return Promise.reject({ status: 400 });
     var owner = m[1].toLowerCase(), repos = m[2] ? [m[2]] : ['vextrastudio-libs', 'vextra-games'], id = m[3], i = 0;
     var next = function () {
       if (i >= repos.length) return Promise.reject({ status: 404 });
       var root = 'https://' + owner + '.github.io/' + repos[i++] + '/';
-      return getJSON(root + 'games.json', 6000).then(function (j) {
-        var hit = (Array.isArray(j.games) ? j.games : []).filter(function (x) { return x && x.id === id && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(x.slug || '')); })[0];
+      return getCatalog(root, 6000).then(function (list) {
+        var hit = list.filter(function (x) { return x && x.id === id && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(x.slug || '')); })[0];
         if (!hit) throw new Error('no match'); return { url: root + hit.slug + '/', kind: hit.kind === 'site' ? 'site' : hit.kind === 'game' ? 'game' : '' };
       }).catch(next);
     };
@@ -312,9 +314,9 @@
           version: /^[0-9A-Za-z.+-]{1,20}$/.test(String(m.version || '')) ? String(m.version) : '', updated: when(m.updated) || when(m.created), creator: { displayName: nm || by, avatarData: pic }, account: !!m.vextraUser, missing: !!ghOwner && miss >= 2, gid: '', share: '', more: [] };
         var rid = String(m.id || ''); if (ghOwner && /^[a-z0-9]{8,16}$/.test(rid) && segs.length === 2) x.share = ghOwner[1].toLowerCase() + '/' + (segs[0] === 'vextrastudio-libs' || segs[0] === 'vextra-games' ? '' : segs[0] + '/') + rid;
         if (!segs.length) return x;
-        /* the catalogue next to it (GitHub publishing writes games.json) gives "More from this creator" without any server */
-        return getJSON(parent + 'games.json', 6000).then(function (j) {
-          x.more = (Array.isArray(j.games) ? j.games : []).filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')) && g.slug !== segs[segs.length - 1]; }).slice(0, 12).map(function (g) { return { title: String(g.title || g.slug).slice(0, 80), kind: g.kind === 'site' ? 'site' : 'game', src: parent + g.slug + '/' }; });
+        /* the catalogue next to it (GitHub publishing writes catalog.json) gives "More from this creator" without any server */
+        return getCatalog(parent, 6000).then(function (list) {
+          x.more = list.filter(function (g) { return g && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(g.slug || '')) && g.slug !== segs[segs.length - 1]; }).slice(0, 12).map(function (g) { return { title: String(g.title || g.slug).slice(0, 80), kind: g.kind === 'site' ? 'site' : 'game', src: parent + g.slug + '/' }; });
           return x;
         }).catch(function () { return x; });
       });
