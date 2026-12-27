@@ -18,8 +18,8 @@ const sleep = (s) => { if (s > 0) Atomics.wait(new Int32Array(new SharedArrayBuf
 let code = 1;
 for (let n = 1; n <= tries; n++) {
   // a shell is used so "npm" (npm.cmd on Windows) is found; the command comes from the workflow file, never from user input
-  const win = process.platform === 'win32', q = (a) => (win && /[\s&|<>^"]/.test(a) ? '"' + a.replace(/"/g, '\\"') + '"' : a);
-  const r = cp.spawnSync(q(cmd[0]), cmd.slice(1).map(q), { stdio: 'inherit', shell: win });
+  const win = process.platform === 'win32';
+  const r = cp.spawnSync(cmd[0], cmd.slice(1), { stdio: 'inherit', shell: win, windowsVerbatimArguments: true });
   code = r.status === null ? 1 : r.status;
   if (code === 0) { if (n > 1) console.log(`::notice title=Worked on try ${n}::“${cmd.join(' ')}” failed before and then worked.`); process.exit(0); }
   if (n < tries) {
