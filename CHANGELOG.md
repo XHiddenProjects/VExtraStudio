@@ -2,7 +2,28 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.20] — current
+## [4.9.21] — current
+
+The app and the website are both 4.9.21.
+
+### Added
+- **Short play links**: published GitHub pages now get a unique id, and the share link is `…/VExtraStudio/play/?g=owner/id` (for example `?g=xhiddenprojects/k7x2m9qa4b`) instead of the long `?src=https%3A%2F%2F…` address. The id is made once, kept when you publish the same page again, and never repeats (it is checked against the repository's `games.json` and the other pages in the same publish; the checker also drops a repeated id). The website turns the id into the real address by reading the owner's `games.json`, so nothing is stored on the website. Old `?src=` links still work.
+- **The Vextra account is shown, not the web address**: the manifest now carries the account's display name and a small picture, so the play page shows *Admin · @admin* with the account picture instead of `xhiddenprojects.github.io`.
+- **Profile page**: the account page now has a tidy button row (*My public page*, *Explore*, *Sign out of this browser*), a count of your games and sites, and a **Your games and sites** list with everything that account published (server and GitHub Pages).
+- **Markdown editor** for every description box (publish forms, the GitHub popup, bundle details): Write / Preview tabs, a toolbar (bold, italic, strikethrough, heading, quote, lists, code, highlight, sub/superscript, link, footnote), Ctrl+B / Ctrl+I / Ctrl+K and a character counter.
+- **Publishing again fills the form back in**: when a page is already published, the description, tags and version are loaded from it (GitHub Pages and the Vextra server) so you can change them; raise the version when you change something.
+- **Custom 404**: the GitHub repository now serves a friendly `404.html` (not GitHub's plain one), and the website's play page shows its own "This game is not published here" message with *Check again* when a page does not exist.
+
+### Fixed
+- **Publishing went to the wrong repository**: a saved repository name from before the rename (`vextra-games`) was created again. The old default name is now only used when that repository already exists; otherwise `vextrastudio-libs` is used and remembered.
+- **Touch buttons fired twice**: a finger on the game's Touch Button (and the Joystick / on-screen controls) also counted as a tap on the game. Those controls are now left to themselves.
+- **Trimming**: titles, descriptions, tags, versions, names, repository names and the `generator` field are trimmed everywhere (no more `"Vextra Studio "`). The app version was read from the wrong place, which caused that trailing space.
+- The "published" check waits for the new version of the page (not an older build) before saying it is live.
+
+### Notes
+- Tested with a pretend GitHub, local servers and a browser: short links, 404 message, creator card, editor, builder and trimming. Not tested on a real GitHub account, the live website, a phone for the touch fix, or a real Windows/Tauri build. The profile page list was only syntax-checked.
+
+## [4.9.20]
 
 The app and the website are both 4.9.20.
 

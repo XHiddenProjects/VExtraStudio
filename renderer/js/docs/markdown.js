@@ -126,6 +126,29 @@
     return root;
   }
 
+  /* ---------- Markdown editor: toolbar + Write / Preview, used for every description box ---------- */
+  function editor(o) {
+    o = o || {}; const max = o.max || 8000;
+    const mk = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else if (k === 'onclick') e.addEventListener('click', attrs[k]); else if (attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } for (const c of kids) if (c != null) e.append(c); return e; };
+    const ta = mk('textarea', { rows: o.rows || 6, placeholder: o.placeholder || 'Write your description. Markdown works: **bold**, lists, [links](https://…), ==highlight==, footnotes and more.', maxlength: max, 'aria-label': o.label || 'Description (Markdown)', spellcheck: 'true' }); ta.value = String(o.value || '');
+    const prev = mk('div', { class: 'md mde-prev' }); prev.hidden = true; const count = mk('span', { class: 'mde-count' });
+    const upd = () => { count.textContent = ta.value.length + ' / ' + max; };
+    const put = (text, a, b) => { ta.focus(); ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+    const wrap = (l, r, ph) => () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b) || ph; put(l + sel + r, a, b); ta.setSelectionRange(a + l.length, a + l.length + sel.length); };
+    const lines = (pre) => () => { const a = ta.selectionStart, b = ta.selectionEnd, st = ta.value.lastIndexOf('\n', a - 1) + 1, blk = ta.value.slice(st, b), out = blk.split('\n').map((x, k) => (typeof pre === 'function' ? pre(k) : pre) + x).join('\n'); put(out, st, b); };
+    const link = () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b) || 'link text'; put('[' + sel + '](https://)', a, b); const u = a + sel.length + 3; ta.setSelectionRange(u, u + 8); };
+    const note = () => { const n = (ta.value.match(/\[\^\d+\]:/g) || []).length + 1, a = ta.selectionStart; put('[^' + n + ']', a, ta.selectionEnd); const end = ta.value.length; ta.setRangeText('\n\n[^' + n + ']: Note text', end, end, 'preserve'); ta.dispatchEvent(new Event('input', { bubbles: true })); };
+    const tools = [['B', 'Bold (Ctrl+B)', wrap('**', '**', 'bold'), 'font-weight:800'], ['I', 'Italic (Ctrl+I)', wrap('*', '*', 'italic'), 'font-style:italic'], ['S', 'Strikethrough', wrap('~~', '~~', 'text'), 'text-decoration:line-through'], ['H', 'Heading', lines('### '), ''], ['❝', 'Quote', lines('> '), ''], ['•', 'Bulleted list', lines('- '), ''], ['1.', 'Numbered list', lines((k) => (k + 1) + '. '), ''], ['</>', 'Code', wrap('`', '`', 'code'), 'font-family:monospace'], ['==', 'Highlight', wrap('==', '==', 'text'), ''], ['x₂', 'Subscript', wrap('~', '~', '2'), ''], ['x²', 'Superscript', wrap('^', '^', '2'), ''], ['🔗', 'Link (Ctrl+K)', link, ''], ['[^]', 'Footnote', note, '']];
+    const bar = mk('div', { class: 'mde-bar', role: 'toolbar', 'aria-label': 'Formatting' }, ...tools.map(([t, tip, fn, st]) => mk('button', { type: 'button', class: 'mde-btn', title: tip, 'aria-label': tip.replace(/ \(.*\)/, ''), style: st, onclick: fn }, t)));
+    const tab = (label, on) => mk('button', { type: 'button', class: 'mde-tab', 'aria-pressed': on ? 'true' : 'false', onclick: () => show(label === 'Preview') }, label);
+    const tw = tab('Write', true), tp = tab('Preview', false);
+    const show = (p) => { prev.hidden = !p; ta.hidden = p; bar.hidden = p; tw.setAttribute('aria-pressed', p ? 'false' : 'true'); tp.setAttribute('aria-pressed', p ? 'true' : 'false'); if (p) { prev.style.minHeight = ta.offsetHeight + 'px'; prev.replaceChildren(node(String(ta.value).replace(/!\[/g, '[').trim() || '*Nothing to preview yet.*')); } else ta.focus(); };
+    ta.addEventListener('input', upd); ta.addEventListener('keydown', (e) => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase(); const f = k === 'b' ? tools[0][2] : k === 'i' ? tools[1][2] : k === 'k' ? link : null; if (f) { e.preventDefault(); f(); } });
+    const el = mk('div', { class: 'mde' }, mk('div', { class: 'mde-top' }, mk('div', { class: 'mde-tabs' }, tw, tp), count), bar, ta, prev); upd();
+    Object.defineProperty(el, 'value', { get: () => ta.value, set: (v) => { ta.value = String(v == null ? '' : v); upd(); }, configurable: true }); el.focus = () => ta.focus();
+    return el;
+  }
+
   /* footnote links jump inside the text that holds them (never change the app's own address) */
   if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
     const a = e.target && e.target.closest && e.target.closest('a[data-fn]'); if (!a) return; e.preventDefault();
@@ -133,5 +156,5 @@
     const t = box.querySelector('#' + (window.CSS && CSS.escape ? CSS.escape(id) : id)) || document.getElementById(id); if (t) t.scrollIntoView({ block: 'center', behavior: 'smooth' });
   });
 
-  VX.markdown = { node, render, inline, slug, esc };
+  VX.markdown = { editor, node, render, inline, slug, esc };
 })();

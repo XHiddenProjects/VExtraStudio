@@ -48,7 +48,7 @@
     /* touch -> mouse + gestures */
     let t0 = null, lastTap = 0, pinch0 = 0;
     /* a finger on a button, link or text box of the game's own screens (alerts, store, menus) belongs to that control: calling preventDefault there stops the phone from turning the tap into a click, so those buttons did nothing on mobile */
-    const onControl = (e) => { const t = e.target; return !!(t && t.closest && t !== c && t.closest('button,a[href],input,select,textarea,label,[data-vx-tap]')); };
+    const onControl = (e) => { const t = e.target; return !!(t && t.closest && t !== c && t.closest('button,a[href],input,select,textarea,label,[data-vx-tap],[data-vx-touch]')); }; /* [data-vx-touch]: the game's own Touch Button / Joystick / on-screen controls handle their finger themselves – without this the same touch also counted as a tap on the game (a button press hit twice) */
     I.listen(c, 'touchstart', (e) => {
       if (onControl(e)) { I.audioUnlock(); return; }
       e.preventDefault(); I.audioUnlock();

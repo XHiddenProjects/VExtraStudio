@@ -133,12 +133,12 @@ const presence = {}; // pid -> user -> {file, at}
 /* ------------------------------------------------------------------ routes */
 async function api(req, res, url, ip) {
   const m = req.method, p = url.pathname, seg = p.split('/').filter(Boolean); // ['api', ...]
-  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.20', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
+  if (p === '/api/health') return send(res, 200, { ok: true, name: 'vextra-server', version: '4.9.21', time: Date.now(), register: ALLOW_REGISTER, minPassword: MIN_PASSWORD, invite: HOST_.requireInvite(req) });
 
   /* --- hosting (this computer only) --- */
   if (p.startsWith('/api/host')) {
     if (!HOST_.isAdmin(req)) return fail(res, 403, 'Hosting can only be changed from the Vextra app on the computer that runs this server');
-    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.20' });
+    if (p === '/api/host' && m === 'GET') return send(res, 200, { ...HOST_.status(), version: '4.9.21' });
     if (m !== 'POST') return fail(res, 405, 'Use POST');
     const b = await readJson(req);
     try {
@@ -392,7 +392,7 @@ async function api(req, res, url, ip) {
   return fail(res, 404, 'Not found');
 }
 /* ------------------------------------------------------------------ manifest (what a published game says about itself) & bundles */
-const cleanText = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').slice(0, n);
+const cleanText = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, '').slice(0, n).trim();
 const cleanTags = (t) => (Array.isArray(t) ? t : String(t || '').split(',')).map((x) => cleanText(x, 24).trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '')).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 8);
 const cleanVersion = (v) => (/^\d{1,4}(\.\d{1,4}){0,2}(-[0-9A-Za-z.-]{1,16})?$/.test(String(v || '').trim()) ? String(v).trim() : '1.0.0');
 /** the public part of a published game's manifest.json */

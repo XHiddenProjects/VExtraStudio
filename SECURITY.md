@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.20** (see `VERSION`). This policy was last reviewed for 4.9.20.
+Current version: **4.9.21** (see `VERSION`). This policy was last reviewed for 4.9.21.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,16 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.21 notes
+
+- **Short links `play/?g=owner/id`**: the value must match `owner[/repo]/id` (letters, digits, `-`, `.`, `_`; id 8–16 lowercase letters/digits) or it is refused. It is turned into an address only on `https://<owner>.github.io/<repo>/`, so a link cannot point anywhere else; the page then goes through the same checks and sandbox as `?src=`. Ids are random (about 50 bits) and checked for repeats; an id is a public label, not a secret.
+- **Account name and picture in the manifest**: the display name is stripped of control and direction characters and limited to 40 characters; the picture is a ≤ 40 KB `data:image/png|jpeg|webp` string that is checked again by the website before it is shown (anything else is ignored). Nothing secret is stored: no token, no email.
+- **Markdown editor**: it only edits text; the preview uses the same DOM builder with the tag / attribute allow-list as before. Descriptions are trimmed and limited to 8000 characters.
+- **404 page**: `404.html` is static text with a link back to the gallery; the one inline script reads only the page's own address.
+- **Touch controls**: on-screen controls are no longer also treated as taps on the game (a logic fix, no new permission).
+- **Repository choice**: an old default repository name is replaced by the new default only when the old one does not exist, so a repository you own is never switched away from.
+- Everything entered is trimmed before it is stored or sent (titles, descriptions, tags, versions, repository names, token).
 
 ## v4.9.20 notes
 

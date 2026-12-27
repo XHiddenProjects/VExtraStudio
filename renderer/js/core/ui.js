@@ -65,6 +65,7 @@
       const rows = fields.map((f) => {
         let input;
         if (f.type === 'select') { input = h('select', {}, (f.options || []).map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return h('option', { value: v }, l); })); input.value = f.value ?? ''; }
+        else if (f.type === 'markdown' && VX.markdown && VX.markdown.editor) input = VX.markdown.editor({ rows: f.rows || 6, placeholder: f.placeholder, value: f.value, label: f.label });
         else if (f.type === 'textarea') input = h('textarea', { rows: f.rows || 4, placeholder: f.placeholder || '' }, f.value ?? '');
         else if (f.type === 'checkbox') { input = h('input', { type: 'checkbox' }); input.checked = !!f.value; }
         else input = h('input', { type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '', autocomplete: f.type === 'password' ? 'off' : undefined });

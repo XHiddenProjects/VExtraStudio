@@ -25,3 +25,15 @@
 .md sub, .md sup { font-size: .75em; line-height: 0; } .md sup.fnref a { text-decoration: none; padding: 0 1px; }
 .md dl { margin: 10px 0; } .md dt { font-weight: 600; margin-top: 8px; } .md dd { margin: 2px 0 2px 18px; color: var(--muted); }
 .md .footnotes { font-size: 12.5px; color: var(--muted); } .md .footnotes ol { padding-left: 20px; } .md .footnotes hr { margin: 18px 0 8px; } .md .fn-back { text-decoration: none; margin-left: 4px; }
+/* Markdown editor (descriptions) */
+.mde { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mde-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mde-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.mde-tab { background: transparent; border: 0; color: var(--muted); padding: 4px 12px; cursor: pointer; font: inherit; font-size: 12px; }
+.mde-tab[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 25%, transparent); color: var(--text, inherit); font-weight: 600; }
+.mde-count { font-size: 11px; color: var(--muted); }
+.mde-bar { display: flex; flex-wrap: wrap; gap: 3px; }
+.mde-btn { min-width: 30px; height: 28px; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 12px; }
+.mde-btn:hover, .mde-btn:focus-visible { background: color-mix(in srgb, var(--accent) 22%, transparent); outline: none; border-color: var(--accent); }
+.mde textarea { width: 100%; box-sizing: border-box; min-height: 110px; resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.mde-prev { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; overflow: auto; max-height: 320px; }
