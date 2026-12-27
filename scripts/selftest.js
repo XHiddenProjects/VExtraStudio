@@ -32,6 +32,7 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
     ok(/<dl><dt>Apple<\/dt><dd>A fruit<\/dd><\/dl>/.test(x), 'markdown: definition list');
     ok(/<sub>2<\/sub>/.test(x) && /<sup>2<\/sup>/.test(x) && /<mark>hi<\/mark>/.test(x) && /🎉/.test(x), 'markdown: subscript, superscript, highlight, emoji');
     ok(/class="fnref"/.test(x) && /<li id="fn-a">The note\./.test(x), 'markdown: footnotes');
+    { const R5 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/o\.repo \|\| 'vextrastudio-libs'/.test(R5('renderer/js/cloud/github.js')) && /githubRepo \|\| 'vextrastudio-libs'/.test(R5('renderer/js/app/integrations.js')), 'the default GitHub Pages repository is vextrastudio-libs'); }
     { const R4 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); const cu = R4('renderer/js/cloud/cloud-ui.js'), st = R4('site/site.js');
       ok(/C\.isLocal\(\)/.test(cu) && /Publish to GitHub Pages/.test(cu) && /play\/\?src=/.test(cu), 'a publish to a server on this computer offers GitHub Pages and a website link');
       ok(/Publish a site\/game/.test(R4('renderer/js/app/integrations.js')), 'the GitHub button is called Publish a site/game');
@@ -290,11 +291,13 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         if (u.pathname === '/user/repos') { repos.add('x'); return res(201, { private: false, default_branch: 'main' }); }
         if (/\/pages$/.test(u.pathname)) return res(m === 'POST' ? 201 : 204, {});
         const cm = /^\/repos\/Pat\/vextra-games\/contents\/(.+)$/.exec(u.pathname);
-        if (cm) { const rel = decodeURIComponent(cm[1]); if (m === 'GET') return files[rel] ? res(200, files[rel]) : res(404, {}); files[rel] = { content: body.content, sha: 's' + Object.keys(files).length }; return res(201, {}); }
+        if (cm) { const rel = decodeURIComponent(cm[1]); if (m === 'GET') return files[rel] ? res(200, files[rel]) : res(404, {}); if (m === 'DELETE') { delete files[rel]; return res(200, {}); } files[rel] = { content: body.content, sha: 's' + Object.keys(files).length }; return res(201, {}); }
         return res(500, { message: 'unexpected ' + m + ' ' + u.pathname });
       };
       const steps = [], r1 = await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build', onStep: (t) => steps.push(t) });
-      ok(r1.url === 'https://pat.github.io/vextra-games/my-game/' && files['games/my-game/index.html'] && files['.github/workflows/vextra-games.yml'] && files['tools/build-games.js'] && JSON.parse(Buffer.from(files['games/my-game/vextra.json'].content, 'base64').toString()).vextraUser === 'pat', 'github publish: creates the repository, workflow and game, and finds the page online');
+      ok(r1.url === 'https://pat.github.io/vextra-games/my-game/' && files['games/my-game/index.html'] && files['.github/workflows/vextra-libs.yml'] && files['tools/build-games.js'] && JSON.parse(Buffer.from(files['games/my-game/vextra.json'].content, 'base64').toString()).vextraUser === 'pat', 'github publish: creates the repository, workflow and game, and finds the page online');
+      { files['.github/workflows/vextra-games.yml'] = { content: 'b2xk', sha: 'old' }; await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
+        ok(!files['.github/workflows/vextra-games.yml'] && files['.github/workflows/vextra-libs.yml'], 'github publish: the workflow is vextra-libs.yml and the old vextra-games.yml from earlier versions is removed'); }
       const before = calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length; await new Promise((r) => setTimeout(r, 15)); await GHP.publish({ token: 'ghp_x', repo: 'vextra-games', title: 'My Game', slug: 'my-game', html: '<h1>game</h1>', vextraUser: 'Pat' }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
       ok(calls.filter((c) => c.startsWith('PUT') && /contents/.test(c)).length - before === 2, 'github publish: unchanged files are not committed again (only the details and manifest files change)');
       ok(JSON.parse(Buffer.from(files['games/my-game/manifest.json'].content, 'base64').toString()).format === 'vextra-manifest', 'github publish: a manifest.json for the website is written next to the game');

@@ -61,7 +61,7 @@ Publishing a release also runs `release-mobile`. **Android**: the `.apk` is atta
 To build locally: `npx tauri android init` then `npx tauri android build --apk --debug` (needs the Android SDK/NDK), or `npx tauri ios init` / `npx tauri ios build` on a Mac with Xcode.
 
 ## Games on your own GitHub
-In the Cloud panel choose *Publish to GitHub*, paste a token (classic: `public_repo` + `workflow`; or fine-grained: Contents, Pages, Workflows read/write) and pick a name. Vextra creates the repo, adds the workflow `.github/workflows/vextra-games.yml`, uploads the game and links it in Explore. Pages can take a minute or two to go live.
+In the Cloud panel choose *Publish to GitHub*, paste a token (classic: `public_repo` + `workflow`; or fine-grained: Contents, Pages, Workflows read/write) and pick a name. Vextra creates the repo, adds the workflow `.github/workflows/vextra-libs.yml`, uploads the game and links it in Explore. Pages can take a minute or two to go live.
 
 ## Run the live website with accounts
 

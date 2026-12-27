@@ -1,5 +1,5 @@
 /* Vextra – publish a game to the user's OWN GitHub (storage + hosting on GitHub Pages).
- * The game is saved as games/<name>/ in a public repository of theirs (default "vextra-games"). A workflow that Vextra puts in that repository checks the games and
+ * The game is saved as games/<name>/ in a public repository of theirs (default "vextrastudio-libs"). A workflow that Vextra puts in that repository checks the games and
  * deploys them to GitHub Pages: https://<you>.github.io/<repo>/<name>/. The token is only ever sent to api.github.com; Vextra's server never sees it.
  * VXGitHub.publish(opts, deps) – deps.fetch is injected so this runs the same in the app and in tests. */
 (function (root) {
@@ -10,7 +10,7 @@ name: Publish games
 on:
   push:
     branches: [main, master]
-    paths: ['games/**', 'tools/**', '.github/workflows/vextra-games.yml']
+    paths: ['games/**', 'tools/**', '.github/workflows/vextra-libs.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 `;
-  const README = (repo) => `# ${repo}\n\nGames made with [Vextra Studio](https://xhiddenprojects.github.io/VExtraStudio/). Every folder in \`games/\` is checked by the workflow in \`.github/workflows/vextra-games.yml\` and published with GitHub Pages.\n\nYou can delete a game by deleting its folder.\n`;
+  const README = (repo) => `# ${repo}\n\nGames made with [Vextra Studio](https://xhiddenprojects.github.io/VExtraStudio/). Every folder in \`games/\` is checked by the workflow in \`.github/workflows/vextra-libs.yml\` and published with GitHub Pages.\n\nYou can delete a game by deleting its folder.\n`;
   const slugOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'my-game';
   const repoOk = (s) => /^[A-Za-z0-9._-]{1,60}$/.test(String(s || '')) && !/^\.+$/.test(s);
   const b64 = (data) => {
@@ -71,6 +71,13 @@ jobs:
     if (!r.ok) throw (/^\.github\//.test(rel) ? denied(r, token, 'Could not save ' + rel, 'Workflows') : denied(r, token, 'Could not save ' + rel, 'Contents')); return true;
   }
 
+  /** deletes a file when it exists (used to retire the old workflow name); a missing file or a refusal is not an error */
+  async function drop(f, token, o, rel, message) {
+    const p = '/repos/' + o.owner + '/' + o.repo + '/contents/' + rel.split('/').map(encodeURIComponent).join('/'), cur = await call(f, token, 'GET', p);
+    if (!cur.ok || !cur.json || !cur.json.sha) return false;
+    return (await call(f, token, 'DELETE', p, { message, sha: cur.json.sha })).ok;
+  }
+
   /* file types the games checker (ghbuild.js) accepts – anything else would make it skip the whole site, so those files are left out and reported */
   const EXTS = new Set(['.html', '.htm', '.js', '.mjs', '.css', '.json', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico', '.mp3', '.ogg', '.wav', '.m4a', '.mp4', '.webm', '.glb', '.gltf', '.bin', '.obj', '.mtl', '.fbx', '.ttf', '.otf', '.woff', '.woff2', '.txt', '.md', '.wasm']);
   const MAX_SITE_FILES = 300, MAX_SITE_BYTES = 150 * 1024 * 1024, MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -94,7 +101,7 @@ jobs:
 
   /** o: { token, repo, vextraUser, version, items: [{ slug, title, description, kind: 'game'|'site', html | files }] } → { owner, repo, results: [{ slug, url, kind, meta }] } */
   async function publishMany(o, deps) {
-    const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), repo = String(o.repo || 'vextra-games').trim();
+    const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), repo = String(o.repo || 'vextrastudio-libs').trim();
     const items = (o.items || []).map((it) => Object.assign({}, it, { slug: slugOf(it.slug || it.title), kind: it.kind === 'site' ? 'site' : 'game' }));
     if (!token) throw new Error('Paste your GitHub token first.'); if (!repoOk(repo)) throw new Error('The repository name can only use letters, numbers, - _ .');
     if (!items.length) throw new Error('Choose at least one game or site to publish.');
@@ -105,7 +112,7 @@ jobs:
     if (scopes !== null && scopes !== undefined && !/(^|,\s*)workflow(,|$)/.test(scopes)) throw new Error('The token needs the “workflow” permission (scope) so Vextra can add the publishing workflow.');
     const ctx = { owner, repo };
     step('Looking for your repository “' + repo + '”…'); let rr = await call(f, token, 'GET', '/repos/' + owner + '/' + repo);
-    if (rr.status === 404) { step('Creating the repository “' + repo + '”…'); rr = await call(f, token, 'POST', '/user/repos', { name: repo, description: 'Games made with Vextra Studio', private: false, auto_init: true, has_issues: false, has_wiki: false }); if (!rr.ok) throw denied(rr, token, 'Could not create the repository', 'Administration'); await sleep(deps.fast ? 0 : 1500); }
+    if (rr.status === 404) { step('Creating the repository “' + repo + '”…'); rr = await call(f, token, 'POST', '/user/repos', { name: repo, description: 'Games and websites made with Vextra Studio', private: false, auto_init: true, has_issues: false, has_wiki: false }); if (!rr.ok) throw denied(rr, token, 'Could not create the repository', 'Administration'); await sleep(deps.fast ? 0 : 1500); }
     else if (!rr.ok) throw nice(rr, 'Could not open the repository');
     if (rr.json && rr.json.private) throw new Error('The repository “' + repo + '” is private. GitHub Pages needs a public repository (or a paid plan). Make it public or choose another name.');
     const branch = (rr.json && rr.json.default_branch) || 'main';
@@ -116,7 +123,8 @@ jobs:
     try { const tp = await call(f, token, 'GET', '/repos/' + owner + '/' + repo + '/topics'), have = tp.ok && tp.json && Array.isArray(tp.json.names) ? tp.json.names : []; if (!have.includes(TOPIC)) await call(f, token, 'PUT', '/repos/' + owner + '/' + repo + '/topics', { names: have.concat(TOPIC).slice(0, 20) }); } catch { /* optional */ }
     step('Saving the publishing workflow…');
     await put(f, token, ctx, 'tools/build-games.js', deps.buildScript, 'Vextra: game checker');
-    await put(f, token, ctx, '.github/workflows/vextra-games.yml', WORKFLOW, 'Vextra: publishing workflow');
+    await put(f, token, ctx, '.github/workflows/vextra-libs.yml', WORKFLOW, 'Vextra: publishing workflow');
+    await drop(f, token, ctx, '.github/workflows/vextra-games.yml', 'Vextra: replaced by vextra-libs.yml'); /* the old name from earlier versions – two workflows would deploy twice */
     await put(f, token, ctx, 'README.md', README(repo), 'Vextra: readme').catch(() => {});
     const results = [];
     for (const it of items) {

@@ -231,7 +231,7 @@
     const c = card('github', 'Publish your games and websites to your own GitHub account and share them from GitHub Pages and the Vextra website (free, public – no server needed).', chipEl, row(pubBtn, setBtn, rm, btn('GitHub Pages', () => ext('https://pages.github.com/')))); refresh(); return c;
   }
   function setupGitHub(done) {
-    const tok = h('input', { type: 'password', placeholder: 'ghp_… or github_pat_…', autocomplete: 'off', spellcheck: 'false', style: 'width:100%;min-width:0' }), repo = h('input', { type: 'text', value: VX.app.settings.githubRepo || 'vextra-games', spellcheck: 'false', style: 'width:100%;min-width:0' });
+    const tok = h('input', { type: 'password', placeholder: 'ghp_… or github_pat_…', autocomplete: 'off', spellcheck: 'false', style: 'width:100%;min-width:0' }), repo = h('input', { type: 'text', value: VX.app.settings.githubRepo || 'vextrastudio-libs', spellcheck: 'false', style: 'width:100%;min-width:0' });
     const body = h('div', { style: 'display:flex;flex-direction:column;gap:10px;min-width:0' }, h('p', { style: 'margin:0' }, 'Vextra saves each game in a public repository on your GitHub account and turns on GitHub Pages for it. The repository is created for you if it does not exist.'),
       h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, 'GitHub token'), tok), h('div', { class: 'as-hint' }, 'Classic token: scopes “public_repo” and “workflow”. Fine-grained token: Contents, Pages and Workflows (read and write), plus Administration to let Vextra create the repository. It is kept on this computer and only sent to github.com. Leave empty to keep the saved one.'),
       h('label', { class: 'ig-field' }, h('span', { class: 'as-hint' }, 'Repository name'), repo));

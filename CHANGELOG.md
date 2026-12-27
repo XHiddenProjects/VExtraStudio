@@ -6,6 +6,10 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 
 The app and the website are both 4.9.20.
 
+### Changed
+- The default GitHub Pages repository is now **`vextrastudio-libs`** (was `vextra-games`), so your pages live at `https://<you>.github.io/vextrastudio-libs/<name>/`. A repository name you already saved keeps working; the Explore topic (`vextra-games`) is unchanged so existing repositories are still found.
+- The publishing workflow is now **`.github/workflows/vextra-libs.yml`** (was `vextra-games.yml`), since it publishes sites as well as games. The next publish removes the old file from a repository that has it, so only one workflow runs.
+
 ### Fixed
 - **Your own GitHub Pages games would not open** on the website (`Cannot open that link`) when they live on the same host as the website (for example `xhiddenprojects.github.io/vextra-games/…`). Only the website's own pages are refused now.
 
