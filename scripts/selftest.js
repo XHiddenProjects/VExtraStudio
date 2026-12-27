@@ -276,16 +276,29 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       const gd = fs.mkdtempSync(path.join(os.tmpdir(), 'vx-gh-')), mk = (rel, data) => { const q = path.join(gd, 'games', rel); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, data); };
       mk('good/index.html', '<h1>hi</h1>'); mk('good/vextra.json', JSON.stringify({ title: 'Good <b>game</b>', vextraUser: 'pat' })); mk('good/img/a.png', 'x');
       mk('evil/index.html', 'x'); mk('evil/vextra.json', '{}'); mk('evil/run.exe', 'MZ'); mk('noindex/vextra.json', '{}'); mk('Bad Name/index.html', 'x');
-      const rep = GB.build(path.join(gd, 'games'), path.join(gd, '_site'));
-      ok(rep.games.length === 1 && rep.games[0].slug === 'good' && rep.games[0].sha256.length === 64 && fs.existsSync(path.join(gd, '_site/good/img/a.png')), 'github games: a good game is built and fingerprinted');
-      ok(rep.skipped.length === 3 && !fs.existsSync(path.join(gd, '_site/evil')) && /exe|type/.test(JSON.stringify(rep.skipped)), 'github games: forbidden file types, missing index.html and bad folder names are skipped');
-      ok(!/<b>game/.test(fs.readFileSync(path.join(gd, '_site/index.html'), 'utf8')) && JSON.parse(fs.readFileSync(path.join(gd, '_site/games.json'), 'utf8')).games.length === 1, 'github games: the gallery page escapes titles and the catalogue is written');
+      const mks = (rel, data) => { const q = path.join(gd, 'sites', rel); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.writeFileSync(q, data); };
+      mks('web/index.html', '<h1>w</h1>'); mks('web/vextra.json', JSON.stringify({ title: 'My site', kind: 'site', id: 'sabcd23456' })); mks('web/doc.pdf', 'x'); mks('web/app.js', '1');
+      mk('oldsite/index.html', 'o'); mk('oldsite/vextra.json', JSON.stringify({ title: 'Old', kind: 'site', id: 'zzzzzzzzzz' })); mks('oldsite/index.html', 'n'); mks('oldsite/vextra.json', JSON.stringify({ title: 'Old', kind: 'site', id: 'zzzzzzzzzz' }));
+      mk('nometa/index.html', 'x');
+      const rep = GB.build(path.join(gd, 'games'), path.join(gd, '_site'), path.join(gd, 'sites'));
+      const by = Object.fromEntries(rep.games.map((g) => [g.slug, g]));
+      ok(by.good && by.good.kind === 'game' && by.good.sha256.length === 64 && fs.existsSync(path.join(gd, '_site/good/img/a.png')), 'github games: a good game is built and fingerprinted');
+      ok(rep.skipped.length === 3 && /noindex|Bad Name|oldsite/.test(JSON.stringify(rep.skipped)) && !by.noindex && !by['Bad Name'], 'github games: a folder with no index.html, a bad folder name and a duplicate name are skipped');
+      ok(by.evil && !fs.existsSync(path.join(gd, '_site/evil/run.exe')) && fs.existsSync(path.join(gd, '_site/evil/index.html')) && rep.warnings.some((w) => w.slug === 'evil' && /exe/.test(w.why)), 'github games: one forbidden file is left out (with a warning) – the page itself still goes online');
+      ok(by.web && by.web.kind === 'site' && by.web.id === 'sabcd23456' && !fs.existsSync(path.join(gd, '_site/web/doc.pdf')) && fs.existsSync(path.join(gd, '_site/web/app.js')), 'github sites: a site in sites/ is built; the odd .pdf is left out but the site (and its short id) stays');
+      ok(by.oldsite && by.oldsite.kind === 'site' && fs.readFileSync(path.join(gd, '_site/oldsite/index.html'), 'utf8') === 'n', 'github sites: a site that an older version left in games/ too is built once, from sites/');
+      ok(by.nometa && by.nometa.title === 'nometa' && by.nometa.kind === 'game' && rep.warnings.some((w) => w.slug === 'nometa'), 'github games: a folder without vextra.json is still published (title = folder name)');
+      ok(!/<b>game/.test(fs.readFileSync(path.join(gd, '_site/index.html'), 'utf8')) && /<h2>Games<\/h2>/.test(fs.readFileSync(path.join(gd, '_site/index.html'), 'utf8')) && /<h2>Websites<\/h2>/.test(fs.readFileSync(path.join(gd, '_site/index.html'), 'utf8')) && JSON.parse(fs.readFileSync(path.join(gd, '_site/games.json'), 'utf8')).games.length === rep.games.length, 'github games: the gallery page escapes titles, lists games and websites separately, and the catalogue is written');
       fs.rmSync(gd, { recursive: true, force: true });
       const files = {}, repos = new Set(), calls = [];
       const hdr = (m) => ({ get: (k) => (k.toLowerCase() === 'x-oauth-scopes' ? m : null) });
       const fakeFetch = async (url, o) => {
         o = o || {}; const u = new URL(url), m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null, res = (st, j, scopes) => ({ status: st, headers: hdr(scopes || 'public_repo, workflow'), json: async () => j }); calls.push(m + ' ' + u.pathname);
-        if (u.hostname === 'pat.github.io') { const rel = u.pathname.replace(/^\/vextra-games\//, ''), f = files[rel.replace(/^([^/]+)\/vextra\.json$/, 'games/$1/vextra.json')]; return f ? res(200, JSON.parse(Buffer.from(f.content, 'base64').toString())) : res(404, {}); }
+        if (u.hostname === 'pat.github.io') {
+          const rel = u.pathname.replace(/^\/vextra-games\/|^\/vextrastudio-libs\//, ''), read = (k) => { const f = files[k]; return f ? JSON.parse(Buffer.from(f.content, 'base64').toString()) : null; };
+          if (rel === 'games.json') { const games = []; for (const k of Object.keys(files)) { const m = /^(games|sites)\/([^/]+)\/vextra\.json$/.exec(k); if (m) { const j = read(k); games.push({ slug: m[2], id: j.id, kind: j.kind, title: j.title }); } } return res(200, { games }); }   /* the catalogue the workflow builds */
+          const f = read('sites/' + rel.replace(/^([^/]+)\/vextra\.json$/, '$1/vextra.json')) || read('games/' + rel.replace(/^([^/]+)\/vextra\.json$/, '$1/vextra.json'));   /* the builder prefers sites/ when an old copy is still in games/ */ return /vextra\.json$/.test(rel) && f ? res(200, f) : res(404, {});
+        }
         if (u.pathname === '/user') return o.headers.Authorization === 'Bearer bad' ? res(401, {}) : res(200, { login: 'Pat' });
         if (u.pathname === '/repos/Pat/vextra-games' && m === 'GET') return repos.has('x') ? res(200, { private: false, default_branch: 'main' }) : res(404, {});
         if (u.pathname === '/user/repos') { repos.add('x'); return res(201, { private: false, default_branch: 'main' }); }
@@ -306,11 +319,19 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       }
       { const mk2 = Object.assign({}, files); const before2 = Object.keys(files).length;
         const rm = await GHP.publishMany({ token: 'ghp_x', repo: 'vextra-games', vextraUser: 'Pat', items: [{ slug: 'site-one', title: 'Site One', kind: 'site', files: { 'index.html': '<h1>s</h1>', 'a/b.css': 'x', 'img/p.png': { b64: 'AAAA' } }, tags: ['Web', 'Bad Tag!'], pubVersion: '1.2.0', description: '**hi**' }, { slug: 'game-two', title: 'Game Two', kind: 'game', html: '<h1>g</h1>' }] }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
-        ok(rm.results.length === 2 && rm.results[0].url === 'https://pat.github.io/vextra-games/site-one/' && files['games/site-one/a/b.css'] && files['games/site-one/img/p.png'] && files['games/game-two/index.html'], 'github publish: several items (a site with folders and a game) are saved in one go');
-        const sm = JSON.parse(Buffer.from(files['games/site-one/manifest.json'].content, 'base64').toString()); ok(sm.kind === 'site' && sm.version === '1.2.0' && sm.tags.join() === 'web' && sm.description === '**hi**' && sm.author === 'pat', 'github publish: manifest.json carries kind, version, cleaned tags and the Markdown description');
+        ok(rm.results.length === 2 && rm.results[0].url === 'https://pat.github.io/vextra-games/site-one/' && files['sites/site-one/a/b.css'] && files['sites/site-one/img/p.png'] && files['games/game-two/index.html'], 'github publish: several items (a site with folders and a game) are saved in one go');
+        const sm = JSON.parse(Buffer.from(files['sites/site-one/manifest.json'].content, 'base64').toString()); ok(sm.kind === 'site' && sm.version === '1.2.0' && sm.tags.join() === 'web' && sm.description === '**hi**' && sm.author === 'pat', 'github publish: manifest.json carries kind, version, cleaned tags and the Markdown description');
         { const idr = rm.results[0].id, again = await GHP.publishMany({ token: 'ghp_x', repo: 'vextra-games', vextraUser: 'Pat', version: '  ', account: { username: 'pat', displayName: '  Pat P  ', avatar: 'data:image/png;base64,AAAA' }, items: [{ slug: 'site-one', title: '  Site One  ', kind: 'site', files: { 'index.html': '<h1>s</h1>' }, description: '  hello  ', tags: ['A', 'a', 'x y'], pubVersion: ' 1.3.0 ' }, { slug: 'game-three', title: 'G3', kind: 'game', html: '<h1>3</h1>' }] }, { fetch: fakeFetch, fast: true, buildScript: '//b' });
-          const m2 = JSON.parse(Buffer.from(files['games/site-one/manifest.json'].content, 'base64').toString());
-          ok(/^[a-z0-9]{10}$/.test(idr) && again.results[0].id === idr && again.results[0].share === 'pat/' + idr, 'github publish: a short id is made once and kept when the same page is published again; the share code is owner/id');
+          const m2 = JSON.parse(Buffer.from(files['sites/site-one/manifest.json'].content, 'base64').toString());
+          ok(/^g[a-z0-9]{10}$/.test(again.results[1].id) && files['games/game-three/index.html'] && !files['sites/game-three/index.html'] && !files['games/site-one/index.html'], 'github publish: games go into games/ with an id starting with g, sites into sites/ with an id starting with s');
+          ok(GHP.dirOf('site') === 'sites' && GHP.dirOf('game') === 'games' && GHP.dirOf() === 'games', 'github publish: dirOf picks the folder from the kind');
+          { const lid = 'sabcdefghjk'; files['games/old-site/index.html'] = { content: Buffer.from('<h1>o</h1>').toString('base64'), sha: 'o1' }; files['games/old-site/vextra.json'] = { content: Buffer.from(JSON.stringify({ title: 'Old', kind: 'site', id: lid, created: 5 })).toString('base64'), sha: 'o2' };
+            const mig = await GHP.publishMany({ token: 'ghp_x', repo: 'vextra-games', vextraUser: 'Pat', items: [{ slug: 'old-site', title: 'Old', kind: 'site', files: { 'index.html': '<h1>n</h1>' } }] }, { fetch: fakeFetch, fast: true, buildScript: '//build' });
+            ok(mig.results[0].id === lid && mig.results[0].dir === 'sites' && files['sites/old-site/index.html'] && JSON.parse(Buffer.from(files['sites/old-site/vextra.json'].content, 'base64').toString()).created === 5, 'github publish: a site an older version saved in games/ moves to sites/ and keeps its id and creation date');
+            files['games/taken/index.html'] = { content: 'eA==', sha: 't1' }; files['games/taken/vextra.json'] = { content: Buffer.from(JSON.stringify({ title: 'T', kind: 'game', id: 'gtakentaken' })).toString('base64'), sha: 't2' };
+            let clash = ''; try { await GHP.publishMany({ token: 'ghp_x', repo: 'vextra-games', vextraUser: 'Pat', items: [{ slug: 'taken', title: 'T', kind: 'site', files: { 'index.html': 'x' } }] }, { fetch: fakeFetch, fast: true, buildScript: '//build' }); } catch (e) { clash = e.message; }
+            ok(/already used by a game/.test(clash) && !files['sites/taken/index.html'], 'github publish: a name used by a game cannot also be a site (the address is the same)'); }
+          ok(/^s[a-z0-9]{10}$/.test(idr) && again.results[0].id === idr && again.results[0].share === 'pat/' + idr, 'github publish: a short id is made once and kept when the same page is published again; the share code is owner/id');
           ok(m2.generator === 'Vextra Studio' && m2.title === 'Site One' && m2.description === 'hello' && m2.version === '1.3.0' && m2.authorName === 'Pat P' && m2.tags.join() === 'a,x y', 'github publish: titles, descriptions, versions, names and the generator text are trimmed (no trailing space)');
           ok(m2.authorAvatar === 'data:image/png;base64,AAAA' && m2.vextraUser === 'pat', 'github publish: the Vextra account name and picture travel in the manifest');
           ok(again.results[0].id !== again.results[1].id, 'github publish: two pages never share an id');
@@ -349,7 +370,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       {
         ok(GHP.tokenKind('ghp_x') === 'classic' && GHP.tokenKind('github_pat_x') === 'fine-grained' && GHP.tokenKind('nope') === 'unknown', 'github: classic and fine-grained tokens are told apart');
         const pu = GHP.parseUrl('https://Pat.github.io/vextra-games/my-game/'); ok(pu && pu.owner === 'pat' && pu.repo === 'vextra-games' && pu.slug === 'my-game' && !GHP.parseUrl('https://evil.com/a/b/') && !GHP.parseUrl('http://pat.github.io/a/b/'), 'github: a game link is read back into account / repository / folder');
-        const tree = { 'games/my-game/index.html': 1, 'games/my-game/img/a.png': 1, 'games/other/index.html': 1 }; let committed = null, rcalls = [];
+        const tree = { 'games/my-game/index.html': 1, 'games/my-game/img/a.png': 1, 'games/other/index.html': 1, 'sites/my-site/index.html': 1, 'sites/my-site/css/a.css': 1 }; let committed = null, rcalls = [];
         const rf = async (url, o) => {
           o = o || {}; const u = new URL(url), m = o.method || 'GET', body = o.body ? JSON.parse(o.body) : null, R = (st, j) => ({ status: st, headers: { get: () => null }, json: async () => j }); rcalls.push(m + ' ' + u.pathname);
           if (u.pathname === '/user') return R(200, { login: 'Pat' });
@@ -365,6 +386,8 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         };
         const rr = await GHP.remove({ token: 'github_pat_x', owner: 'pat', repo: 'vextra-games', slug: 'my-game' }, { fetch: rf });
         ok(rr.removed === 2 && committed && committed.tree.length === 2 && committed.tree.every((t) => t.sha === null && t.path.startsWith('games/my-game/')) && !JSON.stringify(committed).includes('other'), 'github unpublish: only that game\'s files are deleted, in a single commit');
+        committed = null; const rs = await GHP.remove({ token: 'github_pat_x', owner: 'pat', repo: 'vextra-games', slug: 'my-site' }, { fetch: rf });
+        ok(rs.removed === 2 && committed && committed.tree.every((t) => t.sha === null && t.path.startsWith('sites/my-site/')) && !JSON.stringify(committed).includes('games/'), 'github unpublish: a site is deleted from sites/ (and nothing from games/)');
         ok((await GHP.remove({ token: 'ghp_x', owner: 'pat', repo: 'vextra-games', slug: 'gone' }, { fetch: rf })).removed === 0, 'github unpublish: a game that is already gone is not an error');
         let e4 = ''; try { await GHP.remove({ token: 'ghp_x', owner: 'someone-else', repo: 'vextra-games', slug: 'my-game' }, { fetch: rf }); } catch (e) { e4 = e.message; } ok(/belongs to/.test(e4), 'github unpublish: a token from another account is refused');
         const deny = async (u, o) => { const r = await rf(u, o); return new URL(u).pathname.endsWith('/git/trees') ? { status: 403, headers: r.headers, json: async () => ({ message: 'Resource not accessible by personal access token' }) } : r; };
@@ -388,6 +411,34 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       {
         const WM = require(path.join(ROOT, 'scripts/write-managed.js'));
         ok(WM.check('').skip && WM.check('http://localhost:8787').local && WM.check('http://evil.example.com').skip && WM.check('not a url').skip && WM.check('https://vextra.example.com/').url === 'https://vextra.example.com', 'build: an empty, non-https or invalid server address is skipped with a warning (http://localhost is kept for your own computer) instead of failing the release');
+        /* ---- builds that keep going: retries, time limits, runner fallback, auto re-run ---- */
+        { const W = (n) => fs.readFileSync(path.join(ROOT, '.github/workflows', n), 'utf8'), rb = W('release-build.yml'), rmo = W('release-mobile.yml'), ib = W('ios-build.yml'), ar = W('auto-retry.yml');
+          ok(['release-build.yml', 'release-mobile.yml', 'ios-build.yml', 'auto-retry.yml'].every((n) => !/run_attempt\s*%/.test(W(n))), 'ci: no workflow uses % (GitHub expressions have no modulo – an even re-run is tested with contains())');
+          ok(/id: t1/.test(rb) && /id: t2/.test(rb) && /id: t3/.test(rb) && (rb.match(/continue-on-error: true/g) || []).length >= 3 && /All 3 build attempts failed/.test(rb), 'ci: every desktop platform tries to build up to 3 times and only fails when all 3 fail');
+          ok(/timeout-minutes: 200/.test(rb) && /timeout-minutes: 70/.test(rb) && /timeout-minutes: 15/.test(rb) && /timeout-minutes: 150/.test(rmo) && /timeout-minutes: 90/.test(ib), 'ci: every job and every long step has a time limit');
+          ok(/runs-on: \$\{\{ contains\('2468', github\.run_attempt\) && matrix\.alt \|\| matrix\.runner \}\}/.test(rb) && /macos-15-intel/.test(rb) && /cache-on-failure: true/.test(rb), 'ci: a re-run uses another runner image (macOS Intel: macos-26-intel → macos-15-intel) and a failed build still saves its compiled code');
+          ok(/hdiutil create/.test(rb) && /make the \.dmg by hand/.test(rb) && /--bundles app"/.test(rb), 'ci: macOS can still ship a .dmg when the .dmg step breaks (the .app is built, the .dmg is made by hand)');
+          ok(/workflow_run:/.test(ar) && /release-build, release-mobile/.test(ar) && /gh run rerun "\$RUN_ID" --failed/.test(ar) && /run_attempt < 3/.test(ar) && /actions: write/.test(ar) && /3600/.test(ar), 'ci: auto-retry.yml re-runs only the failed jobs (at most 3 runs) and respects a manual cancel');
+          ok(/!cancelled\(\) && needs\.prepare\.result == 'success' && needs\.ios\.result != 'success'/.test(rmo) && !/always\(\) && needs\.prepare/.test(rmo), 'ci: iOS fallbacks start after a failure or time-out, but not when you cancel the run');
+          ok(/macos-26/.test(rmo) && /macos-14/.test(rmo) && /for try in 1 2/.test(ib), 'ci: iOS is tried on several Mac images and each one builds twice');
+          ok(/inputs\.only|options: \[all, linux, macos-apple-silicon, macos-intel, windows\]/.test(rb), 'ci: a manual run can rebuild just one platform');
+          const R = require('child_process'), cnt = path.join(os.tmpdir(), 'vx-retry-' + process.pid), flaky = 'const f=' + JSON.stringify(cnt) + ',fs=require("fs");const n=(fs.existsSync(f)?+fs.readFileSync(f):0)+1;fs.writeFileSync(f,String(n));process.exit(n<3?1:0)';
+          const r1 = R.spawnSync(process.execPath, [path.join(ROOT, 'scripts/ci-retry.js'), '--tries', '3', '--wait', '0', '--', process.execPath, '-e', flaky], { encoding: 'utf8' }); try { fs.rmSync(cnt); } catch { /* temp */ }
+          const r2 = R.spawnSync(process.execPath, [path.join(ROOT, 'scripts/ci-retry.js'), '--tries', '2', '--wait', '0', '--', process.execPath, '-e', 'process.exit(7)'], { encoding: 'utf8' }), r3 = R.spawnSync(process.execPath, [path.join(ROOT, 'scripts/ci-retry.js'), '--tries', '2'], { encoding: 'utf8' });
+          ok(r1.status === 0 && /Worked on try 3/.test(r1.stdout), 'ci-retry: a command that fails twice and then works is run again until it works'); ok(r2.status === 7 && /Failed after 2 tries/.test(r2.stdout), 'ci-retry: gives up after the allowed tries and keeps the exit code'); ok(r3.status === 2, 'ci-retry: no command is a usage error'); }
+        /* ---- the game runtime: full screen and quit work on phones and inside the website ---- */
+        { const rm = fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-menu.js'), 'utf8'), bf = fs.readFileSync(path.join(ROOT, 'renderer/js/game/blocks-flow.js'), 'utf8');
+          ok(/webkitRequestFullscreen/.test(rm) && /vx-pseudo-fs/.test(rm) && /vx: 'fullscreen'/.test(rm) && /answer\(g, e\)/.test(rm) && !/document\.fullscreenEnabled/.test(rm), 'game: full screen has a webkit fallback, a "fill the screen" fallback (iPhone) and asks the web page around the game; the button is always shown');
+          ok(/V\.quit = function/.test(rm) && /vx: 'quit'/.test(rm) && /VextraNative\.exit/.test(rm) && /vx: 'exit'/.test(rm) && /VXRT\.quit\(g, thanks\)/.test(bf) && /VXRT\.fs\.set\(g,/.test(bf), 'game: Quit and the Exit Game / Full Screen blocks share one path (Studio stops, native app closes, the website goes back)'); }
+        /* ---- the website: kind-specific wording, short card links, full screen, quit ---- */
+        { const sj = fs.readFileSync(path.join(ROOT, 'site/site.js'), 'utf8'), sc = fs.readFileSync(path.join(ROOT, 'site/site.css'), 'utf8');
+          ok(/Explore games\/sites/.test(sj) && !/>Explore games</.test(sj.replace(/Explore games\/sites/g, '')), 'site: the button says Explore games/sites');
+          ok(/This ' \+ esc\(n\) \+ ' is not published here/.test(sj) && /Site not found|cap\(hn\) \+ ' not found'/.test(sj) && /var idKind/.test(sj) && /game or site/.test(sj), 'site: messages say "game" or "site" (or "game or site" when it is not known) – never the wrong one');
+          ok(/var addShares/.test(sj) && /'play\/\?g=' \+ x\.share/.test(sj), 'site: a card of a GitHub-hosted game or site links to the short ?g= id');
+          ok(/webkitRequestFullscreen/.test(sj) && /pseudo-fs/.test(sj) && /vx === 'quit'/.test(sj) && /history\.back\(\)/.test(sj) && /allowfullscreen/.test(sj) && /\.play-frame\.pseudo-fs/.test(sc) && /\.shelf-title\{margin:0 0 18px\}/.test(sc), 'site: Fullscreen works on phones, a game\'s Quit goes back in history, and the "Your games and sites" heading has space below it'); }
+        /* ---- the Markdown editor ---- */
+        { const mj = fs.readFileSync(path.join(ROOT, 'renderer/js/docs/markdown.js'), 'utf8');
+          ok(/\['split', 'Split'\]/.test(mj) && /execCommand\('insertText'/.test(mj) && /mde-status/.test(mj) && /mde-help/.test(mj) && /Task list/.test(mj) && /mde-full/.test(mj), 'markdown editor: Write / Split / Preview, undo-safe edits, a status bar, a cheat-sheet, a task-list button and a focus mode'); }
         const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/release-build.yml'), 'utf8'); ok(!/process\.exit\(1\)/.test(wf.slice(wf.indexOf('fix the server address'), wf.indexOf('prepare the signed updater'))), 'build: the release workflow does not exit on a bad server address');
       }
       /* the Vextra server: a GitHub Pages link must be a github.io address and must prove the account; Explore lists creators */

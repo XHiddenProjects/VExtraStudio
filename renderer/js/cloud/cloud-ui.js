@@ -270,12 +270,12 @@
       m.close();
       const web = (res) => SITE + 'play/?g=' + res.share;
       const list = h('div', {}, ...r.results.map((res) => h('div', { style: 'margin-bottom:10px' }, h('div', { style: 'font-weight:600' }, (res.kind === 'site' ? '🌐 ' : '🎮 ') + res.meta.title),
-        h('div', { class: 'as-hint' }, 'Link to share (Vextra website)'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: web(res) }), h('button', { class: 'btn', onclick: () => copy(web(res)) }, 'Copy'), h('button', { class: 'btn', onclick: () => openUrl(web(res)) }, 'Open')),
-        h('div', { class: 'as-hint' }, 'Direct page'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: res.url }), h('button', { class: 'btn', onclick: () => copy(res.url) }, 'Copy')))));
+        h('div', { class: 'as-hint' }, 'Link to share this ' + (res.kind === 'site' ? 'site' : 'game') + ' (Vextra website)'), h('div', { class: 'url-box' }, h('input', { readonly: true, value: web(res) }), h('button', { class: 'btn', onclick: () => copy(web(res)) }, 'Copy'), h('button', { class: 'btn', onclick: () => openUrl(web(res)) }, 'Open')),
+        h('div', { class: 'as-hint' }, 'Direct page of the ' + (res.kind === 'site' ? 'site' : 'game')), h('div', { class: 'url-box' }, h('input', { readonly: true, value: res.url }), h('button', { class: 'btn', onclick: () => copy(res.url) }, 'Copy')))));
       VX.ui.modal({ title: '🎉 Published on GitHub', size: 'small', body: h('div', {}, h('p', {}, r.results.length > 1 ? 'Everything is live on GitHub Pages and works without your computer running:' : 'It is live on GitHub Pages and works without your computer running:'), list,
         failed.length ? h('p', { style: 'color:var(--warn,#c80);font-size:12px' }, 'Live, but not added to Explore: ' + failed.join(' · ')) : null,
         skipped.length ? h('details', {}, h('summary', {}, skipped.length + ' file(s) were not uploaded'), h('div', { style: 'font-size:12px;opacity:.8;max-height:140px;overflow:auto' }, skipped.slice(0, 80).join('\n'))) : null,
-        h('p', { style: 'color:var(--muted);font-size:12px' }, 'It is stored in github.com/' + r.owner + '/' + r.repo + ' – publish again to update it, or delete its folder under games/ there to remove it.')) });
+        h('p', { style: 'color:var(--muted);font-size:12px' }, 'It is stored in github.com/' + r.owner + '/' + r.repo + ' – publish again to update it, or delete its folder there (games/ for a game, sites/ for a site) to remove it.')) });
     } catch (e) { m.close(); err(e); }
   };
 

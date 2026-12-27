@@ -50,7 +50,7 @@ jobs:
           workspaces: src-tauri -> target
       - name: install packages
         run: |
-          npm ci
+          npm ci || { sleep 20; npm ci; } || { sleep 45; npm ci; }
           node scripts/write-managed.js
       - name: import the certificate and profile
         if: steps.have.outputs.ok == 'true'
@@ -74,7 +74,8 @@ jobs:
           METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
         run: |
           npx tauri ios init --ci
-          npx tauri ios build --export-method "${METHOD:-release-testing}"
+          # one more try after a pause: Xcode/CocoaPods/crates downloads are the usual flaky part
+          npx tauri ios build --export-method "${METHOD:-release-testing}" || { echo "::warning title=iOS build failed once::Trying again in 60 seconds."; sleep 60; npx tauri ios build --export-method "${METHOD:-release-testing}"; }
       - name: build the .ipa WITHOUT certificates
         if: steps.have.outputs.ok != 'true'
         env:
@@ -112,10 +113,15 @@ jobs:
           esac
           SH
           chmod +x "$RUNNER_TEMP/bin/xcodebuild"; export PATH="$RUNNER_TEMP/bin:$PATH"; which xcodebuild
-          set +e; npx tauri ios build --export-method debugging -v 2>&1 | tee ios-build.log; set -e
-          A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
-          APP=""; [ -n "$A" ] && APP=$(find "$A/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
-          if [ -z "$APP" ]; then APP=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/DerivedData" -path '*Release-iphoneos/*.app' -maxdepth 8 2>/dev/null | head -1); fi
+          # up to two tries: the first failing for a flaky reason (download, Xcode hiccup) is common on hosted Macs
+          for try in 1 2; do
+            set +e; npx tauri ios build --export-method debugging -v 2>&1 | tee ios-build.log; set -e
+            A=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/Archives" -name '*.xcarchive' -maxdepth 6 2>/dev/null | head -1)
+            APP=""; [ -n "$A" ] && APP=$(find "$A/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
+            if [ -z "$APP" ]; then APP=$(find src-tauri/gen/apple "$HOME/Library/Developer/Xcode/DerivedData" -path '*Release-iphoneos/*.app' -maxdepth 8 2>/dev/null | head -1); fi
+            [ -n "$APP" ] && break
+            [ "$try" = 1 ] && { echo "::warning title=iOS build failed once::Trying again in 60 seconds."; sleep 60; }
+          done
           if [ -z "$APP" ]; then
             echo "=================== WHY THE iOS BUILD FAILED (the lines that matter) ==================="
             grep -nE "error:|error\[E|fatal error|Undefined symbols|ld: |No such file|could not find|failed to|Signing|signing|Provisioning|CodeSign" ios-build.log | grep -v "^.*warning:" | tail -40

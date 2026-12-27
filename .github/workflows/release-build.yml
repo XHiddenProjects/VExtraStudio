@@ -2,6 +2,13 @@
 #   • Publish a release          → every installer is built and uploaded to that release automatically.
 #   • Run it by hand (Actions tab) → give the numeric Release ID (gh api repos/OWNER/REPO/releases --jq '.[].id').
 # Needs no secrets: GITHUB_TOKEN is enough. The installers are NOT code-signed (see SECURITY.md).
+#
+# Built so it keeps going when something flaky happens (a lost runner, a slow download, a .dmg that will not build, a time-out):
+#   1. every platform tries to build up to 3 times in the same job (the 2nd/3rd try is a different, simpler recipe – see "attempt 2/3" below)
+#   2. every download step (npm, apt, cargo) retries itself with scripts/ci-retry.js
+#   3. every job and every long step has its own time limit, so one stuck step cannot hold up the others
+#   4. if a job still fails, auto-retry.yml re-runs just the failed jobs (up to 3 runs) – and an even re-run uses another runner image
+#   5. run it by hand and pick one platform to rebuild only that one
 name: release-build
 
 on:
@@ -13,6 +20,12 @@ on:
         description: 'GitHub Release ID to attach assets to (a number, not the tag name)'
         required: true
         type: string
+      only:
+        description: 'Build only this platform (default: all of them)'
+        required: false
+        default: all
+        type: choice
+        options: [all, linux, macos-apple-silicon, macos-intel, windows]
 
 concurrency:
   group: release-build-${{ github.event.release.id || inputs.release_id }}
@@ -22,11 +35,13 @@ jobs:
   # Finds the release's tag, so a manual run builds the code that was released (not whatever the default branch is today).
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
       release_id: ${{ steps.r.outputs.release_id }}
       tag: ${{ steps.r.outputs.tag }}
+      matrix: ${{ steps.m.outputs.matrix }}
     steps:
       - id: r
         env:
@@ -34,37 +49,44 @@ jobs:
           RELEASE_ID: ${{ github.event.release.id || inputs.release_id }}
         run: |
           if ! [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]; then echo "::error::Release ID must be a number (got '$RELEASE_ID')"; exit 1; fi
-          TAG=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq .tag_name)
+          TAG=""
+          for n in 1 2 3 4; do   # the GitHub API sometimes answers 5xx for a moment – ask again
+            TAG=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq .tag_name) && [ -n "$TAG" ] && break
+            echo "::warning::Could not read the release (try $n of 4), waiting"; sleep $((n*10)); TAG=""
+          done
+          [ -n "$TAG" ] || { echo "::error::Release $RELEASE_ID was not found"; exit 1; }
           echo "release_id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building $TAG (release $RELEASE_ID)"
+
+      # The list of platforms. For each one:
+      #   runner / alt   the machine image; an EVEN run attempt (a re-run) uses "alt", so a bad or sold-out image is not tried twice in a row
+      #   args           attempt 1 (everything)    retry   attempt 2    last   attempt 3 (the simplest recipe that still gives people an installer)
+      # (The bundled server is compiled for the machine that builds it, so each Mac CPU gets its own build.)
+      - id: m
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          M=$(jq -nc --arg only "${ONLY:-all}" '[
+            {name:"linux",              runner:"ubuntu-latest",  alt:"ubuntu-22.04",    args:"--bundles deb,appimage", retry:"--bundles deb,appimage", last:"--bundles deb"},
+            {name:"macos-apple-silicon",runner:"macos-latest",   alt:"macos-14",        args:"--bundles app,dmg",      retry:"--bundles app,dmg",      last:"--bundles app"},
+            {name:"macos-intel",        runner:"macos-26-intel", alt:"macos-15-intel",  args:"--bundles app,dmg",      retry:"--bundles app,dmg",      last:"--bundles app"},
+            {name:"windows",            runner:"windows-latest", alt:"windows-2022",    args:"--bundles msi,nsis",     retry:"--bundles msi,nsis --config src-tauri/windows/no-wix-fragment.conf.json", last:"--bundles nsis --config src-tauri/windows/no-wix-fragment.conf.json"}
+          ] | map(select($only == "all" or .name == $only)) | {include: .}')
+          echo "$M" | jq -e '.include | length > 0' >/dev/null || { echo "::error::Unknown platform '$ONLY'"; exit 1; }
+          echo "matrix=$M" >> "$GITHUB_OUTPUT"; echo "$M" | jq .
 
   build:
     needs: prepare
     permissions:
       contents: write
     strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # All runners use the newest image. (An AppImage built on a newer Ubuntu needs a newer glibc on the player's PC;
-          # if you want it to run on older distributions, pin this one entry to an older image such as ubuntu-24.04.)
-          - name: linux
-            runner: ubuntu-latest
-            args: "--bundles deb,appimage"
-          # The bundled server is compiled for the machine that builds it, so each Mac CPU gets its own build.
-          - name: macos-apple-silicon
-            runner: macos-latest
-            args: "--bundles app,dmg"
-          - name: macos-intel
-            runner: macos-26-intel
-            args: "--bundles app,dmg"
-          - name: windows
-            runner: windows-latest
-            args: "--bundles msi,nsis"
+      fail-fast: false   # one platform failing never stops the others
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
 
     name: build (${{ matrix.name }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ contains('2468', github.run_attempt) && matrix.alt || matrix.runner }}
+    timeout-minutes: 200   # a stuck job ends (and is re-run by auto-retry.yml) instead of hanging for 6 hours
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,17 +105,19 @@ jobs:
         uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
+          cache-on-failure: true   # a build that fails halfway still saves its compiled crates, so the next try (and the re-run) starts fast
 
       - name: install Linux dependencies
         if: matrix.name == 'linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file patchelf libssl-dev libxdo-dev \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+          for n in 1 2 3; do sudo apt-get update && break; sleep $((n*15)); done
+          for n in 1 2 3; do sudo apt-get install -y build-essential curl wget file patchelf libssl-dev libxdo-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev && break; sleep $((n*15)); done
+          dpkg -s libwebkit2gtk-4.1-dev >/dev/null
 
       # npm ci also runs the "postinstall" step (scripts/vendor.js) that builds renderer/vendor (3D engine, glTF/Draco, editor, sql.js).
       - name: install frontend dependencies
-        run: npm ci
+        run: node scripts/ci-retry.js --tries 3 --wait 20 -- npm ci
 
       # Compiles the local server into one executable for THIS operating system (the script does not need a --target flag).
       - name: build server
@@ -156,7 +180,7 @@ jobs:
         run: |
           $cfg = 'src-tauri/windows/sign.conf.json'
           if ($env:AZURE_SIGNING_ENDPOINT -and $env:AZURE_SIGNING_ACCOUNT -and $env:AZURE_SIGNING_PROFILE -and $env:AZURE_CLIENT_SECRET) {
-            cargo install trusted-signing-cli --locked
+            node scripts/ci-retry.js --tries 3 --wait 20 -- cargo install trusted-signing-cli --locked
             $conf = @{ bundle = @{ windows = @{ signCommand = @{ cmd = 'trusted-signing-cli'; args = @('-e', $env:AZURE_SIGNING_ENDPOINT, '-a', $env:AZURE_SIGNING_ACCOUNT, '-c', $env:AZURE_SIGNING_PROFILE, '-d', 'Vextra Studio', '%1') } } } }
             $conf | ConvertTo-Json -Depth 8 | Set-Content $cfg
             "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
@@ -175,12 +199,23 @@ jobs:
             Write-Host '::warning title=Windows installers are not code-signed::Windows SmartScreen will show an unknown-publisher warning. Add the Azure Artifact Signing secrets or WINDOWS_CERTIFICATE + WINDOWS_CERTIFICATE_PASSWORD (see the in-app docs, Windows SmartScreen). The installers are still built.'
           }
 
-      # Updater files (latest.json + signatures) are only uploaded when the updater is on.
-      - name: build & upload to the release
-        id: tauri
-        # Windows: the MSI carries an extra "delete my app data" fragment (src-tauri/windows/fragments/data-removal.wxs).
-        # If that fragment ever breaks the MSI build, the next step builds Windows again without it, so a release is never blocked.
-        continue-on-error: ${{ matrix.name == 'windows' }}
+      # The extra --config files for this build (signed updater, Windows signing), in one place so all three attempts use the same ones.
+      - name: collect the build options
+        id: opts
+        shell: bash
+        run: |
+          EXTRA=""
+          [ "${{ steps.upd.outputs.enabled }}" = "true" ] && EXTRA="$EXTRA --config src-tauri/updater/enable.conf.json"
+          [ "${{ steps.sign.outputs.enabled }}" = "true" ] && EXTRA="$EXTRA --config src-tauri/windows/sign.conf.json"
+          echo "extra=$EXTRA" >> "$GITHUB_OUTPUT"
+
+      # ── attempt 1: the full build. Updater files (latest.json + signatures) are only uploaded when the updater is on.
+      #    Windows: the MSI carries an extra "delete my app data" fragment (src-tauri/windows/fragments/data-removal.wxs).
+      #    continue-on-error: a failure here is not the end – attempts 2 and 3 follow, and the job only fails if all three fail.
+      - name: build & upload to the release (attempt 1)
+        id: t1
+        continue-on-error: true
+        timeout-minutes: 70
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -188,12 +223,24 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: ${{ matrix.args }}${{ steps.upd.outputs.enabled == 'true' && ' --config src-tauri/updater/enable.conf.json' || '' }}${{ steps.sign.outputs.enabled == 'true' && ' --config src-tauri/windows/sign.conf.json' || '' }}
+          args: ${{ matrix.args }}${{ steps.opts.outputs.extra }}
           uploadUpdaterJson: ${{ steps.upd.outputs.enabled == 'true' }}
           uploadUpdaterSignatures: ${{ steps.upd.outputs.enabled == 'true' }}
 
-      - name: build Windows again without the MSI data-removal fragment
-        if: matrix.name == 'windows' && steps.tauri.outcome == 'failure'
+      # ── attempt 2: after a short pause, the same build again (most failures are a flaky download, a busy disk image or a lost network
+      #    connection and simply work the second time; the compiled Rust code from attempt 1 is reused, so this is fast).
+      #    Windows: this attempt leaves out the MSI data-removal fragment, so a broken fragment never blocks a release.
+      - name: wait a moment before attempt 2
+        if: steps.t1.outcome != 'success'
+        shell: bash
+        run: |
+          echo "::warning title=Build attempt 1 failed (${{ matrix.name }})::Trying again with a second attempt. Check the log of the step 'build & upload to the release (attempt 1)' to see why."
+          sleep 45
+      - name: build & upload to the release (attempt 2)
+        id: t2
+        if: steps.t1.outcome != 'success'
+        continue-on-error: true
+        timeout-minutes: 50
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -201,19 +248,65 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.prepare.outputs.release_id }}
-          args: ${{ matrix.args }} --config src-tauri/windows/no-wix-fragment.conf.json${{ steps.upd.outputs.enabled == 'true' && ' --config src-tauri/updater/enable.conf.json' || '' }}${{ steps.sign.outputs.enabled == 'true' && ' --config src-tauri/windows/sign.conf.json' || '' }}
+          args: ${{ matrix.retry }}${{ steps.opts.outputs.extra }}
           uploadUpdaterJson: ${{ steps.upd.outputs.enabled == 'true' }}
           uploadUpdaterSignatures: ${{ steps.upd.outputs.enabled == 'true' }}
 
-      - name: tell me if the fallback was used
-        if: matrix.name == 'windows' && steps.tauri.outcome == 'failure'
-        run: echo "::warning title=MSI without data removal::The Windows build failed with the MSI data-removal fragment and was rebuilt without it. Check the log of the first build step."
+      # ── attempt 3: the simplest recipe that still gives people an installer (Linux: only the .deb; macOS: only the .app, the .dmg is then
+      #    made by hand in the next step; Windows: only the NSIS .exe installer).
+      - name: build & upload to the release (attempt 3, simplest recipe)
+        id: t3
+        if: steps.t1.outcome != 'success' && steps.t2.outcome != 'success'
+        continue-on-error: true
+        timeout-minutes: 40
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          releaseId: ${{ needs.prepare.outputs.release_id }}
+          args: ${{ matrix.last }}${{ steps.opts.outputs.extra }}
+          uploadUpdaterJson: ${{ steps.upd.outputs.enabled == 'true' }}
+          uploadUpdaterSignatures: ${{ steps.upd.outputs.enabled == 'true' }}
+
+      # macOS: "hdiutil: create failed - Resource busy" (or a stuck Finder script) is the usual reason the .dmg step fails on a hosted Mac.
+      # When only the .app could be built (attempt 3), the .dmg is made here with plain hdiutil, which is tried again a few times.
+      - name: make the .dmg by hand (macOS, attempt 3 only)
+        if: startsWith(matrix.name, 'macos') && steps.t1.outcome != 'success' && steps.t2.outcome != 'success' && steps.t3.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          APP=$(find src-tauri/target -type d -name '*.app' -path '*/bundle/macos/*' -print -quit)
+          [ -n "$APP" ] || { echo "::error::The .app was not found, so no .dmg can be made"; exit 1; }
+          NAME=$(node -p "require('./src-tauri/tauri.conf.json').productName")
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          ARCH=$(uname -m | sed 's/arm64/aarch64/; s/x86_64/x64/')
+          OUT="${NAME}_${VER}_${ARCH}.dmg"
+          rm -rf dmgroot && mkdir dmgroot && cp -R "$APP" dmgroot/ && ln -s /Applications dmgroot/Applications
+          node scripts/ci-retry.js --tries 4 --wait 10 -- hdiutil create -volname "$NAME" -srcfolder dmgroot -ov -format UDZO "$OUT"
+          node scripts/ci-retry.js --tries 4 --wait 10 -- gh release upload "$TAG" "$OUT" --repo "${{ github.repository }}" --clobber
+          echo "Made and uploaded $OUT"
+
+      - name: tell me which attempt worked
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          echo "attempt 1: ${{ steps.t1.outcome }} | attempt 2: ${{ steps.t2.outcome }} | attempt 3: ${{ steps.t3.outcome }}"
+          if [ "${{ steps.t1.outcome }}" = "success" ]; then exit 0; fi
+          if [ "${{ steps.t2.outcome }}" = "success" ]; then echo "::warning title=Built on attempt 2 (${{ matrix.name }})::The first attempt failed and the second worked. The installers are complete."; exit 0; fi
+          if [ "${{ steps.t3.outcome }}" = "success" ]; then echo "::warning title=Built with the simplest recipe (${{ matrix.name }})::Attempts 1 and 2 failed, so only a reduced set of installers was built (Linux: .deb · macOS: .app + .dmg · Windows: NSIS .exe). Re-run this job to try the full build again."; exit 0; fi
+          echo "::error title=All 3 build attempts failed (${{ matrix.name }})::Open the logs of the three 'build & upload to the release' steps. auto-retry.yml will re-run this job on another runner image."
+          exit 1
 
   # One file with the SHA-256 of every installer, so people can check their download.
   checksums:
     needs: [prepare, build]
     if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -223,10 +316,10 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           mkdir assets && cd assets
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*.msi' --pattern '*.exe' --pattern '*.dmg' --pattern '*.deb' --pattern '*.AppImage' || true
+          for n in 1 2 3; do gh release download "$TAG" --repo "${{ github.repository }}" --pattern '*.msi' --pattern '*.exe' --pattern '*.dmg' --pattern '*.deb' --pattern '*.AppImage' && break; sleep $((n*10)); done || true
           if ls * >/dev/null 2>&1; then
             sha256sum * > ../SHA256SUMS.txt && cat ../SHA256SUMS.txt
-            gh release upload "$TAG" ../SHA256SUMS.txt --repo "${{ github.repository }}" --clobber
+            for n in 1 2 3; do gh release upload "$TAG" ../SHA256SUMS.txt --repo "${{ github.repository }}" --clobber && break; sleep $((n*10)); done
           else
             echo "No installers found on the release – nothing to hash."
           fi

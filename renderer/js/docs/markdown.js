@@ -126,27 +126,112 @@
     return root;
   }
 
-  /* ---------- Markdown editor: toolbar + Write / Preview, used for every description box ---------- */
+  /* ---------- Markdown editor: used for every description box ----------
+     Write / Split / Preview with a live preview · grouped toolbar (heading menu, bold…, lists, task list, quote, code, table, link, footnote, sub/sup, undo/redo) ·
+     Ctrl+B / I / K / E, Ctrl+Shift+X (strikethrough) and Ctrl+Shift+H (highlight) · Enter continues a list, a quote or a task list · Tab / Shift+Tab indent list lines ·
+     pasting a web address over selected text makes a link · a status bar (line, column, words, characters) · a focus (full-window) mode · a syntax cheat-sheet.
+     Edits go through the browser's own text insertion so Ctrl+Z always works. The preview is built with node() above (no HTML string is ever parsed). */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const ICON = {
+    bullets: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01', tasks: 'M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M11 6h9M11 13h9M4 19h4M11 19h9', link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    table: 'M4 5h16v14H4zM4 10h16M4 15h16M10 5v14', undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3', code: 'M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14',
+    block: 'M4 5h16v14H4zM9 10l-2 2 2 2M15 10l2 2-2 2', quote: 'M5 17V11a4 4 0 0 1 4-4M13 17V11a4 4 0 0 1 4-4M5 17h4v-4H5M13 17h4v-4h-4', hr: 'M4 12h16M8 7l4-3 4 3M8 17l4 3 4-3', expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', help: 'M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
+  };
+  const icon = (name) => { const s = document.createElementNS(SVGNS, 'svg'); for (const [k, v] of [['viewBox', '0 0 24 24'], ['width', '16'], ['height', '16'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) s.setAttribute(k, v); const p = document.createElementNS(SVGNS, 'path'); p.setAttribute('d', ICON[name]); s.append(p); return s; };
+  const HELP = [['Heading', '## Title'], ['Bold · italic', '**bold** · *italic*'], ['Strikethrough · highlight', '~~gone~~ · ==marked=='], ['Link', '[text](https://…)'], ['List · numbered', '- item · 1. item'], ['Task list', '- [ ] to do · - [x] done'], ['Quote', '> quote'], ['Code', '`code` · ```block```'], ['Table', '| A | B |  then  | --- | --- |'], ['Footnote', 'text[^1]  then  [^1]: note'], ['Sub · super', 'H~2~O · x^2^'], ['Custom heading id', '### Title {#my-id}'], ['Emoji', ':smile: :rocket:']];
+  const KEYS = [['Ctrl+B', 'Bold'], ['Ctrl+I', 'Italic'], ['Ctrl+K', 'Link'], ['Ctrl+E', 'Inline code'], ['Ctrl+Shift+X', 'Strikethrough'], ['Ctrl+Shift+H', 'Highlight'], ['Enter', 'Continue a list'], ['Tab / Shift+Tab', 'Indent a list item'], ['Esc', 'Leave focus mode']];
   function editor(o) {
     o = o || {}; const max = o.max || 8000;
-    const mk = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else if (k === 'onclick') e.addEventListener('click', attrs[k]); else if (attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } for (const c of kids) if (c != null) e.append(c); return e; };
-    const ta = mk('textarea', { rows: o.rows || 6, placeholder: o.placeholder || 'Write your description. Markdown works: **bold**, lists, [links](https://…), ==highlight==, footnotes and more.', maxlength: max, 'aria-label': o.label || 'Description (Markdown)', spellcheck: 'true' }); ta.value = String(o.value || '');
-    const prev = mk('div', { class: 'md mde-prev' }); prev.hidden = true; const count = mk('span', { class: 'mde-count' });
-    const upd = () => { count.textContent = ta.value.length + ' / ' + max; };
-    const put = (text, a, b) => { ta.focus(); ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); };
-    const wrap = (l, r, ph) => () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b) || ph; put(l + sel + r, a, b); ta.setSelectionRange(a + l.length, a + l.length + sel.length); };
-    const lines = (pre) => () => { const a = ta.selectionStart, b = ta.selectionEnd, st = ta.value.lastIndexOf('\n', a - 1) + 1, blk = ta.value.slice(st, b), out = blk.split('\n').map((x, k) => (typeof pre === 'function' ? pre(k) : pre) + x).join('\n'); put(out, st, b); };
-    const link = () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b) || 'link text'; put('[' + sel + '](https://)', a, b); const u = a + sel.length + 3; ta.setSelectionRange(u, u + 8); };
-    const note = () => { const n = (ta.value.match(/\[\^\d+\]:/g) || []).length + 1, a = ta.selectionStart; put('[^' + n + ']', a, ta.selectionEnd); const end = ta.value.length; ta.setRangeText('\n\n[^' + n + ']: Note text', end, end, 'preserve'); ta.dispatchEvent(new Event('input', { bubbles: true })); };
-    const tools = [['B', 'Bold (Ctrl+B)', wrap('**', '**', 'bold'), 'font-weight:800'], ['I', 'Italic (Ctrl+I)', wrap('*', '*', 'italic'), 'font-style:italic'], ['S', 'Strikethrough', wrap('~~', '~~', 'text'), 'text-decoration:line-through'], ['H', 'Heading', lines('### '), ''], ['❝', 'Quote', lines('> '), ''], ['•', 'Bulleted list', lines('- '), ''], ['1.', 'Numbered list', lines((k) => (k + 1) + '. '), ''], ['</>', 'Code', wrap('`', '`', 'code'), 'font-family:monospace'], ['==', 'Highlight', wrap('==', '==', 'text'), ''], ['x₂', 'Subscript', wrap('~', '~', '2'), ''], ['x²', 'Superscript', wrap('^', '^', '2'), ''], ['🔗', 'Link (Ctrl+K)', link, ''], ['[^]', 'Footnote', note, '']];
-    const bar = mk('div', { class: 'mde-bar', role: 'toolbar', 'aria-label': 'Formatting' }, ...tools.map(([t, tip, fn, st]) => mk('button', { type: 'button', class: 'mde-btn', title: tip, 'aria-label': tip.replace(/ \(.*\)/, ''), style: st, onclick: fn }, t)));
-    const tab = (label, on) => mk('button', { type: 'button', class: 'mde-tab', 'aria-pressed': on ? 'true' : 'false', onclick: () => show(label === 'Preview') }, label);
-    const tw = tab('Write', true), tp = tab('Preview', false);
-    const show = (p) => { prev.hidden = !p; ta.hidden = p; bar.hidden = p; tw.setAttribute('aria-pressed', p ? 'false' : 'true'); tp.setAttribute('aria-pressed', p ? 'true' : 'false'); if (p) { prev.style.minHeight = ta.offsetHeight + 'px'; prev.replaceChildren(node(String(ta.value).replace(/!\[/g, '[').trim() || '*Nothing to preview yet.*')); } else ta.focus(); };
-    ta.addEventListener('input', upd); ta.addEventListener('keydown', (e) => { if (!(e.ctrlKey || e.metaKey) || e.altKey) return; const k = e.key.toLowerCase(); const f = k === 'b' ? tools[0][2] : k === 'i' ? tools[1][2] : k === 'k' ? link : null; if (f) { e.preventDefault(); f(); } });
-    const el = mk('div', { class: 'mde' }, mk('div', { class: 'mde-top' }, mk('div', { class: 'mde-tabs' }, tw, tp), count), bar, ta, prev); upd();
-    Object.defineProperty(el, 'value', { get: () => ta.value, set: (v) => { ta.value = String(v == null ? '' : v); upd(); }, configurable: true }); el.focus = () => ta.focus();
-    return el;
+    const mk = (tag, attrs, ...kids) => { const e = document.createElement(tag); for (const k in attrs || {}) { if (k === 'class') e.className = attrs[k]; else if (k === 'onclick') e.addEventListener('click', attrs[k]); else if (k === 'onchange') e.addEventListener('change', attrs[k]); else if (attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]); } for (const c of kids) if (c != null) e.append(c); return e; };
+    const ta = mk('textarea', { class: 'mde-ta', rows: o.rows || 8, placeholder: o.placeholder || 'Write your description. Markdown works: **bold**, lists, [links](https://…), ==highlight==, footnotes and more.', maxlength: max, 'aria-label': o.label || 'Description (Markdown)', spellcheck: 'true' }); ta.value = String(o.value || '');
+    const prev = mk('div', { class: 'md mde-prev', 'aria-label': 'Preview' });
+    /* ---- editing helpers: every change is an "insertText" so the browser keeps its undo history */
+    const edit = (a, b, text, selA, selB) => {
+      ta.focus(); ta.setSelectionRange(a, b); let done = false; try { done = document.execCommand('insertText', false, text); } catch { done = false; }
+      if (!done || ta.value.slice(a, a + text.length) !== text) { ta.setRangeText(text, a, b, 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      if (selA != null) ta.setSelectionRange(selA, selB == null ? selA : selB);
+    };
+    const lineStart = (i) => ta.value.lastIndexOf('\n', i - 1) + 1;
+    const lineEnd = (i) => { const e = ta.value.indexOf('\n', i); return e < 0 ? ta.value.length : e; };
+    const wrap = (l, r, ph) => () => {
+      const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, sel = v.slice(a, b);
+      if (v.slice(a - l.length, a) === l && v.slice(b, b + r.length) === r && a >= l.length) return edit(a - l.length, b + r.length, sel, a - l.length, a - l.length + sel.length); /* already wrapped: take it off */
+      if (sel.length > l.length + r.length && sel.startsWith(l) && sel.endsWith(r)) { const inner = sel.slice(l.length, sel.length - r.length); return edit(a, b, inner, a, a + inner.length); }
+      const t = sel || ph; edit(a, b, l + t + r, a + l.length, a + l.length + t.length);
+    };
+    /* put (or take off) a start-of-line mark on every selected line */
+    const lines = (mark, has) => () => {
+      const v = ta.value, a = lineStart(ta.selectionStart), b = lineEnd(ta.selectionEnd), blk = v.slice(a, b).split('\n'), all = blk.every((x) => has.test(x) || !x.trim());
+      const out = blk.map((x, k) => (all ? x.replace(has, '') : (x.trim() ? (typeof mark === 'function' ? mark(k) : mark) + x.replace(has, '') : x))).join('\n'); edit(a, b, out, a, a + out.length);
+    };
+    const heading = (n) => { const v = ta.value, a = lineStart(ta.selectionStart), b = lineEnd(ta.selectionEnd), out = v.slice(a, b).split('\n').map((x) => (n ? '#'.repeat(n) + ' ' : '') + x.replace(/^#{1,6}\s+/, '')).join('\n'); edit(a, b, out, a, a + out.length); };
+    const link = () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b) || 'link text'; edit(a, b, '[' + sel + '](https://)', a + sel.length + 3, a + sel.length + 11); };
+    const note = () => { const n = (ta.value.match(/\[\^[^\]\s]+\]:/g) || []).length + 1, a = ta.selectionStart, b = ta.selectionEnd, v = ta.value; if (v.length + 24 + String(n).length * 2 > max) return; const end = v.length, add = (v.endsWith('\n') ? '\n' : '\n\n') + '[^' + n + ']: Note text'; edit(end, end, add); edit(a, b, '[^' + n + ']', a + String(n).length + 3); };
+    const block = () => { const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b), ls = lineStart(a), pre = a > ls ? '\n' : ''; const t = sel || 'code'; edit(a, b, pre + '```\n' + t + '\n```\n', a + pre.length + 4, a + pre.length + 4 + t.length); };
+    const table = () => { const a = ta.selectionStart, ls = lineStart(a), pre = a > ls ? '\n\n' : ta.value.slice(0, a).trim() ? '\n' : ''; const t = '| Column | Column |\n| --- | --- |\n| Cell | Cell |\n'; edit(a, ta.selectionEnd, pre + t, a + pre.length + 2, a + pre.length + 8); };
+    const rule = () => { const a = ta.selectionStart, ls = lineStart(a), pre = a > ls ? '\n\n' : '\n'; edit(a, ta.selectionEnd, pre + '---\n\n', a + pre.length + 5); };
+    const undo = () => { ta.focus(); try { document.execCommand('undo'); } catch { /* not available */ } }, redo = () => { ta.focus(); try { document.execCommand('redo'); } catch { /* not available */ } };
+    const BUL = /^(\s*)[-*+] (?!\[[ xX]\] )/, ORD = /^(\s*)\d+\. /, TSK = /^(\s*)[-*+] \[[ xX]\] /, QUO = /^(\s*)> ?/;
+    const bold = wrap('**', '**', 'bold'), italic = wrap('*', '*', 'italic'), strike = wrap('~~', '~~', 'text'), mark = wrap('==', '==', 'highlight'), code = wrap('`', '`', 'code');
+    /* toolbar: groups, a thin divider between them */
+    const btn = (tip, kids, fn, extra) => mk('button', { type: 'button', class: 'mde-btn' + (extra ? ' ' + extra : ''), title: tip, 'aria-label': tip.replace(/ \(.*\)/, ''), onclick: fn }, ...kids);
+    const T = (t, cls) => { const e = mk('span', { class: cls || '' }); e.textContent = t; return e; };
+    const sel = mk('select', { class: 'mde-sel', 'aria-label': 'Text style', title: 'Text style', onchange: () => { const v = sel.value; sel.value = ''; if (v !== '') heading(+v); ta.focus(); } },
+      ...[['', 'Style'], ['0', 'Paragraph'], ['1', 'Heading 1'], ['2', 'Heading 2'], ['3', 'Heading 3'], ['4', 'Heading 4']].map(([v, l]) => { const op = mk('option', { value: v }); op.textContent = l; return op; }));
+    const groups = [
+      [sel],
+      [btn('Bold (Ctrl+B)', [T('B', 'g-b')], bold), btn('Italic (Ctrl+I)', [T('I', 'g-i')], italic), btn('Strikethrough (Ctrl+Shift+X)', [T('S', 'g-s')], strike), btn('Highlight (Ctrl+Shift+H)', [T('==', 'g-m')], mark)],
+      [btn('Bulleted list', [icon('bullets')], lines('- ', BUL)), btn('Numbered list', [T('1.', 'g-n')], lines((k) => (k + 1) + '. ', ORD)), btn('Task list', [icon('tasks')], lines('- [ ] ', TSK)), btn('Quote', [icon('quote')], lines('> ', QUO))],
+      [btn('Inline code (Ctrl+E)', [icon('code')], code), btn('Code block', [icon('block')], block), btn('Link (Ctrl+K)', [icon('link')], link), btn('Table', [icon('table')], table), btn('Divider line', [icon('hr')], rule)],
+      [btn('Subscript', [T('x'), T('2', 'g-sub')], wrap('~', '~', '2')), btn('Superscript', [T('x'), T('2', 'g-sup')], wrap('^', '^', '2')), btn('Footnote', [T('[^]')], note)],
+      [btn('Undo (Ctrl+Z)', [icon('undo')], undo), btn('Redo (Ctrl+Y)', [icon('redo')], redo)],
+    ];
+    const bar = mk('div', { class: 'mde-bar', role: 'toolbar', 'aria-label': 'Formatting' }, ...groups.map((g) => mk('div', { class: 'mde-grp', role: 'group' }, ...g)));
+    /* modes */
+    const modes = [['write', 'Write'], ['split', 'Split'], ['preview', 'Preview']], modeBtn = {};
+    const tabs = mk('div', { class: 'mde-tabs', role: 'group', 'aria-label': 'View' }, ...modes.map(([k, l]) => (modeBtn[k] = mk('button', { type: 'button', class: 'mde-tab', 'aria-pressed': 'false', onclick: () => setMode(k) }, l))));
+    const count = mk('span', { class: 'mde-count' }), pos = mk('span', { class: 'mde-pos' });
+    const fullBtn = btn('Focus mode (Esc to leave)', [icon('expand')], () => full(!root.classList.contains('mde-full')), 'mde-tool'), helpBtn = btn('Markdown help', [icon('help')], () => { help.hidden = !help.hidden; helpBtn.setAttribute('aria-pressed', String(!help.hidden)); }, 'mde-tool'); helpBtn.setAttribute('aria-pressed', 'false');
+    const help = mk('div', { class: 'mde-help', role: 'region', 'aria-label': 'Markdown help' }); help.hidden = true;
+    { const t1 = mk('dl', { class: 'mde-help-l' }); for (const [k, v] of HELP) { t1.append(mk('dt', {}, k), mk('dd', {}, mk('code', {}, v))); } const t2 = mk('dl', { class: 'mde-help-l' }); for (const [k, v] of KEYS) { t2.append(mk('dt', {}, k), mk('dd', {}, v)); } help.append(mk('div', {}, mk('h4', {}, 'Syntax'), t1), mk('div', {}, mk('h4', {}, 'Shortcuts'), t2)); }
+    const body = mk('div', { class: 'mde-body' }, ta, prev), status = mk('div', { class: 'mde-status' }, pos, count);
+    const root = mk('div', { class: 'mde' }, mk('div', { class: 'mde-top' }, tabs, mk('span', { class: 'mde-sp' }), helpBtn, fullBtn), bar, help, body, status);
+    let mode = 'write', timer = 0;
+    const draw = () => { prev.replaceChildren(node(String(ta.value).replace(/!\[/g, '[').trim() || '*Nothing to preview yet.*')); };
+    const later = () => { if (mode === 'write') return; clearTimeout(timer); timer = setTimeout(draw, 120); };
+    function setMode(m) {
+      mode = m; root.dataset.mode = m; for (const [k] of modes) modeBtn[k].setAttribute('aria-pressed', String(k === m));
+      ta.hidden = m === 'preview'; prev.hidden = m === 'write'; bar.hidden = m === 'preview'; if (m !== 'write') { prev.style.minHeight = m === 'preview' ? Math.max(ta.offsetHeight, 140) + 'px' : ''; draw(); } if (m !== 'preview') ta.focus();
+    }
+    function full(on) { root.classList.toggle('mde-full', on); fullBtn.setAttribute('aria-pressed', String(on)); document.documentElement.classList.toggle('mde-lock', on); if (on && mode === 'write' && root.clientWidth > 700) setMode('split'); ta.focus(); }
+    const upd = () => { const v = ta.value, words = (v.match(/\S+/g) || []).length; count.textContent = words + (words === 1 ? ' word' : ' words') + ' · ' + v.length + ' / ' + max; count.classList.toggle('warn', v.length > max * 0.95); const a = ta.selectionStart, before = v.slice(0, a).split('\n'); pos.textContent = 'Line ' + before.length + ', column ' + (before[before.length - 1].length + 1) + (ta.selectionEnd > a ? ' · ' + (ta.selectionEnd - a) + ' selected' : ''); };
+    ta.addEventListener('input', () => { upd(); later(); });
+    for (const ev of ['keyup', 'click', 'select', 'focus']) ta.addEventListener(ev, upd);
+    ta.addEventListener('scroll', () => { if (mode !== 'split') return; const r = ta.scrollTop / Math.max(1, ta.scrollHeight - ta.clientHeight); prev.scrollTop = r * (prev.scrollHeight - prev.clientHeight); });
+    ta.addEventListener('paste', (e) => { const t = (e.clipboardData && e.clipboardData.getData('text') || '').trim(), a = ta.selectionStart, b = ta.selectionEnd; if (a !== b && /^https?:\/\/\S+$/i.test(t)) { e.preventDefault(); const s = ta.value.slice(a, b); edit(a, b, '[' + s + '](' + t + ')', a + s.length + t.length + 4); } });
+    ta.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+      if (mod && !e.altKey) { const f = !e.shiftKey ? { b: bold, i: italic, k: link, e: code }[k] : { x: strike, h: mark }[k]; if (f) { e.preventDefault(); f(); return; } }
+      if (e.key === 'Escape' && root.classList.contains('mde-full')) { e.preventDefault(); e.stopPropagation(); full(false); return; }
+      const a = ta.selectionStart, b = ta.selectionEnd, v = ta.value;
+      if (e.key === 'Enter' && !e.shiftKey && !mod && a === b) { /* keep a list, a task list or a quote going; an empty item ends it */
+        const ls = lineStart(a), line = v.slice(ls, a), m = /^(\s*)(?:([-*+])|(\d+)\.)( \[[ xX]\])? (.*)$/.exec(line) || /^(\s*)(>) (.*)$/.exec(line);
+        if (m && a >= ls + (m[1] || '').length + 2) {
+          const quote = m[2] === '>', rest = quote ? m[3] : m[5];
+          if (!rest.trim() && lineEnd(a) === a) { e.preventDefault(); return edit(ls, a, '', ls); }
+          e.preventDefault(); const mark = quote ? '> ' : m[3] ? (+m[3] + 1) + '. ' : m[2] + ' ' + (m[4] ? '[ ] ' : ''); return edit(a, b, '\n' + m[1] + mark);
+        }
+      }
+      if (e.key === 'Tab' && !mod && !e.altKey) { /* indent list items and selected lines; elsewhere Tab keeps moving focus, so the keyboard is never trapped */
+        const ls = lineStart(a), le = lineEnd(b), blk = v.slice(ls, le), onList = /^(\s*)([-*+]|\d+\.|>) /.test(v.slice(ls, lineEnd(a)));
+        if (a !== b && blk.includes('\n') || onList) { e.preventDefault(); const out = blk.split('\n').map((x) => (e.shiftKey ? x.replace(/^( {1,2}|\t)/, '') : '  ' + x)).join('\n'); edit(ls, le, out, e.shiftKey ? Math.max(ls, a - 2) : a + 2, e.shiftKey ? Math.max(ls, b - 2) : b + 2 * blk.split('\n').length - (a === b ? 2 : 0)); }
+      }
+    });
+    root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && root.classList.contains('mde-full')) { e.preventDefault(); full(false); } });
+    setMode(o.mode === 'split' || o.mode === 'preview' ? o.mode : 'write'); upd();
+    Object.defineProperty(root, 'value', { get: () => ta.value, set: (v) => { ta.value = String(v == null ? '' : v); upd(); if (mode !== 'write') draw(); }, configurable: true }); root.focus = () => ta.focus();
+    return root;
   }
 
   /* footnote links jump inside the text that holds them (never change the app's own address) */

@@ -1,0 +1,50 @@
+# Starts the failed jobs of a release build again, by itself, so a flaky runner or a time-out never leaves a release without installers.
+#   • Watches release-build (desktop) and release-mobile (Android + iOS).
+#   • When a run ends as "failed" or "timed out", only the FAILED jobs run again (what already worked is kept), up to 3 runs in total.
+#     An even run uses another runner image than the one before (see release-build.yml / release-mobile.yml), so a broken image is not tried twice.
+#   • A run you cancel yourself is never started again. (A "cancelled" run is only retried when a job in it ran for over an hour, which is a time-out.)
+#   • Needs no secrets: the built-in GITHUB_TOKEN with "actions: write" is enough.
+# To stop the automatic retries: delete this file, or disable "auto-retry" in the Actions tab.
+name: auto-retry
+
+on:
+  workflow_run:
+    workflows: [release-build, release-mobile]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    # run_attempt < 3  →  the first run + at most 2 automatic re-runs
+    if: ${{ github.event.workflow_run.run_attempt < 3 && contains(fromJSON('["failure","timed_out","cancelled"]'), github.event.workflow_run.conclusion) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: decide, then re-run only the failed jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          NAME: ${{ github.event.workflow_run.name }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          case "$RUN_ID$ATTEMPT" in *[!0-9]*) echo "::error::Unexpected run id"; exit 1;; esac
+          if [ "$CONCLUSION" = "cancelled" ]; then
+            # a person pressing Cancel is respected; only a job that was stopped by the time limit (an hour or more) counts as a time-out
+            LONG=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion=="cancelled" and .started_at and .completed_at) | ((.completed_at|fromdateiso8601) - (.started_at|fromdateiso8601)) | select(. >= 3600)] | length' || echo 0)
+            if [ "${LONG:-0}" = "0" ]; then echo "The run was cancelled and no job hit a time limit – not starting it again."; exit 0; fi
+            echo "A job ran for over an hour before it was cancelled: treating it as a time-out."
+          fi
+          sleep 60   # give the runners and the GitHub API a moment to settle
+          for n in 1 2 3; do
+            if gh run rerun "$RUN_ID" --failed --repo "$REPO"; then
+              echo "::notice title=Started again::$NAME (run $RUN_ID) failed on attempt $ATTEMPT – re-running only the failed jobs (attempt $((ATTEMPT+1)) of 3)."
+              exit 0
+            fi
+            echo "::warning::Could not start the re-run (try $n of 3)"; sleep $((n*20))
+          done
+          echo "::error title=Could not re-run::Open the run and press 'Re-run failed jobs' yourself."; exit 1

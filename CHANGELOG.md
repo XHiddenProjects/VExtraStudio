@@ -2,7 +2,39 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.21] — current
+## [4.9.22] — current
+
+The app and the website are both 4.9.22. Redeploy the website for the play-page changes. Publish a page once more to move it into the new folders and get a short link.
+
+### Fixed
+- **Release builds no longer die on a flaky step.** The failed runs you showed (macOS Intel stopping at 21 minutes, iOS waiting for a Mac) were a failing *build* step and a missing Mac. Now:
+  - every desktop platform builds up to **3 times** in the same job (attempt 2 repeats it after a pause and reuses the compiled code; attempt 3 is the simplest recipe: Linux `.deb`, macOS `.app` + a `.dmg` made by hand, Windows NSIS `.exe`);
+  - downloads (`npm ci`, `apt`, `cargo install`, Gradle, uploads) retry themselves (`scripts/ci-retry.js`);
+  - every job and long step has its own **time limit**, so one stuck step cannot hold up the rest;
+  - a new workflow, **`auto-retry.yml`**, re-runs *only the failed jobs* of a failed or timed-out release run (at most 3 runs; a run you cancel yourself is left alone). An even re-run uses **another runner image** (`macos-26-intel` → `macos-15-intel`, `macos-latest` → `macos-14`, …), so a sold-out or broken image is not tried twice;
+  - iOS is tried on up to three Mac images and each one builds twice; the fallbacks start after a failure **or time-out**, but no longer when you press Cancel;
+  - a manual run can rebuild **just one platform**.
+- **A site's short link said "Link not found".** One odd file (a `.pdf`, say) made the catalogue builder skip the whole site, so it never appeared in `games.json`. Now only that file is left out (with a warning) and the site still goes online; a folder without `vextra.json` is published too. Publishing now waits until the catalogue lists the page, so "Published" means the short link works.
+- **Fullscreen did nothing** on phones and inside the website. The website and the game now use the Full Screen API (with the Safari name), and where the browser has none (iPhone) or refuses, the game fills the whole screen and shows a ✕ to leave. A game inside the website asks the page to go full screen, and the game's own *Full screen* button and *Full Screen* block do the same.
+- **Quit**: in the Studio the test run stops, a native app closes, and on the website the player goes **back to where they came from** (Explore if there is no history). It no longer shows a dead "Game closed" screen inside the frame.
+- Cards that came from the Vextra server but live on GitHub opened a long `?src=` link; they now use the short `?g=owner/id` link (the id is read from the repository's `games.json`).
+
+### Changed
+- **Repository layout:** games are saved in `games/<name>/`, websites in **`sites/<name>/`**. The public address stays `…/vextrastudio-libs/<name>/`, so a name is used once per repository (publishing a site under a game's name is refused with a clear message). A site that an older version saved under `games/` moves to `sites/` the next time you publish it, keeping its id and creation date. Removing a page deletes it from whichever folder it is in. The workflow now watches `games/**` and `sites/**`.
+- **Short ids tell games and sites apart:** new ids are 11 characters starting with `g` (game) or `s` (site). Older 10-character ids keep working.
+- **Wording:** a game never says "site" and a site never says "game": not-found cards, "not published here", the creator card, the share text, the publish dialogs. When the kind cannot be known (an old id that no longer exists) it says "game or site". The button is now **Explore games/sites**.
+- The *Your games and sites* heading on the profile page has space above its cards.
+
+### Added
+- **A much more professional Markdown editor** (every description box): *Write / Split / Preview* with a live preview and synced scrolling; a grouped toolbar (text style menu, bold, italic, strikethrough, highlight, bullet / numbered / **task** lists, quote, inline code, code block, link, **table**, divider, sub/superscript, footnote, undo/redo); toggling (pressing Bold again removes it); **Enter continues a list, task list or quote** and an empty item ends it; Tab / Shift+Tab indent list items (Tab elsewhere still moves focus); pasting an address over selected text makes a link; shortcuts Ctrl+B / I / K / E, Ctrl+Shift+X / H; a status bar (line, column, words, characters); a **focus mode** (full window, Esc leaves); a built-in **syntax cheat-sheet**. Edits use the browser's own text insertion, so Ctrl+Z always works.
+- `scripts/ci-retry.js` – a tiny cross-platform "run it again if it fails" helper for CI.
+- The catalogue page (`index.html` of the repository) lists *Games* and *Websites* separately.
+
+### Notes
+- Not tested for real: the release workflows on GitHub (they were checked with actionlint and their logic with local scripts), a real GitHub account, the touch/fullscreen behaviour on an actual iPhone/Android phone, and the Windows/Tauri app. Browser tests cover the editor, the runtime helpers, the website play page and the card links with a pretend GitHub.
+- If a release job still fails three times, open the logs of the three *build & upload to the release* steps – each attempt is its own step.
+
+## [4.9.21]
 
 The app and the website are both 4.9.21.
 

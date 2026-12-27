@@ -3,6 +3,10 @@
 #   • iOS     → a signed .ipa when your Apple Developer secrets are set; without them an UNSIGNED .ipa (…-ios-unsigned.ipa) that you sign yourself (AltStore, Sideloadly, Xcode…) – iPhones refuse unsigned apps as they are
 # Publish a release and both start by themselves. Or run it by hand (Actions tab) with the numeric Release ID.
 #
+# Built to keep going: downloads retry themselves, every job has a time limit, and when a job still fails auto-retry.yml re-runs just
+# the failed jobs (up to 3 runs; an even run uses another runner image). Android's Gradle build already tries up to 5 times; iOS is tried
+# on up to three different Mac images (see below), and each of them retries the build once.
+#
 # Optional secrets (Settings → Secrets and variables → Actions → Repository secrets):
 #   Android release signing:  ANDROID_KEYSTORE_BASE64  ANDROID_KEYSTORE_PASSWORD  ANDROID_KEY_ALIAS  ANDROID_KEY_PASSWORD
 #       (without them the Android job still produces a working, debug-signed APK; it installs fine but cannot go on Google Play and is
@@ -28,6 +32,7 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -39,11 +44,18 @@ jobs:
           RELEASE_ID: ${{ github.event.release.id || inputs.release_id }}
         run: |
           if ! [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]; then echo "::error::Release ID must be a number (got '$RELEASE_ID')"; exit 1; fi
-          echo "tag=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq .tag_name)" >> "$GITHUB_OUTPUT"
+          TAG=""
+          for n in 1 2 3 4; do   # the GitHub API sometimes answers 5xx for a moment – ask again
+            TAG=$(gh api "repos/${{ github.repository }}/releases/$RELEASE_ID" --jq .tag_name) && [ -n "$TAG" ] && break
+            echo "::warning::Could not read the release (try $n of 4), waiting"; sleep $((n*10)); TAG=""
+          done
+          [ -n "$TAG" ] || { echo "::error::Release $RELEASE_ID was not found"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
   android:
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: ${{ contains('2468', github.run_attempt) && 'ubuntu-22.04' || 'ubuntu-latest' }}   # a re-run uses another image
+    timeout-minutes: 150
     permissions:
       contents: write
     env:
@@ -79,11 +91,12 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri -> target
-      - run: npm ci
+          cache-on-failure: true
+      - run: npm ci || { sleep 20; npm ci; } || { sleep 45; npm ci; }
       - name: fix the server address for this build
         run: node scripts/write-managed.js
       - name: create the Android project
-        run: npx tauri android init --ci
+        run: node scripts/ci-retry.js --tries 3 --wait 20 -- npx tauri android init --ci
       - name: sign the release build (only when the signing secrets exist)
         id: sign
         env:
@@ -127,15 +140,16 @@ jobs:
           done
           ls -l out; test -n "$(ls out)" || { echo "::error::No APK was produced"; exit 1; }
           (cd out && sha256sum * > SHA256SUMS-android.txt)
-          gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
+          node scripts/ci-retry.js --tries 4 --wait 10 -- gh release upload "$TAG" out/* --repo "${{ github.repository }}" --clobber
 
-  # iOS: tried on macos-latest first. If that fails for any reason (GitHub could not hand out a macOS machine, a flaky runner, a bad Xcode image)
-  # it is tried again on macos-14, then on macos-15. A later try only starts when the earlier one failed; once one works the rest are skipped.
+  # iOS: tried on macos-latest first. If that fails for any reason (GitHub could not hand out a macOS machine, a flaky runner, a bad Xcode image,
+  # a time-out) it is tried again on macos-14, then on macos-15 (macos-26 on a re-run). A later try only starts when the earlier one failed
+  # or timed out – and not when you cancel the run; once one works the rest are skipped.
   ios:
     needs: prepare
     uses: ./.github/workflows/ios-build.yml
     with:
-      runner: macos-latest
+      runner: ${{ contains('2468', github.run_attempt) && 'macos-15' || 'macos-latest' }}
       tag: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
     permissions:
@@ -143,7 +157,7 @@ jobs:
 
   ios-backup:
     needs: [prepare, ios]
-    if: ${{ always() && needs.prepare.result == 'success' && needs.ios.result == 'failure' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.ios.result != 'success' && needs.ios.result != 'skipped' }}
     uses: ./.github/workflows/ios-build.yml
     with:
       runner: macos-14
@@ -154,10 +168,10 @@ jobs:
 
   ios-backup-2:
     needs: [prepare, ios, ios-backup]
-    if: ${{ always() && needs.prepare.result == 'success' && needs.ios.result == 'failure' && needs.ios-backup.result == 'failure' }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.ios.result != 'success' && needs.ios.result != 'skipped' && needs.ios-backup.result != 'success' && needs.ios-backup.result != 'skipped' }}
     uses: ./.github/workflows/ios-build.yml
     with:
-      runner: macos-15
+      runner: ${{ contains('2468', github.run_attempt) && 'macos-26' || 'macos-15' }}
       tag: ${{ needs.prepare.outputs.tag }}
     secrets: inherit
     permissions:

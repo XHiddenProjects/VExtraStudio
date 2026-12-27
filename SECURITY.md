@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.21** (see `VERSION`). This policy was last reviewed for 4.9.21.
+Current version: **4.9.22** (see `VERSION`). This policy was last reviewed for 4.9.22.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,17 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.22 notes
+
+- **`auto-retry.yml`** has `actions: write` and `contents: read` only, needs no secrets, runs no code from the repository (it only calls `gh run rerun --failed` on a run of *this* repository), reads the run id and attempt number from the event (checked to be digits), and stops after 3 runs. It reacts only to the workflows named `release-build` and `release-mobile`. A run cancelled by a person is not started again.
+- **`scripts/ci-retry.js`** runs the command that the workflow file gives it; it never takes input from users, issues or pull requests. Tries are capped at 10 and the wait at 10 minutes.
+- **Runner fallbacks** only change the machine image (GitHub-hosted images); no new third-party actions were added. Tauri's own signing/updater settings are untouched.
+- **Full screen / quit messages** between a game and the page around it carry only `{ vx: 'fullscreen' | 'fsstate' | 'quit', on }` – no data, no tokens. The Vextra website acts only on messages whose sender is its own game frame (`event.source`), and the game acts on `fsstate` only from its parent window. Quit goes to `history.back()` or the website's own Explore page – never to an address taken from a message.
+- **`sites/` folder**: the same checks as `games/` (allowed file types, sizes, no links out of the folder). The builder now leaves out a bad *file* instead of skipping the whole page; nothing that is not on the allow-list is ever copied to the published site. The folder name is still limited to `[a-z0-9._-]`, and a name is used once per repository.
+- **Short ids** start with `g` or `s`; the website uses that letter only to choose a word ("game" / "site") for an error message – never to decide what is loaded or trusted.
+- **Card links**: the id for a GitHub-hosted card is read from the repository's own `games.json` over https (validated `[a-z0-9]{8,16}`), on at most 12 repositories per page load; it never sends a token.
+- **Markdown editor**: still only edits text. The preview uses the same tag / attribute allow-list DOM builder (no HTML string is parsed); icons are created with `createElementNS`. Pasting an address over selected text only accepts `http(s)://` addresses.
 
 ## v4.9.21 notes
 

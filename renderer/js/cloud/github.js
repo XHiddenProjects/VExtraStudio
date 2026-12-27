@@ -1,16 +1,16 @@
-/* Vextra – publish a game to the user's OWN GitHub (storage + hosting on GitHub Pages).
- * The game is saved as games/<name>/ in a public repository of theirs (default "vextrastudio-libs"). A workflow that Vextra puts in that repository checks the games and
- * deploys them to GitHub Pages: https://<you>.github.io/<repo>/<name>/. The token is only ever sent to api.github.com; Vextra's server never sees it.
+/* Vextra – publish a game or a website to the user's OWN GitHub (storage + hosting on GitHub Pages).
+ * A game is saved as games/<name>/ and a website as sites/<name>/ in a public repository of theirs (default "vextrastudio-libs"). A workflow that Vextra puts in that repository
+ * checks them and deploys them to GitHub Pages: https://<you>.github.io/<repo>/<name>/ (the address does not say games/ or sites/, so a name is used once per repository). The token is only ever sent to api.github.com; Vextra's server never sees it.
  * VXGitHub.publish(opts, deps) – deps.fetch is injected so this runs the same in the app and in tests. */
 (function (root) {
   'use strict';
   const API = 'https://api.github.com', TOPIC = 'vextra-games', DEFAULT_REPO = 'vextrastudio-libs', LEGACY_REPO = 'vextra-games';
-  const WORKFLOW = `# Put here by Vextra Studio. When a game under games/ changes, it is checked and published to GitHub Pages.
-name: Publish games
+  const WORKFLOW = `# Put here by Vextra Studio. When a game under games/ or a site under sites/ changes, it is checked and published to GitHub Pages.
+name: Publish games and sites
 on:
   push:
     branches: [main, master]
-    paths: ['games/**', 'tools/**', '.github/workflows/vextra-libs.yml']
+    paths: ['games/**', 'sites/**', 'tools/**', '.github/workflows/vextra-libs.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,8 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Check the games and build the site
-        run: node tools/build-games.js games _site
+      - name: Check the games and sites and build the page
+        run: node tools/build-games.js games _site sites
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -43,7 +43,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 `;
-  const README = (repo) => `# ${repo}\n\nGames made with [Vextra Studio](https://xhiddenprojects.github.io/VExtraStudio/). Every folder in \`games/\` is checked by the workflow in \`.github/workflows/vextra-libs.yml\` and published with GitHub Pages.\n\nYou can delete a game by deleting its folder.\n`;
+  const README = (repo) => `# ${repo}\n\nGames and websites made with [Vextra Studio](https://xhiddenprojects.github.io/VExtraStudio/). Games live in \`games/\`, websites in \`sites/\`. Every folder is checked by the workflow in \`.github/workflows/vextra-libs.yml\` and published with GitHub Pages.\n\nYou can delete a game or a site by deleting its folder.\n`;
   const slugOf = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'my-game';
   const repoOk = (s) => /^[A-Za-z0-9._-]{1,60}$/.test(String(s || '')) && !/^\.+$/.test(s);
   const b64 = (data) => {
@@ -81,13 +81,19 @@ jobs:
   /* ---------- short ids, trimming, existing details ---------- */
   const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n); /* every text that is stored or shown is trimmed first */
   const ID_RE = /^[a-z0-9]{8,16}$/, ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const newId = (taken) => { for (let k = 0; k < 50; k++) { const a = new Uint8Array(10); (typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : require('crypto').webcrypto).getRandomValues(a); const id = Array.from(a, (x) => ID_CHARS[x % ID_CHARS.length]).join(''); if (!taken.has(id)) return id; } throw new Error('Could not make a unique id – try again.'); };
+  /* a new id is 11 characters: g (a game) or s (a site) and 10 random ones – the website can then say "game" or "site" even for a link that no longer exists. Older 10-character ids keep working. */
+  const newId = (taken, kind) => { for (let k = 0; k < 50; k++) { const a = new Uint8Array(10); (typeof crypto !== 'undefined' && crypto.getRandomValues ? crypto : require('crypto').webcrypto).getRandomValues(a); const id = (kind === 'site' ? 's' : 'g') + Array.from(a, (x) => ID_CHARS[x % ID_CHARS.length]).join(''); if (!taken.has(id)) return id; } throw new Error('Could not make a unique id – try again.'); };
+  const dirOf = (kind) => (kind === 'site' ? 'sites' : 'games');
   const cleanAvatar = (v) => { v = String(v || '').trim(); return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= 40000 ? v : ''; };
   const cleanTagList = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((x) => String(x).trim().toLowerCase()).filter((x) => /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(x)).filter((x, i, l) => l.indexOf(x) === i).slice(0, 8);
   const fromB64 = (c) => { const raw = String(c || '').replace(/\s/g, ''); return typeof Buffer !== 'undefined' ? Buffer.from(raw, 'base64').toString('utf8') : decodeURIComponent(escape(atob(raw))); };
-  /** the details already published for a slug (vextra.json in the repository), or {} */
-  async function existing(f, token, o, slug) {
-    try { const r = await call(f, token, 'GET', '/repos/' + o.owner + '/' + o.repo + '/contents/games/' + encodeURIComponent(slug) + '/vextra.json'); if (!r.ok || !r.json || !r.json.content) return {}; const j = JSON.parse(fromB64(r.json.content)); return j && typeof j === 'object' ? j : {}; } catch { return {}; }
+  /** the details already published for a slug: { dir, meta } from vextra.json – looked up in the folder of its kind first, then in the other one (older versions kept sites in games/) – or { dir: '', meta: {} } */
+  async function existing(f, token, o, slug, kind) {
+    const order = kind === 'site' ? ['sites', 'games'] : ['games', 'sites'];
+    for (const dir of order) {
+      try { const r = await call(f, token, 'GET', '/repos/' + o.owner + '/' + o.repo + '/contents/' + dir + '/' + encodeURIComponent(slug) + '/vextra.json'); if (!r.ok || !r.json || !r.json.content) continue; const j = JSON.parse(fromB64(r.json.content)); if (j && typeof j === 'object') return { dir, meta: j }; } catch { /* try the next folder */ }
+    }
+    return { dir: '', meta: {} };
   }
   /** the share code for the Vextra website: owner/id for the default repositories, owner/repo/id otherwise */
   const shareCode = (owner, repo, id) => String(owner).toLowerCase() + '/' + (repo === DEFAULT_REPO || repo === LEGACY_REPO ? '' : repo + '/') + id;
@@ -97,7 +103,7 @@ jobs:
     const me = await call(f, token, 'GET', '/user'); if (!me.ok) return { owner: '', repo, items: {} };
     const owner = me.json.login;
     if (o.migrateLegacy && repo === LEGACY_REPO) { const lr = await call(f, token, 'GET', '/repos/' + owner + '/' + repo); if (lr.status === 404) repo = DEFAULT_REPO; }
-    const items = {}; for (const slug of (o.slugs || []).map(slugOf)) { const j = await existing(f, token, { owner, repo }, slug); if (j && (j.title || j.id)) items[slug] = { title: t(j.title, 80), description: t(j.description, 8000), tags: cleanTagList(j.tags), version: t(j.version, 20), id: ID_RE.test(j.id || '') ? j.id : '', kind: j.kind === 'site' ? 'site' : 'game' }; }
+    const items = {}; for (const slug of (o.slugs || []).map(slugOf)) { const j = (await existing(f, token, { owner, repo }, slug)).meta; if (j && (j.title || j.id)) items[slug] = { title: t(j.title, 80), description: t(j.description, 8000), tags: cleanTagList(j.tags), version: t(j.version, 20), id: ID_RE.test(j.id || '') ? j.id : '', kind: j.kind === 'site' ? 'site' : 'game' }; }
     return { owner, repo, items };
   }
 
@@ -158,26 +164,47 @@ jobs:
     const acct = o.account || {}, authorName = t(acct.displayName || acct.username, 40), authorAvatar = cleanAvatar(acct.avatar);
     for (const it of items) {
       step('Saving ' + (it.kind === 'site' ? 'your site' : 'your game') + ' “' + it.slug + '”…');
-      const prev = await existing(f, token, ctx, it.slug), now = Date.now();
+      const found = await existing(f, token, ctx, it.slug, it.kind), prev = found.meta, now = Date.now(), dir = dirOf(it.kind);
+      /* the address is the same for games and sites, so a name can only be used once. A site that an older version saved under games/ is the same site: it moves to sites/. */
+      if (found.dir && found.dir !== dir && (prev.kind === 'site' ? 'site' : 'game') !== it.kind) throw new Error('The name “' + it.slug + '” is already used by a ' + (prev.kind === 'site' ? 'site' : 'game') + ' in this repository. Give your ' + it.kind + ' another address name.');
+      const legacy = found.dir && found.dir !== dir ? found.dir : '';
       const taken = new Set([...Object.entries(live).filter(([sl]) => sl !== it.slug).map(([, v]) => v), ...results.map((r) => r.meta.id)]);
-      const id = ID_RE.test(prev.id || '') && !taken.has(prev.id) ? prev.id : newId(taken);
+      const id = ID_RE.test(prev.id || '') && !taken.has(prev.id) ? prev.id : newId(taken, it.kind);
       const meta = { title: t(it.title || it.slug, 80), description: t(it.description, 8000), kind: it.kind, id, vextraUser: t(o.vextraUser || owner, 40).toLowerCase(), authorName, authorAvatar, tags: cleanTagList(it.tags), version: /^[0-9A-Za-z.+-]{1,20}$/.test(t(it.pubVersion, 20)) ? t(it.pubVersion, 20) : '', created: Number(prev.created) || now, updated: now, generator: ('Vextra Studio ' + t(o.version, 20)).trim() };
-      if (it.kind === 'site') { const names = Object.keys(it.files); for (let k = 0; k < names.length; k++) { if (k && k % 20 === 0) step('Saving “' + it.slug + '”… ' + k + ' of ' + names.length + ' files'); await put(f, token, ctx, 'games/' + it.slug + '/' + names[k], bytesOf(it.files[names[k]]), 'Vextra: publish ' + it.slug); } }
-      else await put(f, token, ctx, 'games/' + it.slug + '/index.html', it.html, 'Vextra: publish ' + it.slug);
+      if (it.kind === 'site') { const names = Object.keys(it.files); for (let k = 0; k < names.length; k++) { if (k && k % 20 === 0) step('Saving “' + it.slug + '”… ' + k + ' of ' + names.length + ' files'); await put(f, token, ctx, dir + '/' + it.slug + '/' + names[k], bytesOf(it.files[names[k]]), 'Vextra: publish ' + it.slug); } }
+      else await put(f, token, ctx, dir + '/' + it.slug + '/index.html', it.html, 'Vextra: publish ' + it.slug);
       /* manifest.json: what the Vextra website reads to show this page (a site that ships its own manifest.json keeps it; vextra.json carries the same details) */
-      if (!(it.kind === 'site' && it.files['manifest.json'])) await put(f, token, ctx, 'games/' + it.slug + '/manifest.json', JSON.stringify(Object.assign({ format: 'vextra-manifest', author: meta.vextraUser }, meta), null, 2), 'Vextra: manifest for ' + it.slug);
-      await put(f, token, ctx, 'games/' + it.slug + '/vextra.json', JSON.stringify(meta, null, 2), 'Vextra: details for ' + it.slug);
-      results.push({ slug: it.slug, kind: it.kind, meta });
+      if (!(it.kind === 'site' && it.files['manifest.json'])) await put(f, token, ctx, dir + '/' + it.slug + '/manifest.json', JSON.stringify(Object.assign({ format: 'vextra-manifest', author: meta.vextraUser }, meta), null, 2), 'Vextra: manifest for ' + it.slug);
+      await put(f, token, ctx, dir + '/' + it.slug + '/vextra.json', JSON.stringify(meta, null, 2), 'Vextra: details for ' + it.slug);
+      if (legacy) { step('Moving “' + it.slug + '” from ' + legacy + '/ to ' + dir + '/…'); await deleteFolder(f, token, ctx, branch, legacy + '/' + it.slug, 'Vextra: ' + it.slug + ' moved to ' + dir + '/').catch(() => {}); }
+      results.push({ slug: it.slug, kind: it.kind, dir, meta });
     }
     for (const r of results) { r.url = base + r.slug + '/'; r.id = r.meta.id; r.share = shareCode(owner, repo, r.id); }
     step('GitHub is building ' + (results.length > 1 ? 'your pages' : 'your page') + ' (about a minute)…');
     const tries = deps.fast ? 3 : 50, up = new Set();
     for (let i = 0; i < tries && up.size < results.length; i++) {
-      for (const r of results) { if (up.has(r.slug)) continue; try { const x = await f(r.url + 'vextra.json?t=' + Date.now(), { cache: 'no-store' }); if (x.status === 200) { const j = await x.json(); if (String(j.vextraUser || '').toLowerCase() === r.meta.vextraUser && j.id === r.meta.id && Number(j.updated) === r.meta.updated) up.add(r.slug); } } catch { /* not online yet */ } }
+      let cat = null; try { const gj = await f(base + 'games.json?t=' + Date.now(), { cache: 'no-store' }); if (gj.status === 200) cat = (await gj.json()).games || []; } catch { /* not online yet */ }
+      for (const r of results) { if (up.has(r.slug)) continue; try { const x = await f(r.url + 'vextra.json?t=' + Date.now(), { cache: 'no-store' }); if (x.status === 200) { const j = await x.json(); /* online when the page itself AND the catalogue the short link reads (games.json) both list the new version */ if (String(j.vextraUser || '').toLowerCase() === r.meta.vextraUser && j.id === r.meta.id && Number(j.updated) === r.meta.updated && cat && cat.some((g) => g && g.id === r.meta.id && g.slug === r.slug)) up.add(r.slug); } } catch { /* not online yet */ } }
       if (up.size < results.length) await sleep(deps.fast ? 0 : 6000);
     }
     if (up.size < results.length) { const e = new Error('Saved to GitHub, but ' + (results.length - up.size) + ' page(s) are not online yet. GitHub can take a few minutes – open the repository’s Actions tab to watch it, then press Publish again.'); e.saved = { owner, repo, results }; throw e; }
     return { owner, repo, results };
+  }
+  /** deletes every file under one folder of the repository in ONE commit; a folder that is not there is fine → number of files removed */
+  async function deleteFolder(f, token, o, branch, dir, message) {
+    const root = '/repos/' + o.owner + '/' + o.repo, paths = [];
+    const walk = async (d, depth) => {
+      const r = await call(f, token, 'GET', root + '/contents/' + d.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(branch));
+      if (r.status === 404) return; if (!r.ok) throw denied(r, token, 'Could not list ' + d, 'Contents');
+      for (const e of Array.isArray(r.json) ? r.json : []) { if (e.type === 'dir' && depth < 12) await walk(e.path, depth + 1); else if (e.type === 'file' || e.type === 'symlink' || e.type === 'submodule') paths.push(e.path); }
+    };
+    await walk(dir, 0); if (!paths.length) return 0;
+    const ref = await call(f, token, 'GET', root + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw denied(ref, token, 'Could not read the branch', 'Contents');
+    const cm = await call(f, token, 'GET', root + '/git/commits/' + ref.json.object.sha); if (!cm.ok) throw nice(cm, 'Could not read the last commit');
+    const tr = await call(f, token, 'POST', root + '/git/trees', { base_tree: cm.json.tree.sha, tree: paths.map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null })) }); if (!tr.ok) throw denied(tr, token, 'Could not prepare the deletion', 'Contents');
+    const nc = await call(f, token, 'POST', root + '/git/commits', { message, tree: tr.json.sha, parents: [ref.json.object.sha] }); if (!nc.ok) throw denied(nc, token, 'Could not save the deletion', 'Contents');
+    const up = await call(f, token, 'PATCH', root + '/git/refs/heads/' + encodeURIComponent(branch), { sha: nc.json.sha }); if (!up.ok) throw denied(up, token, 'Could not update the branch', 'Contents');
+    return paths.length;
   }
   /** one game – kept for callers that publish a single page */
   async function publish(o, deps) {
@@ -194,7 +221,7 @@ jobs:
     if (seg.length === 2) return { owner, repo: seg[0], slug: seg[1] };
     return null;
   }
-  /** deletes games/<slug>/ from the repository in ONE commit (the workflow then republishes the site without it). Already gone = fine. */
+  /** deletes games/<slug>/ or sites/<slug>/ from the repository in ONE commit (the workflow then republishes the page without it). Already gone = fine. */
   async function remove(o, deps) {
     const f = deps.fetch, step = deps.onStep || (() => {}), token = String(o.token || '').trim(), slug = slugOf(o.slug), repo = String(o.repo || '').trim();
     if (!token) throw new Error('Paste your GitHub token first.'); if (!repoOk(repo)) throw new Error('Unknown repository.');
@@ -202,23 +229,11 @@ jobs:
     if (me.status === 401) throw new Error('GitHub did not accept that token.'); if (!me.ok) throw nice(me, 'Could not reach GitHub');
     const owner = me.json.login; if (o.owner && String(o.owner).toLowerCase() !== owner.toLowerCase()) throw new Error('This game is in the GitHub account “' + o.owner + '”, but the token belongs to “' + owner + '”.');
     const rr = await call(f, token, 'GET', '/repos/' + owner + '/' + repo); if (rr.status === 404) return { removed: 0, owner, repo, slug }; if (!rr.ok) throw denied(rr, token, 'Could not open the repository', 'Contents');
-    const branch = rr.json.default_branch || 'main', root = '/repos/' + owner + '/' + repo;
-    step('Finding the files of “' + slug + '”…'); const paths = [];
-    const walk = async (dir, depth) => {
-      const r = await call(f, token, 'GET', root + '/contents/' + dir.split('/').map(encodeURIComponent).join('/') + '?ref=' + encodeURIComponent(branch));
-      if (r.status === 404) return; if (!r.ok) throw denied(r, token, 'Could not list ' + dir, 'Contents');
-      for (const e of Array.isArray(r.json) ? r.json : []) { if (e.type === 'dir' && depth < 12) await walk(e.path, depth + 1); else if (e.type === 'file' || e.type === 'symlink' || e.type === 'submodule') paths.push(e.path); }
-    };
-    await walk('games/' + slug, 0);
-    if (!paths.length) return { removed: 0, owner, repo, slug };
-    step('Deleting ' + paths.length + ' file' + (paths.length === 1 ? '' : 's') + '…');
-    const ref = await call(f, token, 'GET', root + '/git/ref/heads/' + encodeURIComponent(branch)); if (!ref.ok) throw denied(ref, token, 'Could not read the branch', 'Contents');
-    const cm = await call(f, token, 'GET', root + '/git/commits/' + ref.json.object.sha); if (!cm.ok) throw nice(cm, 'Could not read the last commit');
-    const tr = await call(f, token, 'POST', root + '/git/trees', { base_tree: cm.json.tree.sha, tree: paths.map((p) => ({ path: p, mode: '100644', type: 'blob', sha: null })) }); if (!tr.ok) throw denied(tr, token, 'Could not prepare the deletion', 'Contents');
-    const nc = await call(f, token, 'POST', root + '/git/commits', { message: 'Vextra: remove ' + slug, tree: tr.json.sha, parents: [ref.json.object.sha] }); if (!nc.ok) throw denied(nc, token, 'Could not save the deletion', 'Contents');
-    const up = await call(f, token, 'PATCH', root + '/git/refs/heads/' + encodeURIComponent(branch), { sha: nc.json.sha }); if (!up.ok) throw denied(up, token, 'Could not update the branch', 'Contents');
-    return { removed: paths.length, owner, repo, slug };
+    const branch = rr.json.default_branch || 'main';
+    step('Deleting “' + slug + '”…'); let removed = 0;
+    for (const dir of ['games', 'sites']) removed += await deleteFolder(f, token, { owner, repo }, branch, dir + '/' + slug, 'Vextra: remove ' + slug); /* it is in games/ or sites/ (older versions kept sites in games/) */
+    return { removed, owner, repo, slug };
   }
-  const api = { DEFAULT_REPO, LEGACY_REPO, published, shareCode, publish, publishMany, siteFiles, EXTS, remove, parseUrl, tokenKind, slugOf, repoOk, WORKFLOW, b64, TOPIC };
+  const api = { DEFAULT_REPO, LEGACY_REPO, dirOf, newId, published, shareCode, publish, publishMany, siteFiles, EXTS, remove, parseUrl, tokenKind, slugOf, repoOk, WORKFLOW, b64, TOPIC };
   root.VXGitHub = api; if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

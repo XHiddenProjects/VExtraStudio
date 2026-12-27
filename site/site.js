@@ -162,7 +162,7 @@
   W.load = function () {
     if (cache) return cache;
     var gh = function (note) { return fromGitHub().then(function (sites) { return { sites: sites, creators: withCreators(sites), me: '', offline: true, note: note }; }).catch(function () { return null; }); };
-    var viaServer = serverUsable() ? Promise.race([api('GET', '/api/explore'), timeout(10000)]).then(function (j) { lsSet(CK, { t: Date.now(), sites: j.sites || [], creators: j.creators || [] }); return j; }) : Promise.reject(new Error('no server'));
+    var viaServer = serverUsable() ? Promise.race([api('GET', '/api/explore'), timeout(10000)]).then(function (j) { return addShares(j.sites || []).then(function (sites) { j.sites = sites; lsSet(CK, { t: Date.now(), sites: j.sites || [], creators: j.creators || [] }); return j; }); }) : Promise.reject(new Error('no server'));
     cache = viaServer.catch(function (e) {
       if (e && e.status === 401) { setToken(''); }
       var old = lsGet(CK);
@@ -174,6 +174,14 @@
       });
     });
     return cache;
+  };
+  /* Items the Vextra server lists as "hosted on GitHub" only know the page address. Their short id lives in the games.json of the repository, so it is read from there (once per repository) and the card links to ?g=owner/id. Never fails: a card without an id keeps the long link. */
+  var addShares = function (sites) {
+    var roots = {}; (sites || []).forEach(function (x) { if (x && x.source === 'github' && !x.share && /^https:\/\//i.test(x.url || '')) { var m = /^(https:\/\/([a-z0-9-]+)\.github\.io\/(?:([A-Za-z0-9._-]+)\/)?)([A-Za-z0-9._-]+)\/?$/i.exec(x.url); if (m) { var k = m[1]; (roots[k] = roots[k] || { root: k, owner: m[2].toLowerCase(), repo: m[3] || '', items: [] }).items.push({ x: x, slug: m[4] }); } } });
+    return Promise.all(Object.keys(roots).slice(0, 12).map(function (k) {
+      var r = roots[k]; if (!r.repo) return null;
+      return getJSON(r.root + 'games.json', 6000).then(function (j) { var by = {}; (Array.isArray(j.games) ? j.games : []).forEach(function (g) { if (g && /^[a-z0-9]{8,16}$/.test(String(g.id || ''))) by[g.slug] = g.id; }); r.items.forEach(function (it) { var id = by[it.slug]; if (id) it.x.share = r.owner + '/' + (r.repo === 'vextrastudio-libs' || r.repo === 'vextra-games' ? '' : r.repo + '/') + id; }); }).catch(function () {});
+    })).then(function () { return sites; }, function () { return sites; });
   };
   var card = function (x, me) {
     var ext = x.source === 'github' && /^https:\/\//i.test(x.url || ''), onSite = ext || (x.source !== 'github' && serverUsable() && x.slug), u = ext ? (x.share ? BASE + 'play/?g=' + x.share : BASE + 'play/?src=' + encodeURIComponent(x.url)) : onSite ? playHref(x) : (/^https:\/\//i.test(x.url || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(x.url || '') ? x.url : '#'), mine = me && x.user === me;
@@ -264,6 +272,12 @@
   var ago = function (t) {
     var s = Math.max(0, (Date.now() - t) / 1000); if (s < 90) return 'just now'; var m = s / 60; if (m < 90) return Math.round(m) + ' minutes ago'; var h = m / 60; if (h < 36) return Math.round(h) + ' hours ago'; var d = h / 24; if (d < 45) return Math.round(d) + ' days ago'; var mo = d / 30; if (mo < 18) return Math.round(mo) + ' months ago'; return Math.round(d / 365) + ' years ago';
   };
+  /* game / site wording, so a message about a site never says "game" (and the other way round). "" = not known yet. */
+  var noun = function (k) { return k === 'site' ? 'site' : k === 'game' ? 'game' : 'game or site'; };
+  var label = function (k) { return k === 'site' ? 'Website' : k === 'game' ? 'Game' : 'Page'; };
+  var cap = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
+  /* ids made by Vextra Studio 4.9.22+ have 11 characters and start with g (game) or s (site); older ids have 10 and say nothing about what they open */
+  var idKind = function (code) { var m = /\/([a-z0-9]{8,16})$/.exec(String(code || '')), id = m ? m[1] : ''; return id.length === 11 && id.charAt(0) === 's' ? 'site' : id.length === 11 && id.charAt(0) === 'g' ? 'game' : ''; };
   var safeFrame = function (u) { return /^https:\/\//i.test(u || '') || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/i.test(u || ''); };
   var playHref = function (x) { return BASE + 'play/?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug); };
   var tagLink = function (tg) { return '<a class="tag" href="' + esc(BASE + 'explore/?tag=' + encodeURIComponent(tg)) + '">#' + esc(tg) + '</a>'; };
@@ -276,13 +290,13 @@
       var root = 'https://' + owner + '.github.io/' + repos[i++] + '/';
       return getJSON(root + 'games.json', 6000).then(function (j) {
         var hit = (Array.isArray(j.games) ? j.games : []).filter(function (x) { return x && x.id === id && /^[a-z0-9][a-z0-9._-]{0,48}$/.test(String(x.slug || '')); })[0];
-        if (!hit) throw new Error('no match'); return { url: root + hit.slug + '/' };
+        if (!hit) throw new Error('no match'); return { url: root + hit.slug + '/', kind: hit.kind === 'site' ? 'site' : hit.kind === 'game' ? 'game' : '' };
       }).catch(next);
     };
     return next();
   };
   /* a page that is not on a Vextra server: its own manifest.json (or the vextra.json GitHub publishing writes) tells the story. Everything read from it is untrusted: trimmed, pattern-checked, escaped later. */
-  var loadExternal = function (src) {
+  var loadExternal = function (src, knownKind) {
     var u; try { u = new URL(src); } catch (e) { return Promise.reject({ status: 400 }); }
     if (u.protocol !== 'https:' || u.username || u.password || (u.origin === location.origin && (u.pathname + '/').indexOf(new URL(BASE, location.href).pathname) === 0)) return Promise.reject({ status: 400 }); /* never the website's own pages (this site's folder); other folders on the same host, like your own vextra-games repository, are fine */
     var base = u.origin + u.pathname.replace(/[^/]*$/, ''), parent = base.replace(/[^/]+\/$/, ''), segs = base.replace(u.origin, '').split('/').filter(Boolean), host = u.hostname;
@@ -294,7 +308,7 @@
         var by = String(m.vextraUser || m.author || (ghOwner ? ghOwner[1] : host)).replace(/[^A-Za-z0-9_.-]/g, '').slice(0, 40) || host;
         var nm = String(m.authorName || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').trim().slice(0, 40), pic = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(m.authorAvatar || '')) && String(m.authorAvatar).length <= 40000 ? String(m.authorAvatar) : '';
         var tags = (Array.isArray(m.tags) ? m.tags : []).map(function (t) { return String(t).toLowerCase(); }).filter(function (t) { return /^[a-z0-9][a-z0-9 _-]{0,23}$/.test(t); }).slice(0, 8);
-        var x = { external: true, source: ghOwner ? 'github' : 'web', url: u.href, host: host, user: by.toLowerCase(), slug: segs[segs.length - 1] || host, kind: m.kind === 'site' ? 'site' : 'game', title: String(m.title || segs[segs.length - 1] || host).trim().slice(0, 80), description: String(m.description || '').trim().slice(0, 8000), tags: tags,
+        var x = { external: true, source: ghOwner ? 'github' : 'web', url: u.href, host: host, user: by.toLowerCase(), slug: segs[segs.length - 1] || host, kind: m.kind === 'site' ? 'site' : m.kind === 'game' ? 'game' : (knownKind || ''), title: String(m.title || segs[segs.length - 1] || host).trim().slice(0, 80), description: String(m.description || '').trim().slice(0, 8000), tags: tags,
           version: /^[0-9A-Za-z.+-]{1,20}$/.test(String(m.version || '')) ? String(m.version) : '', updated: when(m.updated) || when(m.created), creator: { displayName: nm || by, avatarData: pic }, account: !!m.vextraUser, missing: !!ghOwner && miss >= 2, gid: '', share: '', more: [] };
         var rid = String(m.id || ''); if (ghOwner && /^[a-z0-9]{8,16}$/.test(rid) && segs.length === 2) x.share = ghOwner[1].toLowerCase() + '/' + (segs[0] === 'vextrastudio-libs' || segs[0] === 'vextra-games' ? '' : segs[0] + '/') + rid;
         if (!segs.length) return x;
@@ -307,39 +321,40 @@
   };
   W.play = function (box) {
     var q = new URLSearchParams(location.search), user = (q.get('u') || '').toLowerCase(), slug = (q.get('s') || '').toLowerCase(), src = q.get('src') || '', g = (q.get('g') || '').trim();
-    var msg = function (title, text) { box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><p><a class="btn primary" href="' + esc(BASE + 'explore/') + '">Explore games</a></p></div>'; };
+    var msg = function (title, text) { box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p><p><a class="btn primary" href="' + esc(BASE + 'explore/') + '">Explore games/sites</a></p></div>'; };
     var go = function (x) { return x.missing ? notFound(x) : draw(x); };
     var notFound = function (x) {
-      document.title = 'Not found – Vextra Studio';
-      box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><div style="font-size:48px" aria-hidden="true">🎮</div><h2>This game is not published here</h2><p>It may have been unpublished or renamed, or it was published just now and GitHub is still building it (about a minute).</p><p><button class="btn primary" id="again">Check again</button> <a class="btn" href="' + esc(BASE + 'explore/') + '">Explore games</a></p><p class="sub">' + esc(x.host + new URL(x.url).pathname) + '</p></div>';
+      document.title = 'Not found – Vextra Studio'; var n = noun(x.kind);
+      box.innerHTML = '<div class="card" style="max-width:560px;margin:30px auto;text-align:center"><div style="font-size:48px" aria-hidden="true">' + (x.kind === 'site' ? '🌐' : x.kind === 'game' ? '🎮' : '🧭') + '</div><h2>This ' + esc(n) + ' is not published here</h2><p>It may have been unpublished or renamed, or it was published just now and GitHub is still building it (about a minute).</p><p><button class="btn primary" id="again">Check again</button> <a class="btn" href="' + esc(BASE + 'explore/') + '">Explore games/sites</a></p><p class="sub">' + esc(x.host + new URL(x.url).pathname) + '</p></div>';
       var b = box.querySelector('#again'); if (b) b.onclick = function () { location.reload(); };
     };
     if (g) {
       box.innerHTML = '<p class="sub">Loading…</p>';
-      return resolveId(g).then(function (found) { return loadExternal(found.url).then(function (x) { x.gid = g; return x; }); }).then(go, function (e) { if (e && e.status === 404) msg('Link not found', 'This game was unpublished, or the link is wrong. It may also have been published a moment ago – GitHub takes about a minute.'); else msg('Cannot open that link', 'The link is not valid, or GitHub could not be reached. Try again in a moment.'); });
+      var hk = idKind(g), hn = noun(hk);
+      return resolveId(g).then(function (found) { return loadExternal(found.url, found.kind || hk).then(function (x) { x.gid = g; return x; }); }).then(go, function (e) { if (e && e.status === 404) msg(hk ? cap(hn) + ' not found' : 'Link not found', 'This ' + hn + ' was unpublished, or the link is wrong. It may also have been published a moment ago – GitHub takes about a minute.'); else msg('Cannot open that link', 'The link is not valid, or GitHub could not be reached. Try again in a moment.'); });
     }
     if (src) { box.innerHTML = '<p class="sub">Loading…</p>'; return loadExternal(src).then(go, function () { msg('Cannot open that link', 'Use the full https:// address of a published game or site.'); }); }
-    if (!/^[a-z0-9_.-]{1,40}$/.test(user) || !/^[a-z0-9][a-z0-9._-]{0,48}$/.test(slug)) return msg('Pick something to play', 'Open a game from Explore.');
-    if (!serverUsable()) return msg('Not connected', 'This website is not connected to a Vextra server, so the game page cannot be loaded.');
+    if (!/^[a-z0-9_.-]{1,40}$/.test(user) || !/^[a-z0-9][a-z0-9._-]{0,48}$/.test(slug)) return msg('Pick a game or site', 'Open a game or a site from Explore.');
+    if (!serverUsable()) return msg('Not connected', 'This website is not connected to a Vextra server, so the page cannot be loaded.');
     box.innerHTML = '<p class="sub">Loading…</p>';
-    api('GET', '/api/play/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug)).then(draw).catch(function (e) { if (e && e.status === 404) msg('Not found', 'This game was unpublished or the link is wrong.'); else msg('Could not load', 'The game page could not be loaded. Check your connection and try again.'); });
+    api('GET', '/api/play/' + encodeURIComponent(user) + '/' + encodeURIComponent(slug)).then(draw).catch(function (e) { if (e && e.status === 404) msg('Not found', 'This game or site was unpublished, or the link is wrong.'); else msg('Could not load', 'The page could not be loaded. Check your connection and try again.'); });
     function draw(x) {
       document.title = (x.title || x.slug) + ' – Vextra Studio';
       var ex = !!x.external, c = x.creator || {}, me = x.me, mine = !ex && !!me && me === x.user, reaction = x.mine || 0, likes = x.likes || 0, dislikes = x.dislikes || 0, following = !!c.following, followers = c.followers || 0;
       var frameOk = safeFrame(x.url);
       box.innerHTML =
         '<div class="play-grid"><div class="play-main">' +
-        '<div class="play-frame" id="pf">' + (frameOk ? '<iframe id="pframe" title="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen; gamepad; autoplay; clipboard-write; accelerometer; gyroscope" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-modals allow-downloads allow-orientation-lock allow-presentation"></iframe>' : '<div class="card"><p>This ' + esc(x.kind) + ' cannot be shown inside this page.</p></div>') + '</div>' +
+        '<div class="play-frame" id="pf">' + (frameOk ? '<iframe id="pframe" title="' + esc(x.title) + '" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen; gamepad; autoplay; clipboard-write; accelerometer; gyroscope" allowfullscreen sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups allow-modals allow-downloads allow-orientation-lock allow-presentation"></iframe>' : '<div class="card"><p>This ' + esc(noun(x.kind)) + ' cannot be shown inside this page.</p></div>') + '</div>' +
         '<div class="play-bar"><button class="btn" id="pfs">⛶ Fullscreen</button><a class="btn" id="pnew" target="_blank" rel="noopener noreferrer">Open in a new tab</a><span class="sp"></span>' +
         (ex ? '' : '<button class="btn" id="plike" aria-pressed="false" title="Like"></button><button class="btn" id="pdis" aria-pressed="false" title="Dislike"></button>') +
         '<button class="btn" id="pcopy">🔗 Copy link</button><button class="btn" id="pshare" hidden>Share…</button></div>' +
         '<h1 class="play-title">' + esc(x.title || slug) + '</h1>' +
-        '<p class="play-meta">' + esc(x.kind === 'game' ? 'Game' : 'Website') + (x.version ? ' · v' + esc(x.version) : '') + (x.updated ? ' · updated <time datetime="' + esc(new Date(x.updated).toISOString()) + '" title="' + esc(new Date(x.updated).toLocaleString()) + '">' + esc(ago(x.updated)) + '</time>' : '') + (ex ? ' · hosted on ' + esc(x.host) : ' · ' + (x.plays || 0) + ' play' + (x.plays === 1 ? '' : 's')) + '</p>' +
+        '<p class="play-meta">' + esc(label(x.kind)) + (x.version ? ' · v' + esc(x.version) : '') + (x.updated ? ' · updated <time datetime="' + esc(new Date(x.updated).toISOString()) + '" title="' + esc(new Date(x.updated).toLocaleString()) + '">' + esc(ago(x.updated)) + '</time>' : '') + (ex ? ' · hosted on ' + esc(x.host) : ' · ' + (x.plays || 0) + ' play' + (x.plays === 1 ? '' : 's')) + '</p>' +
         ((x.tags || []).length ? '<p class="play-tags">' + x.tags.map(tagLink).join(' ') + '</p>' : '') +
-        '<div class="play-desc">' + (x.description ? md(x.description) : '<p class="sub">The creator has not written a description yet.</p>') + '</div>' +
+        '<div class="play-desc">' + (x.description ? md(x.description) : '<p class="sub">The creator has not written a description for this ' + esc(noun(x.kind)) + ' yet.</p>') + '</div>' +
         '<p class="sub" id="pstatus" role="status"></p></div>' +
         '<aside class="play-side"><div class="card play-creator"><div id="pav"></div><div><h3>' + esc(c.displayName || x.user) + '</h3><p class="sub">' + (ex ? (x.account ? '@' + esc(x.user) : esc(x.host)) : '@' + esc(x.user) + ' · <span id="pfol">' + followers + '</span> follower' + (followers === 1 ? '' : 's')) + '</p></div></div>' +
-        '<p>' + (ex ? '<span class="sub">Hosted by its creator, not by Vextra. Likes and follows need a Vextra server.</span>' : mine ? '<span class="sub">This is your creation.</span>' : '<button class="btn primary" id="pfollow"></button>') + (ex && x.source !== 'github' ? '' : ' <a class="btn" href="' + esc(BASE + 'explore/?user=' + encodeURIComponent(x.user)) + '">All by ' + esc(c.displayName || x.user) + '</a>') + '</p>' +
+        '<p>' + (ex ? '<span class="sub">Hosted by its creator, not by Vextra. Likes and follows need a Vextra server.</span>' : mine ? '<span class="sub">This is your ' + esc(noun(x.kind)) + '.</span>' : '<button class="btn primary" id="pfollow"></button>') + (ex && x.source !== 'github' ? '' : ' <a class="btn" href="' + esc(BASE + 'explore/?user=' + encodeURIComponent(x.user)) + '">All by ' + esc(c.displayName || x.user) + '</a>') + '</p>' +
         '<h3 class="play-h">More from ' + esc(c.displayName || x.user) + '</h3><div class="play-more" id="pmore"></div></aside></div>';
       var $ = function (s) { return box.querySelector(s); }, st = function (t) { $('#pstatus').textContent = t || ''; };
       var fr = $('#pframe'); if (fr) fr.setAttribute('src', x.url); var nw = $('#pnew'); if (safeFrame(x.url)) nw.setAttribute('href', x.url); else nw.hidden = true;
@@ -358,9 +373,40 @@
       drawReact(); drawFollow();
       var link = location.origin + location.pathname + (ex ? (x.gid || x.share ? '?g=' + (x.gid || x.share) : '?src=' + encodeURIComponent(x.url)) : '?u=' + encodeURIComponent(x.user) + '&s=' + encodeURIComponent(x.slug));
       $('#pcopy').onclick = function () { var done = function () { st('Link copied.'); }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { st(link); }); else st(link); };
-      if (navigator.share) { var sb = $('#pshare'); sb.hidden = false; sb.onclick = function () { navigator.share({ title: x.title, text: 'Play ' + x.title + ' on Vextra', url: link }).catch(function () {}); }; }
-      $('#pfs').onclick = function () { var t = $('#pf'); if (t.requestFullscreen) t.requestFullscreen().catch(function () { st('Fullscreen is not available here.'); }); };
-      var more = $('#pmore'); more.innerHTML = (x.more || []).map(function (m) { return '<a class="card item" href="' + esc(m.src ? BASE + 'play/?src=' + encodeURIComponent(m.src) : playHref(m)) + '"><div class="thumb ' + (m.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (m.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(m.title || m.slug) + '</h3><p class="sub">' + (m.src ? (m.kind === 'game' ? 'Game' : 'Website') : (m.likes || 0) + ' likes · ' + (m.plays || 0) + ' plays') + '</p></div></a>'; }).join('') || '<p class="sub">Nothing else yet.</p>';
+      if (navigator.share) { var sb = $('#pshare'); sb.hidden = false; sb.onclick = function () { navigator.share({ title: x.title, text: (x.kind === 'site' ? 'Visit ' : x.kind === 'game' ? 'Play ' : 'Open ') + x.title + ' on Vextra', url: link }).catch(function () {}); }; }
+      /* Full screen: the Full Screen API (with the webkit name), and where the browser has none (iPhone) or refuses, the frame simply fills the screen ("pseudo full screen", with a ✕ to leave) */
+      var pf = $('#pf'), fsBtn = $('#pfs'), fsX = null;
+      var fsIs = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement) && (document.fullscreenElement === pf || document.webkitFullscreenElement === pf) || pf.classList.contains('pseudo-fs'); };
+      var fsDraw = function () { var on = fsIs(); fsBtn.textContent = on ? '⛶ Exit fullscreen' : '⛶ Fullscreen'; fsBtn.setAttribute('aria-pressed', String(on)); var fr2 = $('#pframe'); if (fr2) try { fr2.contentWindow.postMessage({ vx: 'fsstate', on: on }, '*'); } catch (e) { /* not loaded yet */ } };
+      var pseudoFs = function (on) {
+        if (on === pf.classList.contains('pseudo-fs')) return;
+        pf.classList.toggle('pseudo-fs', on); document.documentElement.classList.toggle('fs-lock', on);
+        if (on && !fsX) { fsX = document.createElement('button'); fsX.type = 'button'; fsX.className = 'fs-x'; fsX.textContent = '✕'; fsX.setAttribute('aria-label', 'Exit fullscreen'); fsX.onclick = function () { setFs(false); }; pf.appendChild(fsX); }
+        if (fsX) fsX.hidden = !on;
+        fsDraw();
+      };
+      var setFs = function (on) {
+        if (on) {
+          var rq = pf.requestFullscreen || pf.webkitRequestFullscreen;
+          if (rq) { try { var r = rq.call(pf); if (r && r.then) r.then(fsDraw, function () { pseudoFs(true); }); else setTimeout(function () { if (!fsIs()) pseudoFs(true); }, 120); return; } catch (e) { /* use the fallback */ } }
+          pseudoFs(true);
+        } else {
+          pseudoFs(false); var ex = document.exitFullscreen || document.webkitExitFullscreen; if (ex && (document.fullscreenElement || document.webkitFullscreenElement)) { try { ex.call(document); } catch (e) { /* ignore */ } }
+          fsDraw();
+        }
+      };
+      fsBtn.onclick = function () { setFs(!fsIs()); };
+      document.addEventListener('fullscreenchange', fsDraw); document.addEventListener('webkitfullscreenchange', fsDraw);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pf.classList.contains('pseudo-fs')) setFs(false); });
+      /* the game inside the frame can ask for the same things (its menu's Full screen button, the Full Screen and Exit Game blocks) */
+      var leave = function () { setFs(false); if (history.length > 1) history.back(); else location.href = BASE + 'explore/'; };
+      window.addEventListener('message', function (e) {
+        var f = $('#pframe'); if (!f || e.source !== f.contentWindow || !e.data || typeof e.data !== 'object') return;
+        if (e.data.vx === 'fullscreen') setFs(!!e.data.on);
+        else if (e.data.vx === 'quit') leave();
+      });
+      if (fr) fr.addEventListener('load', fsDraw);
+      var more = $('#pmore'); more.innerHTML = (x.more || []).map(function (m) { return '<a class="card item" href="' + esc(m.src ? BASE + 'play/?src=' + encodeURIComponent(m.src) : playHref(m)) + '"><div class="thumb ' + (m.kind === 'game' ? 'g' : 's') + '" aria-hidden="true">' + (m.kind === 'game' ? '🎮' : '🌐') + '</div><div><h3>' + esc(m.title || m.slug) + '</h3><p class="sub">' + (m.src ? label(m.kind) : (m.likes || 0) + ' likes · ' + (m.plays || 0) + ' plays') + '</p></div></a>'; }).join('') || '<p class="sub">Nothing else yet.</p>';
       /* count this visit once (the server also limits repeats) */
       if (!x.external) api('POST', '/api/play/' + encodeURIComponent(x.user) + '/' + encodeURIComponent(x.slug) + '/view').catch(function () {});
     }
@@ -383,7 +429,7 @@
       var note = t('p', 'Synced from the app. Change your name or picture there and it updates here.'); note.style.margin = '10px 0';
       card([av, t('h2', u.displayName || u.username || 'Account'), t('p', '@' + (u.username || ''), 'sub'), stats, note, acts]);
       /* what this account has published: on the Vextra server and on its own GitHub Pages */
-      var shelf = document.createElement('section'); shelf.style.cssText = 'max-width:980px;margin:26px auto'; var hd = t('h2', 'Your games and sites'); var list = document.createElement('div'); shelf.appendChild(hd); shelf.appendChild(list); root.appendChild(shelf);
+      var shelf = document.createElement('section'); shelf.style.cssText = 'max-width:980px;margin:26px auto'; var hd = t('h2', 'Your games and sites', 'shelf-title'); var list = document.createElement('div'); shelf.appendChild(hd); shelf.appendChild(list); root.appendChild(shelf);
       W.load().then(function (j) {
         var mineList = (j.sites || []).filter(function (x) { return x.user === String(u.username || '').toLowerCase(); }), g = mineList.filter(function (x) { return x.kind === 'game'; }).length;
         stats.textContent = mineList.length ? g + ' game' + (g === 1 ? '' : 's') + ' · ' + (mineList.length - g) + ' site' + (mineList.length - g === 1 ? '' : 's') + ' published' : 'Nothing published yet';
