@@ -42,8 +42,9 @@
 .mde-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .mde-btn .g-b { font-weight: 800; } .mde-btn .g-i { font-style: italic; font-family: Georgia, serif; } .mde-btn .g-s { text-decoration: line-through; } .mde-btn .g-m { background: #ffe66b; color: #222; border-radius: 3px; padding: 0 2px; font-size: 11px; font-weight: 700; } .mde-btn .g-n { font-size: 12px; font-weight: 600; }
 .mde-btn .g-sub { font-size: 9px; align-self: flex-end; } .mde-btn .g-sup { font-size: 9px; align-self: flex-start; }
-.mde-sel { height: 28px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 12px; padding: 0 4px; cursor: pointer; }
-.mde-sel option { color: #111; }
+.mde-sel { height: 28px; border: 1px solid var(--border); border-radius: 6px; background-color: var(--bg3, #1c212b); color: var(--text, #d9dde6); font: inherit; font-size: 12px; padding: 0 6px; cursor: pointer; color-scheme: inherit; }
+.mde-sel:hover, .mde-sel:focus-visible { border-color: var(--accent); outline: none; }
+.mde-sel option { background-color: var(--bg2, #151921); color: var(--text, #d9dde6); }
 .mde-help { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 20px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 12px; max-height: 220px; overflow: auto; }
 .mde-help[hidden] { display: none; } .mde-help h4 { margin: 0 0 4px; font-size: 12px; }
 .mde-help-l { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; } .mde-help-l dt { color: var(--muted); } .mde-help-l dd { margin: 0; } .mde-help code { font-size: 11px; }

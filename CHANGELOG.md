@@ -2,7 +2,20 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.22] — current
+## [4.9.23] — current
+
+The app and the website are both 4.9.23. Nothing changes on the website this time, but it is versioned together with the app.
+
+### Fixed
+- **CodeQL #42 (High) – "Incomplete string escaping or encoding" in `scripts/ci-retry.js`.** On Windows the helper put quotes around arguments but only escaped the quote character, not the backslashes in front of it. It now follows the Windows quoting rules: backslashes before a quote (or at the end) are doubled, then the quote is escaped. Checked with arguments that end in a backslash, contain quotes, and contain both.
+- **The Markdown editor's text-style dropdown was hard to read** – its list used dark text on the dark popup. The box and its list now use the app's own text and panel colours.
+- **iOS build: "`Build Rust Code` failed" (exit code 65) – cause found from your full log.** The linker said `ld: library 'clang_rt.ios' not found` and searched in `Xcode_26.6.app` while the build itself ran with `Xcode_16.4.app`: two different Xcode versions were mixed on the runner (the default one had no iPhone support, `xcodebuild` used another). The iOS job now starts with a step that picks **one** Xcode that has the iPhone SDK and the iOS compiler runtime (newest first), switches to it with `xcode-select` and sets `DEVELOPER_DIR` for every later step. If none qualifies it stops with a message listing the installed Xcodes.
+- **iOS diagnostics kept** in case something else goes wrong: the toolchain versions are printed first; on failure the Rust library is built with cargo outside Xcode, the error lines go to the run's **Summary** page, and the logs (`ios-build.log`, `cargo-ios.log`) are kept 14 days under **Artifacts** (`ios-build-logs-<runner>`). The signed build now writes its log too.
+
+### Notes
+- Not tested: the iOS fix on a real GitHub macOS runner (I cannot run one; the workflow is checked with actionlint and the cause comes from your log). If it still fails, the Summary page and the uploaded logs show why.
+
+## [4.9.22]
 
 The app and the website are both 4.9.22. Redeploy the website for the play-page changes. Publish a page once more to move it into the new folders and get a short link.
 

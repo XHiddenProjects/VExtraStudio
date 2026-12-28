@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.22** (see `VERSION`). This policy was last reviewed for 4.9.22.
+Current version: **4.9.23** (see `VERSION`). This policy was last reviewed for 4.9.23.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.23 notes
+
+- **CodeQL #42** (`scripts/ci-retry.js`, incomplete string escaping): fixed. Arguments are quoted for `cmd.exe` with the full rule (backslashes before a quote and at the end are doubled, quotes escaped). The helper only ever runs commands written in the workflow files – never text from issues, pull requests or users – so this was hardening, not an exploitable path.
+- **iOS build logs** are uploaded as a workflow artifact (kept 14 days) only when the build fails. They contain compiler output, not secrets: signing certificates and profiles are decoded to temporary files that are deleted, and nothing from them is printed. If you add secrets to the iOS job later, keep them out of `ios-build.log`.
+- The iOS job runs `sudo xcode-select -s` on the GitHub-hosted runner, with a path found under `/Applications/Xcode*.app` (no user input). It changes only that disposable machine.
+- `actions/upload-artifact@v4` is the only new action; it is first-party (`actions/`).
 
 ## v4.9.22 notes
 

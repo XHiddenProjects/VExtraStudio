@@ -38,6 +38,26 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
+      - name: pick one Xcode that can build for iPhone
+        run: |
+          # The runner image has several Xcodes. The default one (xcode-select) can be a newer Xcode WITHOUT the iPhone platform,
+          # while xcodebuild picks another one: the linker then looks for clang_rt.ios in the wrong Xcode and fails with
+          # "ld: library 'clang_rt.ios' not found". So choose ONE Xcode that has the iPhone SDK and the iOS compiler runtime, newest first,
+          # and use it for everything (xcode-select and DEVELOPER_DIR).
+          echo "=== installed Xcodes ==="; ls -d /Applications/Xcode*.app 2>/dev/null || true
+          pick=""; fallback=""
+          for X in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -rV); do
+            D="$X/Contents/Developer"
+            ls "$D"/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS*.sdk >/dev/null 2>&1 || continue
+            [ -z "$fallback" ] && fallback="$D"
+            if ls "$D"/Toolchains/XcodeDefault.xctoolchain/usr/lib/clang/*/lib/darwin/libclang_rt.ios.a >/dev/null 2>&1; then pick="$D"; break; fi
+          done
+          [ -z "$pick" ] && pick="$fallback"
+          if [ -z "$pick" ]; then echo "::error title=No Xcode with the iPhone SDK::None of the installed Xcodes has the iPhoneOS SDK. Installed: $(ls -d /Applications/Xcode*.app 2>/dev/null | tr '\n' ' ')"; exit 1; fi
+          echo "Using $pick"
+          sudo xcode-select -s "$pick"
+          echo "DEVELOPER_DIR=$pick" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$pick" xcodebuild -version
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
@@ -74,8 +94,9 @@ jobs:
           METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
         run: |
           npx tauri ios init --ci
-          # one more try after a pause: Xcode/CocoaPods/crates downloads are the usual flaky part
-          npx tauri ios build --export-method "${METHOD:-release-testing}" || { echo "::warning title=iOS build failed once::Trying again in 60 seconds."; sleep 60; npx tauri ios build --export-method "${METHOD:-release-testing}"; }
+          # one more try after a pause: Xcode/CocoaPods/crates downloads are the usual flaky part. The log is kept (see the "keep the build log" step).
+          set -o pipefail
+          npx tauri ios build --export-method "${METHOD:-release-testing}" 2>&1 | tee ios-build.log || { echo "::warning title=iOS build failed once::Trying again in 60 seconds."; sleep 60; npx tauri ios build --export-method "${METHOD:-release-testing}" 2>&1 | tee ios-build.log; }
       - name: build the .ipa WITHOUT certificates
         if: steps.have.outputs.ok != 'true'
         env:
@@ -86,6 +107,7 @@ jobs:
           printf 'CODE_SIGNING_ALLOWED = NO\nCODE_SIGNING_REQUIRED = NO\nCODE_SIGN_IDENTITY =\nDEVELOPMENT_TEAM =\nPROVISIONING_PROFILE_SPECIFIER =\nCODE_SIGN_STYLE = Manual\n' > "$RUNNER_TEMP/nosign.xcconfig"
           export XCODE_XCCONFIG_FILE="$RUNNER_TEMP/nosign.xcconfig"
           npx tauri ios init --ci
+          echo "=== toolchain ==="; rustc -V; cargo -V; rustup target list --installed; xcodebuild -version; node -v; xcode-select -p
           # The generated Xcode project asks for automatic signing, which beats any xcconfig. Switch it off inside the project itself (project.pbxproj and project.yml).
           python3 - <<'PY'
           import glob, re
@@ -123,6 +145,10 @@ jobs:
             [ "$try" = 1 ] && { echo "::warning title=iOS build failed once::Trying again in 60 seconds."; sleep 60; }
           done
           if [ -z "$APP" ]; then
+            # Xcode only says "Build Rust Code failed". Building the same library with cargo, outside Xcode, prints the real Rust error in plain text.
+            echo "=================== THE RUST BUILD, OUTSIDE XCODE ==================="
+            ( cd src-tauri && IPHONEOS_DEPLOYMENT_TARGET=14.0 CARGO_TERM_COLOR=never timeout 1500 cargo build --release --target aarch64-apple-ios --lib 2>&1 | tee ../cargo-ios.log | grep -E "^(error|warning: unused)|error\[|could not compile|failed to run custom build|ld: |Undefined symbols|cannot find|is not installed|No such file" -A8 | head -80 ) || true
+            { echo "### iOS build failed"; echo '```'; grep -hE "error(\[E[0-9]+\])?:|could not compile|failed to run custom build" cargo-ios.log ios-build.log 2>/dev/null | sort -u | head -25; echo '```'; echo "The full logs are in the run's **Artifacts** (ios-build-logs)."; } >> "$GITHUB_STEP_SUMMARY" || true
             echo "=================== WHY THE iOS BUILD FAILED (the lines that matter) ==================="
             grep -nE "error:|error\[E|fatal error|Undefined symbols|ld: |No such file|could not find|failed to|Signing|signing|Provisioning|CodeSign" ios-build.log | grep -v "^.*warning:" | tail -40
             echo "=== last 25 lines ==="; tail -25 ios-build.log
@@ -130,6 +156,16 @@ jobs:
           fi
           rm -rf ipa && mkdir -p ipa/Payload && cp -R "$APP" ipa/Payload/ && (cd ipa && zip -qry ../unsigned.ipa Payload)
           mkdir -p src-tauri/gen/apple/build && cp unsigned.ipa src-tauri/gen/apple/build/app-unsigned.ipa
+      - name: keep the build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs-${{ inputs.runner }}
+          path: |
+            ios-build.log
+            cargo-ios.log
+          if-no-files-found: ignore
+          retention-days: 14
       - name: attach to the release
         run: |
           mkdir out
