@@ -2,7 +2,20 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.24] — current
+## [4.9.25] — current
+
+The app and the website are both 4.9.25. Nothing changes on the website this time, but it is versioned together with the app.
+
+### Fixed
+- **Particle Editor: rain (and snow) started at the bottom.** Every effect is released from one point – the object's position, the small + marker – and rain only moves down from there, so you only ever saw it below that point. New setting **Start height offset (+ above the object)** on the Emitter tab (2D and 3D); the **Rain** and **Snow** presets now use it, so they fall through the whole preview. Rain is also a little denser and longer-lived so it reaches the bottom.
+- **Particles no longer move (or lag) in the scene editor.** In edit mode the 2D and 3D views now show one still picture of the effect – it is worked out once (3D) or from at most ~200 particles (2D) – and it only animates when the game is actually playing (Play / playtest / exported game). Before, the 2D editor view used the clock and the 3D view re-calculated the particles on every redraw, which made moving the camera or selecting things sluggish and made the effect "swim".
+- Plugin version 1.1.1.
+
+### Notes
+- Rain or snow objects you already placed keep their old settings (offset 0) and still start at the object. Load the preset again, or set the offset on the object (about 215 in 2D, about 4 in 3D).
+- Tested in a browser: with an editor-style environment the 3D effect is calculated once and the 2D draw is identical between redraws and uses ≤ 200 particles; with a running-game environment both animate; the preview inside the plugin still animates. **Not tested inside the real Studio window / playtest** (only with stand-ins for those environments). Also: the rain now covers the top and the bottom of the 2D preview, and export-as-text of the draw / build functions still works. The 3D rain was not re-checked visually after the change.
+
+## [4.9.24]
 
 The app and the website are both 4.9.24. Nothing changes on the website this time, but it is versioned together with the app.
 

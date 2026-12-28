@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.24** (see `VERSION`). This policy was last reviewed for 4.9.24.
+Current version: **4.9.25** (see `VERSION`). This policy was last reviewed for 4.9.25.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.25 notes
+
+- No security-relevant change. The Particle Editor plugin (1.1.1) gains one more number setting (start height offset); like every other setting it is read with a number check, clamped to its range when pasted as JSON, and never put into the page as HTML.
 
 ## v4.9.24 notes
 

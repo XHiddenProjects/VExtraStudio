@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"particle-editor","name":"Particle Editor","version":"1.1.0","description":"Professional particle designer for 2D and 3D games: live preview, preset gallery, colour ramp, easing curves, emitter shapes, undo / redo, and a Particles object that plays in your game."} */
+/** @vx-plugin {"id":"particle-editor","name":"Particle Editor","version":"1.1.1","description":"Professional particle designer for 2D and 3D games: live preview, preset gallery, colour ramp, easing curves, emitter shapes, undo / redo, and a Particles object that plays in your game."} */
 /** @vx-docs
  * ## Particle Editor
  * Open it from the **Particles** view in the side bar, or run **Particles: Open the editor** in the Command Palette (that one opens a large window).
@@ -47,21 +47,21 @@ const withRange = (arr, sMax, step) => arr.map((f) => (f.key === 'size' || f.key
 
 const SCHEMA2 = [
   F('rate', 'Rate (particles per second)', 0, 400, 1, 'Emitter'), F('burst', 'Burst (0 = stream)', 0, 800, 1, 'Emitter'), F('pause', 'Pause between bursts (s)', 0, 10, 0.1, 'Emitter'), F('loop', 'Repeat bursts (0 = once, 1 = on)', 0, 1, 1, 'Emitter'),
-  F('life', 'Life (s)', 0.1, 10, 0.1, 'Emitter'), F('lifeVar', 'Life variation (0 – 1)', 0, 1, 0.05, 'Emitter'), SEL('areaShape', 'Start area shape', AREAS, 'Emitter'), F('area', 'Start area size', 0, 600, 1, 'Emitter'), F('seed', 'Seed (another random look)', 0, 999, 1, 'Emitter'),
+  F('life', 'Life (s)', 0.1, 10, 0.1, 'Emitter'), F('lifeVar', 'Life variation (0 – 1)', 0, 1, 0.05, 'Emitter'), SEL('areaShape', 'Start area shape', AREAS, 'Emitter'), F('area', 'Start area size', 0, 600, 1, 'Emitter'), F('offY', 'Start height offset (+ above the object)', -600, 600, 5, 'Emitter'), F('seed', 'Seed (another random look)', 0, 999, 1, 'Emitter'),
   F('speed', 'Speed', 0, 800, 5, 'Motion'), F('speedVar', 'Speed variation (0 – 1)', 0, 1, 0.05, 'Motion'), F('angle', 'Direction (° – 90 = up)', -180, 180, 1, 'Motion'), F('spread', 'Spread (°)', 0, 360, 1, 'Motion'),
   F('gravity', 'Gravity (+ falls, − rises)', -800, 800, 5, 'Motion'), F('drag', 'Drag (slows down)', 0, 8, 0.1, 'Motion'), F('wind', 'Wind (sideways push)', -400, 400, 5, 'Motion'), F('spin', 'Spin (° per second)', -720, 720, 10, 'Motion'),
   SEL('shape', 'Shape', SHAPES2, 'Look'), { key: 'emoji', label: 'Emoji instead of a shape', type: 'text', grp: 'Look' },
 ].concat(withRange(COMMON_TAIL, 200, 1));
 const SCHEMA3 = [
   F('rate', 'Rate (particles per second)', 0, 300, 1, 'Emitter'), F('burst', 'Burst (0 = stream)', 0, 600, 1, 'Emitter'), F('pause', 'Pause between bursts (s)', 0, 10, 0.1, 'Emitter'), F('loop', 'Repeat bursts (0 = once, 1 = on)', 0, 1, 1, 'Emitter'),
-  F('life', 'Life (s)', 0.1, 10, 0.1, 'Emitter'), F('lifeVar', 'Life variation (0 – 1)', 0, 1, 0.05, 'Emitter'), SEL('areaShape', 'Start area shape', AREAS, 'Emitter'), F('area', 'Start area size', 0, 20, 0.05, 'Emitter'), F('seed', 'Seed (another random look)', 0, 999, 1, 'Emitter'),
+  F('life', 'Life (s)', 0.1, 10, 0.1, 'Emitter'), F('lifeVar', 'Life variation (0 – 1)', 0, 1, 0.05, 'Emitter'), SEL('areaShape', 'Start area shape', AREAS, 'Emitter'), F('area', 'Start area size', 0, 20, 0.05, 'Emitter'), F('offY', 'Start height offset (+ above the object)', -20, 20, 0.1, 'Emitter'), F('seed', 'Seed (another random look)', 0, 999, 1, 'Emitter'),
   F('speed', 'Speed', 0, 30, 0.1, 'Motion'), F('speedVar', 'Speed variation (0 – 1)', 0, 1, 0.05, 'Motion'), SEL('aim', 'Aim', [['up', 'Up'], ['down', 'Down'], ['out', 'Sideways (+X)']], 'Motion'), F('spread', 'Spread (° – cone)', 0, 360, 1, 'Motion'),
   F('gravity', 'Gravity (+ falls, − rises)', -30, 30, 0.1, 'Motion'), F('drag', 'Drag (slows down)', 0, 8, 0.1, 'Motion'), F('wind', 'Wind (sideways push)', -10, 10, 0.1, 'Motion'),
   SEL('shape', 'Shape', SHAPES3, 'Look'),
 ].concat(withRange(COMMON_TAIL, 3, 0.01));
 const STRIP = (a) => a.map((f) => { const { grp, ...r } = f; return r; }); // the game inspector has no groups
 
-const TAIL_DEF = { sizeCurve: 'linear', alphaCurve: 'linear', fadeIn: 0, colorStops: '2', colorMid: '#ff9a2a', areaShape: 'circle' };
+const TAIL_DEF = { sizeCurve: 'linear', alphaCurve: 'linear', fadeIn: 0, offY: 0, colorStops: '2', colorMid: '#ff9a2a', areaShape: 'circle' };
 const DEF2 = Object.assign({ rate: 60, burst: 0, pause: 0.6, loop: 1, life: 1, lifeVar: 0.4, speed: 90, speedVar: 0.4, angle: -90, spread: 40, gravity: -30, drag: 0, wind: 0, area: 6, shape: 'dot', emoji: '', size: 10, sizeEnd: 0, alpha: 1, alphaEnd: 0, colorEnd: '#ff3300', colorMode: 'age', glow: 1, spin: 0, seed: 1 }, TAIL_DEF);
 const DEF3 = Object.assign({ rate: 60, burst: 0, pause: 0.6, loop: 1, life: 1.2, lifeVar: 0.4, speed: 2.5, speedVar: 0.4, aim: 'up', spread: 40, gravity: 0, drag: 0, wind: 0, area: 0.1, shape: 'soft', size: 0.14, sizeEnd: 0, alpha: 1, alphaEnd: 0, colorEnd: '#ff3300', colorMode: 'age', glow: 1, seed: 1 }, TAIL_DEF);
 const DEFAULT_COLOR = '#ffc23a';
@@ -71,8 +71,8 @@ const PRESETS = [
   { name: 'Fire', c: '#ffe08a', p: { rate: 80, life: 0.9, speed: 70, spread: 30, gravity: -120, size: 14, sizeEnd: 2, colorStops: '3', colorMid: '#ff8a1f', colorEnd: '#d81d00', area: 10, sizeCurve: 'out', fadeIn: 0.06 } },
   { name: 'Smoke', c: '#9aa0ab', p: { rate: 25, life: 2.5, speed: 30, spread: 25, gravity: -25, drag: 0.3, size: 14, sizeEnd: 50, alpha: 0.5, colorEnd: '#3a3d44', glow: 0, area: 8, fadeIn: 0.15, alphaCurve: 'in' } },
   { name: 'Sparks', c: '#fff2a8', p: { rate: 50, life: 0.7, speed: 220, spread: 60, gravity: 380, drag: 0.5, size: 4, sizeEnd: 1, shape: 'spark', colorEnd: '#ff7a1a' } },
-  { name: 'Snow', c: '#ffffff', p: { rate: 40, life: 6, speed: 25, angle: 90, spread: 40, gravity: 10, wind: 10, area: 260, areaShape: 'line', size: 5, sizeEnd: 5, alpha: 0.9, alphaEnd: 0.5, colorEnd: '#dbe8ff', glow: 0, fadeIn: 0.1 } },
-  { name: 'Rain', c: '#8cc8ff', p: { rate: 150, life: 1, speed: 420, angle: 100, spread: 4, gravity: 300, area: 260, areaShape: 'line', size: 3, sizeEnd: 3, shape: 'spark', alpha: 0.8, alphaEnd: 0.3, colorEnd: '#5aa0e0', glow: 0 } },
+  { name: 'Snow', c: '#ffffff', p: { rate: 40, life: 6, speed: 25, angle: 90, spread: 40, gravity: 10, wind: 10, area: 260, areaShape: 'line', offY: 215, size: 5, sizeEnd: 5, alpha: 0.9, alphaEnd: 0.5, colorEnd: '#dbe8ff', glow: 0, fadeIn: 0.1 } },
+  { name: 'Rain', c: '#8cc8ff', p: { rate: 200, life: 1.3, speed: 420, angle: 100, spread: 4, gravity: 300, area: 260, areaShape: 'line', offY: 215, size: 3, sizeEnd: 3, shape: 'spark', alpha: 0.8, alphaEnd: 0.3, colorEnd: '#5aa0e0', glow: 0 } },
   { name: 'Explosion', c: '#fff1a0', p: { burst: 60, pause: 0.8, life: 0.9, speed: 260, spread: 360, drag: 2.2, gravity: 80, size: 12, sizeEnd: 2, colorStops: '3', colorMid: '#ff9a2a', colorEnd: '#a81200', area: 4, sizeCurve: 'out' } },
   { name: 'Magic', c: '#c9a2ff', p: { rate: 45, life: 1.6, speed: 40, spread: 360, gravity: -15, size: 8, sizeEnd: 0, shape: 'star', colorStops: '3', colorMid: '#ffffff', colorEnd: '#4de2ff', spin: 120, area: 24, areaShape: 'ring', fadeIn: 0.12 } },
   { name: 'Confetti', c: '#ff4d8d', p: { burst: 80, pause: 1.2, life: 2.2, speed: 300, spread: 70, gravity: 420, drag: 0.8, size: 8, sizeEnd: 8, shape: 'square', alphaEnd: 1, colorEnd: '#38d6ff', colorMode: 'random', spin: 360, glow: 0 } },
@@ -89,6 +89,7 @@ function to3d(p2) {
   if (p2.gravity != null) q.gravity = +(p2.gravity * 0.025).toFixed(2);
   if (p2.wind != null) q.wind = +(p2.wind * 0.025).toFixed(2);
   if (p2.area != null) q.area = +(p2.area * 0.02).toFixed(2);
+  if (p2.offY != null) q.offY = +(p2.offY * 0.02).toFixed(2);
   if (p2.size != null) q.size = +(p2.size * 0.012).toFixed(3);
   if (p2.sizeEnd != null) q.sizeEnd = +(p2.sizeEnd * 0.012).toFixed(3);
   q.aim = Math.abs(a - 90) < 45 ? 'down' : Math.abs(a + 90) < 45 ? 'up' : 'out';
@@ -106,7 +107,7 @@ function draw2D(ctx, o, env) {
   const p = o.props || {}, num = (v, d) => { v = parseFloat(v); return Number.isFinite(v) ? v : d; };
   const rate = Math.max(0, num(p.rate, 60)), burst = Math.min(800, Math.max(0, Math.round(num(p.burst, 0)))), life = Math.max(0.05, num(p.life, 1)), lv = Math.min(1, Math.max(0, num(p.lifeVar, 0.4)));
   const maxLife = life * (1 + lv), pause = Math.max(0, num(p.pause, 0.6)), loop = num(p.loop, 1) !== 0;
-  const live = !!(env && env.time > 0), cycle = maxLife + pause;
+  const live = !!(env && env.time > 0 && (env.__live || typeof env.running === 'boolean')), cycle = maxLife + pause; // only a running game (or this plugin's own preview) animates; the editor view stays still
   let t = live ? env.time : (burst ? life * 0.4 : maxLife * 1.5);
   if (burst) { if (!loop && t > maxLife) return 0; t = t % cycle; }
   const hx = (s) => { s = String(s || '#ffffff').replace('#', ''); if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2]; const n = parseInt(s, 16); return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : [255, 255, 255]; };
@@ -115,19 +116,19 @@ function draw2D(ctx, o, env) {
   const E = (c, x) => (c === 'in' ? x * x : c === 'out' ? 1 - (1 - x) * (1 - x) : c === 'smooth' ? x * x * (3 - 2 * x) : x);
   let k0 = 0, k1 = -1;
   if (burst) { k1 = burst - 1; } else if (rate > 0) { k1 = Math.floor(t * rate); k0 = Math.max(0, Math.floor((t - maxLife) * rate), k1 - 800); }
-  const speed = num(p.speed, 90), sv = Math.min(1, Math.max(0, num(p.speedVar, 0.4))), ang0 = num(p.angle, -90), spread = num(p.spread, 40), grav = num(p.gravity, 0), drag = Math.max(0, num(p.drag, 0)), wind = num(p.wind, 0), area = Math.max(0, num(p.area, 0)), ash = String(p.areaShape || 'circle');
+  const speed = num(p.speed, 90), sv = Math.min(1, Math.max(0, num(p.speedVar, 0.4))), ang0 = num(p.angle, -90), spread = num(p.spread, 40), grav = num(p.gravity, 0), drag = Math.max(0, num(p.drag, 0)), wind = num(p.wind, 0), area = Math.max(0, num(p.area, 0)), ash = String(p.areaShape || 'circle'), offY = num(p.offY, 0);
   const s0 = Math.max(0, num(p.size, 10)), s1 = Math.max(0, num(p.sizeEnd, 0)), a0 = num(p.alpha, 1), a1 = num(p.alphaEnd, 0), spin = num(p.spin, 0), shape = String(p.shape || 'dot'), emoji = String(p.emoji || ''), rnd = p.colorMode === 'random';
   const fi = Math.min(0.5, Math.max(0, num(p.fadeIn, 0))), sc = String(p.sizeCurve || 'linear'), ac = String(p.alphaCurve || 'linear');
   ctx.save(); if (p.glow) ctx.globalCompositeOperation = 'lighter';
   if (emoji) { ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; }
-  let drawn = 0;
-  for (let k = k0; k <= k1; k++) {
+  let drawn = 0; const stride = live ? 1 : Math.max(1, Math.ceil((k1 - k0 + 1) / 200)); // the still editor picture uses at most ~200 particles so redraws stay cheap
+  for (let k = k0; k <= k1; k += stride) {
     const age = t - (burst ? 0 : k / rate); if (age < 0) continue;
     const lk = life * (1 + (R(k, 1) * 2 - 1) * lv); if (age >= lk) continue;
     const u = age / lk, ang = ((ang0 + (R(k, 2) - 0.5) * spread) * Math.PI) / 180, sp = speed * (1 + (R(k, 3) * 2 - 1) * sv);
     const f = drag > 0 ? (1 - Math.exp(-drag * age)) / drag : age, aa = R(k, 4) * Math.PI * 2;
     let ox, oy; if (ash === 'line') { ox = (R(k, 5) * 2 - 1) * area; oy = 0; } else if (ash === 'ring') { ox = Math.cos(aa) * area; oy = Math.sin(aa) * area; } else { const rr = area * Math.sqrt(R(k, 5)); ox = Math.cos(aa) * rr; oy = Math.sin(aa) * rr; }
-    const x = Math.cos(ang) * sp * f + 0.5 * wind * age * age + ox, y = Math.sin(ang) * sp * f + 0.5 * grav * age * age + oy;
+    const x = Math.cos(ang) * sp * f + 0.5 * wind * age * age + ox, y = Math.sin(ang) * sp * f + 0.5 * grav * age * age + oy - offY;
     let r, g, b; const mix = (A, B, m) => { r = Math.round(A[0] + (B[0] - A[0]) * m); g = Math.round(A[1] + (B[1] - A[1]) * m); b = Math.round(A[2] + (B[2] - A[2]) * m); };
     if (rnd) mix(c0, c1, R(k, 7)); else if (three) { if (u < 0.5) mix(c0, cm, u * 2); else mix(cm, c1, (u - 0.5) * 2); } else mix(c0, c1, u);
     const al = Math.max(0, Math.min(1, (a0 + (a1 - a0) * E(ac, u)) * (fi > 0 ? Math.min(1, u / fi) : 1) * (o.alpha == null ? 1 : o.alpha))), sz = (s0 + (s1 - s0) * E(sc, u)) * (0.75 + R(k, 6) * 0.5); if (al <= 0.004 || sz <= 0.05) continue;
@@ -152,7 +153,7 @@ function build3D(THREE, o, env) {
   const c0 = new THREE.Color(o.color || '#ffb23a'), c1 = new THREE.Color(p.colorEnd || '#ff3300'), cm = new THREE.Color(p.colorMid || '#ff9a2a'), three = String(p.colorStops) === '3', seed = num(p.seed, 1), rnd = p.colorMode === 'random';
   const R = (k, s) => { const x = Math.sin(k * 127.1 + s * 311.7 + seed * 74.7) * 43758.5453; return x - Math.floor(x); };
   const E = (c, x) => (c === 'in' ? x * x : c === 'out' ? 1 - (1 - x) * (1 - x) : c === 'smooth' ? x * x * (3 - 2 * x) : x);
-  const speed = num(p.speed, 2.5), sv = Math.min(1, Math.max(0, num(p.speedVar, 0.4))), spread = (Math.min(360, Math.max(0, num(p.spread, 40))) * Math.PI) / 360, grav = num(p.gravity, 0), drag = Math.max(0, num(p.drag, 0)), wind = num(p.wind, 0), area = Math.max(0, num(p.area, 0)), ash = String(p.areaShape || 'circle');
+  const speed = num(p.speed, 2.5), sv = Math.min(1, Math.max(0, num(p.speedVar, 0.4))), spread = (Math.min(360, Math.max(0, num(p.spread, 40))) * Math.PI) / 360, grav = num(p.gravity, 0), drag = Math.max(0, num(p.drag, 0)), wind = num(p.wind, 0), area = Math.max(0, num(p.area, 0)), ash = String(p.areaShape || 'circle'), offY = num(p.offY, 0);
   const s0 = Math.max(0, num(p.size, 0.14)), s1 = Math.max(0, num(p.sizeEnd, 0)), a0 = num(p.alpha, 1), a1 = num(p.alphaEnd, 0), aim = String(p.aim || 'up');
   const fi = Math.min(0.5, Math.max(0, num(p.fadeIn, 0))), sc = String(p.sizeCurve || 'linear'), ac = String(p.alphaCurve || 'linear');
   const shapeId = { dot: 0, soft: 1, square: 2, ring: 3 }[String(p.shape || 'soft')] || 0;
@@ -164,9 +165,12 @@ function build3D(THREE, o, env) {
     fragmentShader: 'varying vec4 vc;uniform float shape;void main(){vec2 c=gl_PointCoord-0.5;float d=length(c);float a=1.0;if(shape<0.5){if(d>0.5)discard;}else if(shape<1.5){if(d>0.5)discard;a=pow(1.0-2.0*d,1.5);}else if(shape>2.5){if(d>0.5||d<0.36)discard;}gl_FragColor=vec4(vc.rgb,vc.a*a);}',
   });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; const t0 = performance.now(), tmp = new THREE.Color(), g = new THREE.Group();
-  const clock = env && typeof env.__pt === 'function' ? env.__pt : () => (performance.now() - t0) / 1000; // the editor supplies its own clock (pause / speed)
+  const playing = !!env && (typeof env.__pt === 'function' || typeof env.running === 'boolean'); // a running game or this plugin's preview; the scene editor view stays still
+  const frozenT = burst ? life * 0.4 : maxLife * 1.5; let painted = false;
+  const clock = env && typeof env.__pt === 'function' ? env.__pt : playing ? () => (performance.now() - t0) / 1000 : () => frozenT; // the preview supplies its own clock (pause / speed)
   g.userData.count = 0;
   pts.onBeforeRender = function (renderer, scene, camera) {
+    if (!playing) { if (painted) return; painted = true; } // editor: work out the still picture once, then do nothing per frame
     let t = clock();
     if (burst) { if (!loop && t > maxLife) { geo.setDrawRange(0, 0); g.userData.count = 0; return; } t = t % cycle; }
     let k0 = 0, k1 = -1; if (burst) k1 = burst - 1; else if (rate > 0) { k1 = Math.floor(t * rate); k0 = Math.max(0, Math.floor((t - maxLife) * rate), k1 - MAX + 1); }
@@ -180,7 +184,7 @@ function build3D(THREE, o, env) {
       if (aim === 'out') { dx = ct; dy = st * Math.cos(ph); dz = st * Math.sin(ph); } else { dx = st * Math.cos(ph); dy = (aim === 'down' ? -1 : 1) * ct; dz = st * Math.sin(ph); }
       const f = drag > 0 ? (1 - Math.exp(-drag * age)) / drag : age, aa = R(k, 4) * Math.PI * 2;
       let ox, oz; if (ash === 'line') { ox = (R(k, 5) * 2 - 1) * area; oz = 0; } else if (ash === 'ring') { ox = Math.cos(aa) * area; oz = Math.sin(aa) * area; } else { const rr = area * Math.sqrt(R(k, 5)); ox = Math.cos(aa) * rr; oz = Math.sin(aa) * rr; }
-      pos[n * 3] = dx * sp * f + 0.5 * wind * age * age + ox; pos[n * 3 + 1] = dy * sp * f - 0.5 * grav * age * age; pos[n * 3 + 2] = dz * sp * f + oz;
+      pos[n * 3] = dx * sp * f + 0.5 * wind * age * age + ox; pos[n * 3 + 1] = dy * sp * f - 0.5 * grav * age * age + offY; pos[n * 3 + 2] = dz * sp * f + oz;
       if (rnd) tmp.copy(c0).lerp(c1, R(k, 7)); else if (three) { if (u < 0.5) tmp.copy(c0).lerp(cm, u * 2); else tmp.copy(cm).lerp(c1, (u - 0.5) * 2); } else tmp.copy(c0).lerp(c1, u);
       const al = Math.max(0, Math.min(1, (a0 + (a1 - a0) * E(ac, u)) * (fi > 0 ? Math.min(1, u / fi) : 1) * (o.alpha == null ? 1 : o.alpha)));
       col[n * 4] = tmp.r; col[n * 4 + 1] = tmp.g; col[n * 4 + 2] = tmp.b; col[n * 4 + 3] = al; siz[n] = (s0 + (s1 - s0) * E(sc, u)) * (0.75 + R(k, 6) * 0.5); n++;
@@ -302,7 +306,7 @@ function buildEditor() {
     ctx2.save(); ctx2.translate(W / 2, H * 0.64); ctx2.scale(st.zoom * 1.5, st.zoom * 1.5);
     if (st.grid) { ctx2.strokeStyle = st.bg === 'light' ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.07)'; ctx2.lineWidth = 1 / (st.zoom * 1.5); ctx2.beginPath(); for (let x = -1200; x <= 1200; x += 40) { ctx2.moveTo(x, -900); ctx2.lineTo(x, 900); } for (let y = -900; y <= 900; y += 40) { ctx2.moveTo(-1200, y); ctx2.lineTo(1200, y); } ctx2.stroke(); ctx2.strokeStyle = 'rgba(108,140,255,.55)'; ctx2.beginPath(); ctx2.moveTo(-10, 0); ctx2.lineTo(10, 0); ctx2.moveTo(0, -10); ctx2.lineTo(0, 10); ctx2.stroke(); }
     const o = obj(); if (st.dim === '3d') { o.props = Object.assign({}, DEF2); o.type = 'particles2d'; }
-    try { count = draw2D(ctx2, o, { time: Math.max(0.001, clock) }) || 0; } catch (e) { count = 0; /* a bad value while typing */ }
+    try { count = draw2D(ctx2, o, { time: Math.max(0.001, clock), __live: true }) || 0; } catch (e) { count = 0; /* a bad value while typing */ }
     ctx2.restore();
     if (st.dim === '3d') { ctx2.fillStyle = '#fff'; ctx2.font = '15px system-ui'; ctx2.fillText('3D preview needs WebGL – showing a 2D sample', 14, 24); }
   }
