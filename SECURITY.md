@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.23** (see `VERSION`). This policy was last reviewed for 4.9.23.
+Current version: **4.9.24** (see `VERSION`). This policy was last reviewed for 4.9.24.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.24 notes
+
+- **Particle Editor plugin** runs only in the app and needs no permissions: no network, no file access, no `eval`. Everything it shows is drawn from numbers.
+- Settings pasted with **Paste JSON** are treated as untrusted: the text must parse as JSON and carry the Vextra marker, only known settings are kept, numbers are clamped to their range, colours must be `#rrggbb`, choices must be one of the listed options and the emoji field is cut to 4 characters. Nothing from the pasted text is put into the page as HTML.
+- The editor adds its own `<style>` block (fixed text, no user input) and builds every control with DOM calls. The particle `draw` / `build` functions are copied into exported games as text like the other plugin objects. They use only the object's own numbers; particle counts are capped (800 in 2D, 600 in 3D), so a bad or hostile value cannot freeze a game.
+- Saved presets live in the plugin's own settings on this computer and are filtered when read.
 
 ## v4.9.23 notes
 

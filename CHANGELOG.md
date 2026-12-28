@@ -2,7 +2,25 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.23] — current
+## [4.9.24] — current
+
+The app and the website are both 4.9.24. Nothing changes on the website this time, but it is versioned together with the app.
+
+### Added
+- **New plugin: Particle Editor** (`plugins/particle-editor.js`, version 1.1.0) – design particle effects for 2D **and** 3D games in a professional two-pane workspace.
+  - **Stage (left):** live preview with play / pause, restart, speed (¼× – 2×), background (dark, light, black, checker), grid, a live counter (particles alive, frames per second), mouse-wheel zoom in 2D, and drag-to-look + zoom in a real WebGL 3D scene. It adapts to a narrow side bar (one column).
+  - **Inspector (right), four tabs:** **Library** (picture gallery of 12 presets – Fire, Smoke, Sparks, Snow, Rain, Explosion, Magic, Confetti, Fountain, Sparkle, Bubbles, Dust – your own saved presets with delete, Randomize, Reset all, Copy / Paste JSON), **Emitter**, **Motion**, **Look**.
+  - **Undo / Redo** (buttons and Ctrl+Z / Ctrl+Y) through every change, and a **↺ reset** on every setting that is dimmed when it already has the default value.
+  - **New effect controls:** easing curves for size and opacity (linear, ease in, ease out, smooth), fade-in, a **colour ramp** of two or three stops with a gradient preview (or a random colour mix), hex colour boxes, and emitter shapes (circle, ring, line) – on top of rate / burst, life, speed, direction / aim, spread, gravity, drag, wind, spin, shapes (dot, square, star, streak, ring, emoji; 3D: dot, soft glow, square, ring), glow and seed.
+  - **Add to scene**, **Update selected** and **Load from selected** work on the open game and say clearly when the open scene is 2D but you are designing 3D (or the reverse).
+  - Two objects, **Particles 2D** and **Particles 3D** (Plugins palette, also editable in Properties): they play by themselves in the running game, move with the object, can be shown / hidden with the usual blocks, and are included in exported games. Each particle is calculated from the time alone (nothing to save) and the number is capped (800 in 2D, 600 in 3D). In the editor they show a still picture with a small marker.
+  - Settings from 1.0.0 keep working: new settings simply use their defaults.
+  - The existing **Emit** block is untouched; the plugin is for continuous or designed effects.
+
+### Notes
+- Tested in a browser: all shapes, bad/empty values (draws nothing instead of an error), burst once/repeat, the exported-as-text copy of the draw/build functions, a real WebGL render of the 3D effect, presets and their pictures, undo / redo, per-setting reset, all four tabs, saving a preset, Randomize, 3D rendering, a narrow (phone-width) layout, and switching 2D ↔ 3D with no console errors. **Not tested:** inside the full Studio window with a real game open (Add to scene / Update selected), on a phone, and the exported game running outside the Studio.
+
+## [4.9.23]
 
 The app and the website are both 4.9.23. Nothing changes on the website this time, but it is versioned together with the app.
 
