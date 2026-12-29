@@ -324,3 +324,21 @@ input.n { width: 100%; }
 .bl-iconprev { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); flex: none; }
 .bl-iconbtns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .bl-iconbtns small { flex-basis: 100%; color: var(--muted, #9aa3b5); }
 .bl-prev { min-height: 120px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+
+/* 3D viewport: fly hint, on-screen stick and up / down buttons (touch devices) */
+.vp-hint { position: absolute; left: 8px; top: 8px; font: 11px/1.3 system-ui, sans-serif; color: #cfe0ff; background: rgba(10, 12, 18, .72); padding: 4px 9px; border-radius: 6px; pointer-events: none; transition: opacity .6s; max-width: calc(100% - 16px); }
+.vp-hint.dim { opacity: .25; }
+.vp-canvas { touch-action: none; }
+.vp-joy { position: absolute; left: 16px; bottom: 44px; width: 112px; height: 112px; border-radius: 50%; background: rgba(20, 24, 34, .55); border: 2px solid rgba(160, 180, 255, .45); touch-action: none; user-select: none; display: grid; place-items: center; }
+.vp-knob { width: 46px; height: 46px; border-radius: 50%; background: rgba(140, 165, 255, .85); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); pointer-events: none; }
+.vp-fbs { position: absolute; right: 16px; bottom: 44px; display: flex; flex-direction: column; gap: 10px; }
+.vp-fb { width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(160, 180, 255, .45); background: rgba(20, 24, 34, .6); color: #dfe8ff; font-size: 20px; touch-action: none; user-select: none; }
+.vp-fb:active { background: rgba(108, 140, 255, .7); }
+
+/* emulator: background overlay, VR session status */
+.emu-bg { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; padding: 20px; background: rgba(12,14,20,.86); backdrop-filter: blur(6px) grayscale(.6); color: #fff; pointer-events: auto; cursor: pointer; font: 500 13px/1.4 system-ui, sans-serif; }
+.emu-bg[hidden] { display: none; }
+.emu-bg b { font-size: 16px; }
+.emu-bg span { opacity: .75; }
+.emu-vrst { padding: 2px 8px; border-radius: 10px; background: rgba(255,255,255,.07); color: var(--muted, #9aa3b5); }
+.emu-vrst.on { background: rgba(80,200,120,.18); color: #7be3a0; }

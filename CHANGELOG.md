@@ -2,7 +2,27 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.25] — current
+## [4.9.26] — current
+
+The app and the website are both 4.9.26. The website gets a new **Add-ons** page.
+
+### Added
+- **Website: Add-ons page** (plugins and themes). Built from the `plugins/` and `themes/` folders on every deploy: icon, preview pictures, author, version, last-updated date, licence, tags, description and a full Markdown page for each add-on, with search, tags, sorting (name / updated / downloads) and a download button. Download counts come from GitHub: the deploy publishes every file as an asset of the `addons` release and the page adds up the counts of all versions. If GitHub cannot be reached the page still works and says the count is not available.
+- **`plugins/README.md` and `themes/README.md`** – a short guide for developers: add a file (plus an optional `<name>.md`, icon and previews) and it appears on the Add-ons page by itself. `node scripts/build-addons.js` previews the catalogue.
+- Every plugin and theme now has a small `<name>.md` page next to it. The loaders (desktop app, browser mode, web build, tests) only take `.js` plugins and `.json` themes, so these files never get loaded by mistake.
+- **3D editor: fly with W A S D** (Q / E down / up, Shift faster) – also on phones and tablets with an on-screen stick and up / down buttons. Tool shortcuts moved to **1** Move, **2** Rotate, **3** Scale.
+- **Store export:** a *Custom icon (image file)* field. It becomes the Windows `.exe` icon (a real `.ico` with 16–256 px sizes, set by a small after-pack step), the window icon and the Android / iOS / macOS / Linux icons. The form also has *Executable name* and *Output folder*.
+- Forms in plugins can now react to changes (`onchange`) and have a `file` field.
+
+### Fixed
+- **Plugins start switched off.** A plugin the Studio has not seen before is now disabled by default; only Markdown Preview, Text Tools, Word Count and Block Extras start on. Turn the others on in the Plugins panel – your choice is kept. Plugins you added to your plugins folder start off the first time they appear too. If you already used the Studio, the plugins you had switched on are switched off once by this update (turn them on again).
+- **3D editor: the camera jumped when the mouse moved slightly.** A dragged orbit could keep listening after the button was released (a missed pointer-up), so later mouse moves kept turning the camera. Dragging now ends on every kind of release, loss of focus or cancel, ignores moves without a pressed button and limits each step.
+- **Emulator, VR headset:** the panel did nothing unless the game had already entered VR. It now shows the session state, has an *Enter VR / Exit VR* button, and starts a VR session by itself when a 3D game loads.
+- **Emulator, Send to background:** it now really sends the game to the background – an overlay on the device, no animation frames, pause, `visibilitychange` / `pagehide` – and brings it back with a click or the same button.
+- **Emulator, Network:** the choice now acts like a network. Offline makes `fetch`, XMLHttpRequest, WebSocket and `sendBeacon` fail (open sockets close), `navigator.onLine` and the `online` / `offline` / connection `change` events follow, and Wi‑Fi, 5G, 4G, 3G, 2G and an unstable connection add delay and drop requests. Pictures and scripts loaded by tags are not slowed down.
+- **Store export:** the package id, executable name and output folder now follow the app name (and publisher) as you type, until you edit one of them yourself.
+
+## [4.9.25]
 
 The app and the website are both 4.9.25. Nothing changes on the website this time, but it is versioned together with the app.
 

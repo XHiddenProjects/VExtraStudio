@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.25** (see `VERSION`). This policy was last reviewed for 4.9.25.
+Current version: **4.9.26** (see `VERSION`). This policy was last reviewed for 4.9.26.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,12 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.26 notes
+
+- **Add-ons page:** plugin and theme descriptions are untrusted text. The page draws them with the site's own safe Markdown renderer (everything is escaped; only `https:` links are kept, no raw HTML, no `innerHTML` of catalogue data). The catalogue build validates ids, versions and file sizes, skips anything invalid with a warning, and stores a SHA-256 for every file. Download counts are read from `api.github.com` with a plain read-only request – no token, cookie or account data is sent to GitHub or anyone else. The deploy job that uploads the files to the `addons` release is separate, has `contents: write` only there and uses the built-in `GITHUB_TOKEN`; if it fails the site still deploys.
+- **Store export:** the custom icon is read in the form as a data URL, limited in size, and only drawn on canvases – it is never run or inserted as HTML. The generated `scripts/after-pack.js` only calls `rcedit` on the packed `.exe`.
+- **Emulator:** the editor-to-game messages are still checked with the per-run token and the sending window; the new network and background controls only change what the preview game sees.
 
 ## v4.9.25 notes
 

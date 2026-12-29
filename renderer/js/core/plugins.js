@@ -17,7 +17,7 @@
   };
 
   const VXHost = {
-    version: '4.9.25',
+    version: '4.9.26',
     host: {},                 // filled in by app.js
     commands: new Map(),      // id -> {id,title,run,plugin}
     statusItems: new Map(),   // id -> {id,text,align,onClick,plugin}
@@ -292,7 +292,11 @@
       for (const id of [...VXHost.plugins.keys()]) this.unload(id);
       VXHost.plugins.clear();
       const files = await window.native.ext.list('plugins');
-      const disabled = new Set(VXHost.host.settings?.disabledPlugins || []);
+      const st = VXHost.host.settings || {}, disabled = new Set(st.disabledPlugins || []), seen = new Set(st.pluginsSeen || []); let moved = false;
+      /* a plugin the Studio has not seen before starts switched off – only these four start on (the person turns the others on in the Plugins panel) */
+      const ON_BY_DEFAULT = ['markdown-preview', 'text-tools', 'word-count', 'block-extras'];
+      for (const f of files) { const m = parseManifest(f.content, f.file); if (!seen.has(m.id)) { seen.add(m.id); moved = true; if (!ON_BY_DEFAULT.includes(m.id)) disabled.add(m.id); } }
+      if (moved && VXHost.host.settings) { VXHost.host.settings.disabledPlugins = [...disabled]; VXHost.host.settings.pluginsSeen = [...seen]; try { VXHost.host.saveSettings(); } catch { /* settings not ready */ } }
       for (const f of files) { // user plugins override built-ins that share the same id
         const manifest = parseManifest(f.content, f.file);
         VXHost.plugins.set(manifest.id, { manifest, file: f.file, path: f.path, source: f.source, code: f.content, enabled: !disabled.has(manifest.id), error: null, disposers: [], contrib: {} });

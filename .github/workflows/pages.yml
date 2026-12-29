@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the add-ons catalogue reads each file's last-changed date from git history
 
       - uses: actions/setup-node@v7
         with:
@@ -48,14 +50,36 @@ jobs:
           test -f dist-web/account/index.html
           test -f dist-web/site-config.json
           test -f dist-web/icon.png
+          test -f dist-web/addons/index.html && test -f dist-web/addons/index.json || { echo "::error::the add-ons catalogue was not built"; exit 1; }
           test ! -e dist-web/studio   # the editor is not part of the website
           # each page must load its own files from the right place (a page in a folder reaches site.js / site.css with ../)
           grep -q 'src="site.js"' dist-web/index.html && grep -q '<title>Vextra Studio – build it' dist-web/index.html || { echo "::error::dist-web/index.html is not the home page (site/index.html was replaced by another page?)"; exit 1; }
-          for d in explore account play; do grep -q 'src="../site.js"' dist-web/$d/index.html && grep -q 'href="../site.css"' dist-web/$d/index.html || { echo "::error::dist-web/$d/index.html does not load ../site.js and ../site.css (is site/$d/index.html the current version?)"; exit 1; }; done
+          for d in explore account play addons; do grep -q 'src="../site.js"' dist-web/$d/index.html && grep -q 'href="../site.css"' dist-web/$d/index.html || { echo "::error::dist-web/$d/index.html does not load ../site.js and ../site.css (is site/$d/index.html the current version?)"; exit 1; }; done
 
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist-web
+
+  # Publishes the plugin / theme files as assets of the "addons" release so GitHub counts every download.
+  # Failing here never stops the site: downloads then come from the site itself and are simply not counted.
+  addon-files:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: node scripts/build-addons.js --out dist-addons
+      - run: node scripts/sync-addon-assets.js dist-addons
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
 
   deploy:
     needs: build

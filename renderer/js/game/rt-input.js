@@ -94,6 +94,13 @@
         /* also raise the real browser events, so scripts that listen for deviceorientation / devicemotion see the simulated device */
         try { window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: 0, beta: v.ax || 0, gamma: v.ay || 0, absolute: false })); if (!v.burst) window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: v.x || 0, y: v.y || 0, z: v.z || 0 }, interval: 16 })); } catch { /* old webview */ } }
       if (d.type === 'emu') { I.emu = Object.assign(I.emu || {}, d.value || {}); } /* the editor's VR / AR emulator: simulated head, controllers and room */
+      if (d.type === 'vrEnter' || d.type === 'vrExit') { /* the editor's VR emulator starts / ends a headset session in a 3D game */
+        const tell = (active, mode, error) => { try { window.parent.postMessage({ vx: 'emu', token: ch.token, kind: 'vr', active: !!active, mode: mode || '', error: error || '' }, ch.origin); } catch { /* ignore */ } };
+        const SN = VXRT.sense; if (!SN) tell(false, '', 'this game has no sensor support');
+        else if (d.type === 'vrExit') { SN.vrExit(g); tell(false); }
+        else if (g.dim !== '3d') tell(false, '', 'VR needs a 3D game');
+        else SN.vrEnter(g, 'auto').then((m) => tell(true, m)).catch((e) => tell(false, '', e && e.message));
+      }
       if (d.type === 'key') { const k = d.key; if (d.down) { if (!I.keys.has(k)) I.pressed.add(k); I.keys.add(k); I.emit('keydown', { key: k, code: k }); } else { I.keys.delete(k); I.released.add(k); I.emit('keyup', { key: k, code: k }); } }
       if (d.type === 'pause') g.pause(d.value); if (d.type === 'restart') g.restart(); if (d.type === 'live') { g.liveOn = !!d.value; clearInterval(g._liveT); if (g.liveOn) g._liveT = setInterval(() => VXRT.liveFlush(g), 140); } if (d.type === 'debug') g.debug = !!d.value; if (d.type === 'mute') { g.audio.muted = !!d.value; g.audio.ensure(); }
     });

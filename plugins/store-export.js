@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"store-export","name":"Store Export","version":"2.5.0","description":"Package a game and (on the desktop app) install, assign and build it automatically, with a progress bar, for for Steam (Electron), Google Play (Android) and the App Store (iOS)."} */
+/** @vx-plugin {"id":"store-export","name":"Store Export","version":"2.6.0","description":"Package a game and (on the desktop app) install, assign and build it automatically, with a progress bar, for for Steam (Electron), Google Play (Android) and the App Store (iOS)."} */
 /** @vx-docs
  * ## Using Store Export
  * Open a game and press **📦 Store export** in its toolbar (or run **Store Export: Package game…** from the Command Palette). A project folder must be open so the files have somewhere to go.
@@ -32,20 +32,36 @@
 const slugify = (s) => (String(s || 'game').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'game');
 const JSONF = (o) => JSON.stringify(o, null, 2) + '\n';
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+/** names derived from the app name – they follow it until the person types their own */
+const pubSlug = (p) => String(p || '').toLowerCase().replace(/[^a-z0-9]+/g, '') || 'yourname';
+const derive = { id: (name, pub) => 'com.' + pubSlug(pub) + '.' + (slugify(name).replace(/-/g, '') || 'game').replace(/^(\d)/, 'g$1'), exeName: (name) => String(name || 'Game').replace(/[<>:"\/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim() || 'Game', folder: (name) => slugify(name) };
 const b64 = (canvas) => canvas.toDataURL('image/png').split(',')[1];
+
+/** a Windows .ico (PNG-compressed images: 16–256 px) from a canvas – this is what the .exe file and the taskbar show */
+function makeIco(src) {
+  const sizes = [16, 24, 32, 48, 64, 128, 256], imgs = sizes.map((n) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, n, n); const bin = atob(c.toDataURL('image/png').split(',')[1]); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; });
+  const head = 6 + 16 * sizes.length, total = imgs.reduce((a, u) => a + u.length, head), out = new Uint8Array(total), dv = new DataView(out.buffer);
+  dv.setUint16(2, 1, true); dv.setUint16(4, sizes.length, true); let off = head;
+  imgs.forEach((u, i) => { const e = 6 + 16 * i, n = sizes[i]; out[e] = n >= 256 ? 0 : n; out[e + 1] = n >= 256 ? 0 : n; dv.setUint16(e + 4, 1, true); dv.setUint16(e + 6, 32, true); dv.setUint32(e + 8, u.length, true); dv.setUint32(e + 12, off, true); out.set(u, off); off += u.length; });
+  let s = ''; for (let i = 0; i < out.length; i += 0x8000) s += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000)); return btoa(s);
+}
 
 async function makeCanvases(project, o) {
   const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const sprite = o.icon && project.assets.sprites[o.icon]; const img = sprite ? await loadImg(sprite.frames[0]) : null;
+  const custom = o.iconFile ? await loadImg(o.iconFile) : null; const sprite = o.icon && project.assets.sprites[o.icon]; const img = custom || (sprite ? await loadImg(sprite.frames[0]) : null);
   const drawArt = (ctx, size, scale) => {
     if (img) { const k = Math.min(size * scale / img.naturalWidth, size * scale / img.naturalHeight); const w = img.naturalWidth * k, h = img.naturalHeight * k; ctx.imageSmoothingEnabled = !project.settings.pixelArt; ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h); }
     else { ctx.fillStyle = '#ffffff'; ctx.font = `800 ${size * scale}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText((o.name.trim()[0] || 'G').toUpperCase(), size / 2, size / 2 + size * 0.03); }
   };
-  const iconOnly = mk(1024, 1024); let x = iconOnly.getContext('2d'); x.fillStyle = o.color; x.fillRect(0, 0, 1024, 1024); drawArt(x, 1024, 0.7);
-  const fg = mk(1024, 1024); drawArt(fg.getContext('2d'), 1024, 0.5);
+  const iconOnly = mk(1024, 1024); let x = iconOnly.getContext('2d'); x.fillStyle = o.color; x.fillRect(0, 0, 1024, 1024); if (custom) { x.imageSmoothingQuality = 'high'; x.drawImage(custom, 0, 0, 1024, 1024); } else drawArt(x, 1024, 0.7); /* your own icon fills the whole square */
+  const fg = mk(1024, 1024); drawArt(fg.getContext('2d'), 1024, custom ? 0.66 : 0.5);
   const bg = mk(1024, 1024); x = bg.getContext('2d'); x.fillStyle = o.color; x.fillRect(0, 0, 1024, 1024);
   const splash = mk(2732, 2732); x = splash.getContext('2d'); x.fillStyle = o.color; x.fillRect(0, 0, 2732, 2732); x.save(); x.translate((2732 - 900) / 2, (2732 - 900) / 2); drawArt(x, 900, 0.9); x.restore();
-  return { iconOnly, fg, bg, splash };
+  /* the desktop icon keeps transparency: your image as it is, or the letter on a rounded colour tile */
+  const desk = mk(256, 256); x = desk.getContext('2d'); x.imageSmoothingQuality = 'high';
+  if (custom) { const k = Math.min(256 / custom.naturalWidth, 256 / custom.naturalHeight); const w = custom.naturalWidth * k, h = custom.naturalHeight * k; x.drawImage(custom, (256 - w) / 2, (256 - h) / 2, w, h); }
+  else { x.fillStyle = o.color; x.beginPath(); if (x.roundRect) x.roundRect(8, 8, 240, 240, 52); else x.rect(8, 8, 240, 240); x.fill(); drawArt(x, 256, 0.7); }
+  return { iconOnly, fg, bg, splash, desk };
 }
 
 
@@ -242,8 +258,8 @@ function steamFiles(o, slug) {
   const f = {}; const d = o.depotBase;
   f['package.json'] = JSONF({ name: slug, productName: o.name, version: o.version, description: o.name, author: o.publisher, main: 'main.js', private: true,
     scripts: { start: 'electron .', 'build:win': 'electron-builder --win --dir', 'build:mac': 'electron-builder --mac --dir', 'build:linux': 'electron-builder --linux --dir', 'build:all': 'electron-builder -wml --dir', upload: 'node scripts/upload.js' },
-    devDependencies: { electron: '^33.0.0', 'electron-builder': '^25.0.0' }, optionalDependencies: { 'steamworks.js': '^0.4.0' }, allowScripts: { electron: true, esbuild: true, sharp: true },
-    build: { appId: o.id, productName: o.name, directories: { output: 'dist', buildResources: 'build' }, files: ['main.js', 'preload.js', 'xr-launch.js', 'www/**/*', 'package.json'], asar: true, win: { target: 'dir', icon: 'build/icon.png', signAndEditExecutable: false }, mac: { target: 'dir', icon: 'build/icon.png', category: 'public.app-category.games' }, linux: { target: 'dir', icon: 'build/icon.png', category: 'Game' } } });
+    devDependencies: { electron: '^33.0.0', 'electron-builder': '^25.0.0', rcedit: '^4.0.1' }, optionalDependencies: { 'steamworks.js': '^0.4.0' }, allowScripts: { electron: true, esbuild: true, sharp: true },
+    build: { appId: o.id, productName: o.name, directories: { output: 'dist', buildResources: 'build' }, files: ['main.js', 'preload.js', 'xr-launch.js', 'www/**/*', 'build/icon.png', 'package.json'], asar: true, afterPack: 'scripts/after-pack.js', win: { target: 'dir', icon: 'build/icon.ico', executableName: o.exeName || o.name, signAndEditExecutable: false }, mac: { target: 'dir', icon: 'build/icon.png', category: 'public.app-category.games' }, linux: { target: 'dir', icon: 'build/icon.png', category: 'Game' } } });
   f['main.js'] = [
     "const { app, BrowserWindow, Menu, globalShortcut, dialog } = require('electron');",
     'const XR = ' + (o.xrKinds.vr || o.xrKinds.ar ? 'true' : 'false') + '; // VR / AR game: Electron has no WebXR, so the game opens in Edge / Chrome (see xr-launch.js)',
@@ -253,7 +269,7 @@ function steamFiles(o, slug) {
     "if (STEAM_APP_ID) { try { steam = require('steamworks.js').init(Number(STEAM_APP_ID)); console.log('Steam connected as', steam.localplayer.getName()); } catch (e) { console.log('Steam not available (' + e.message + ') – running without it'); } }",
     "app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');",
     "function create() {",
-    "  const win = new BrowserWindow({ width: 1280, height: 720, backgroundColor: " + JSON.stringify(o.color) + ", title: " + JSON.stringify(o.name) + ", autoHideMenuBar: true, fullscreenable: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });",
+    "  const win = new BrowserWindow({ width: 1280, height: 720, backgroundColor: " + JSON.stringify(o.color) + ", title: " + JSON.stringify(o.name) + ", autoHideMenuBar: true, fullscreenable: true, icon: path.join(__dirname, 'build', 'icon.png'), webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true } });",
     "  Menu.setApplicationMenu(null); win.loadFile(path.join(__dirname, 'www', 'index.html'));",
     "  const toggle = () => win.setFullScreen(!win.isFullScreen());",
     "  win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && (i.key === 'F11' || (i.alt && i.key === 'Enter'))) { toggle(); e.preventDefault(); } });",
@@ -271,6 +287,18 @@ function steamFiles(o, slug) {
   f['preload.js'] = "// Exposes nothing by default. Add a contextBridge here if you need Steam features in the game.\n";
   f['steam/app_build.vdf'] = `"appbuild"\n{\n\t"appid" "${o.steamId || 'YOUR_APP_ID'}"\n\t"desc" "${o.name} ${o.version}"\n\t"buildoutput" "../steam-output"\n\t"contentroot" "../dist"\n\t"setlive" ""\n\t"preview" "0"\n\t"local" ""\n\t"depots"\n\t{\n\t\t"${d}" "depot_win.vdf"\n\t\t"${d + 1}" "depot_mac.vdf"\n\t\t"${d + 2}" "depot_linux.vdf"\n\t}\n}\n`;
   for (const [n, id, dir] of [['win', d, 'win-unpacked'], ['mac', d + 1, 'mac'], ['linux', d + 2, 'linux-unpacked']]) f[`steam/depot_${n}.vdf`] = `"DepotBuildConfig"\n{\n\t"DepotID" "${id}"\n\t"contentroot" "../dist/${dir}"\n\t"FileMapping"\n\t{\n\t\t"LocalPath" "*"\n\t\t"DepotPath" "."\n\t\t"recursive" "1"\n\t}\n}\n`;
+  f['scripts/after-pack.js'] = [
+    "// Puts your icon and version into the Windows .exe (rcedit, no code-signing tools needed). On macOS / Linux it only warns – run the Windows build on Windows.",
+    "const path = require('path'), fs = require('fs');",
+    "exports.default = async function (ctx) {",
+    "  if (ctx.electronPlatformName !== 'win32') return;",
+    "  const pkg = require('../package.json'), exe = path.join(ctx.appOutDir, (ctx.packager.appInfo.productFilename || pkg.productName) + '.exe');",
+    "  const file = fs.existsSync(exe) ? exe : fs.readdirSync(ctx.appOutDir).map((n) => path.join(ctx.appOutDir, n)).find((n) => /\\.exe$/i.test(n) && !/crashpad|elevate|uninstall/i.test(n));",
+    "  if (!file) return console.warn('after-pack: no .exe found, icon not changed');",
+    "  try { const rcedit = require('rcedit'); await (rcedit.rcedit || rcedit)(file, { icon: path.join(__dirname, '..', 'build', 'icon.ico'), 'version-string': { ProductName: pkg.productName, FileDescription: pkg.productName, CompanyName: pkg.author || '', OriginalFilename: path.basename(file) }, 'file-version': pkg.version, 'product-version': pkg.version }); console.log('after-pack: icon set on ' + path.basename(file)); }",
+    "  catch (e) { console.warn('after-pack: could not set the .exe icon (' + e.message + '). On macOS / Linux build the Windows version on Windows, or use Wine.'); }",
+    "};", ''
+  ].join('\n');
   f['scripts/upload.js'] = [
     "// Uploads the built folders with steamcmd. Usage: STEAM_USER=you node scripts/upload.js   (steamcmd must be on PATH)",
     "const cp = require('child_process'), path = require('path');",
@@ -435,14 +463,18 @@ async function run() {
   if (!project) return vx.ui.toast('Open a game first (a .vxgame tab).', 'warn');
   if (!root) return vx.ui.toast('Open a folder first – the packages are written into it (store-export/).', 'warn');
   const sprites = Object.values(project.assets.sprites), det = xrKinds(project);
+  const follow = (api, keys) => { for (const k of keys || Object.keys(derive)) if (!api.touched(k)) api.set(k, derive[k](api.get('name'), api.get('publisher'))); };
   const v = await vx.ui.form({ title: 'Store Export', submit: 'Create packages', intro: 'Prepares build-ready projects. Signing, building and uploading are done with the store tools (see the README in each folder).', fields: [
-    { key: 'name', label: 'App name', value: project.settings.title, required: true },
-    { key: 'id', label: 'Package id', value: 'com.yourname.' + slugify(project.settings.title).replace(/-/g, ''), hint: 'Reverse-domain, lowercase. Cannot change after publishing.', required: true },
+    { key: 'name', label: 'App name', value: project.settings.title, required: true, onchange: (v, api) => follow(api) },
+    { key: 'publisher', label: 'Publisher / author', value: vx.account.current()?.displayName || '', hint: 'Used in the package id (com.publisher.game).', onchange: (v, api) => follow(api, ['id']) },
+    { key: 'id', label: 'Package id', value: derive.id(project.settings.title, vx.account.current()?.displayName), hint: 'Reverse-domain, lowercase. Follows the app name and publisher until you type your own. Cannot change after publishing.', required: true },
+    { key: 'exeName', label: 'Executable name (.exe / app file)', value: derive.exeName(project.settings.title), hint: 'The file name of the Windows .exe and the Steam app. Follows the app name.', required: true },
+    { key: 'folder', label: 'Output folder', value: derive.folder(project.settings.title), hint: 'store-export/<this folder>. Follows the app name.', required: true },
     { key: 'version', label: 'Version', value: '1.0.0', required: true }, { key: 'code', label: 'Android version code', type: 'number', value: 1 },
     { key: 'orientation', label: 'Orientation', type: 'select', value: project.settings.width >= project.settings.height ? 'landscape' : 'portrait', options: [['landscape', 'Landscape'], ['portrait', 'Portrait'], ['any', 'Any']] },
     { key: 'color', label: 'Brand / splash colour', type: 'color', value: project.settings.bg || '#10131a' },
-    { key: 'icon', label: 'Icon sprite', type: 'select', value: '', options: [['', 'Letter icon'], ...sprites.map((s) => [s.id, s.name])] },
-    { key: 'publisher', label: 'Publisher / author', value: vx.account.current()?.displayName || '' },
+    { key: 'iconFile', label: 'Custom icon (image file)', type: 'file', accept: 'image/png,image/jpeg,image/webp,image/svg+xml', hint: 'Optional. A square PNG, 1024×1024, is best. Used for the Windows .exe (.ico), macOS, Linux, Android and iOS icons. Overrides the sprite below.' },
+    { key: 'icon', label: 'Icon sprite (when no image file)', type: 'select', value: '', options: [['', 'Letter icon'], ...sprites.map((s) => [s.id, s.name])] },
     { key: 'steamId', label: 'Steam App ID (optional)', placeholder: 'e.g. 1234560' },
     { key: 'depotBase', label: 'First Steam depot id', type: 'number', value: 1234561, hint: 'Windows, macOS, Linux use this and the next two.' },
     { key: 'auto', label: 'Install, assign and build automatically (desktop app)', type: 'checkbox', value: true, hint: 'Installs, assigns and builds step by step with a plain checklist. Needs Node.js; for Android, Java, Gradle and the Android SDK are found automatically (JAVA_HOME …) or downloaded and kept up to date for you – official sources only, checksum-verified, no Android Studio needed.' },
@@ -453,11 +485,11 @@ async function run() {
     { key: 'android', label: 'Google Play + App Store project (Capacitor)', type: 'checkbox', value: true, hint: 'Android builds use the latest Java, Gradle and Android SDK, downloaded and updated automatically when needed.' }, { key: 'steam', label: 'Steam project (Electron)', type: 'checkbox', value: true },
   ], validate: (x) => (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(x.id) ? 'Package id must look like com.company.game' : !/^\d+(\.\d+){0,2}$/.test(x.version) ? 'Version must be numbers like 1.0.0' : !x.android && !x.steam && !x.xr && !x.meta ? 'Pick at least one target' : null) });
   if (!v) return;
-  const o = Object.assign({}, v, { code: Math.max(1, Math.round(v.code) || 1), depotBase: Math.round(v.depotBase) || 1234561, webHost: String(v.webHost || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''), steamId: String(v.steamId || '').trim().replace(/\D/g, ''), publisher: v.publisher || 'Your Name' });
+  const o = Object.assign({}, v, { exeName: derive.exeName(v.exeName),  code: Math.max(1, Math.round(v.code) || 1), depotBase: Math.round(v.depotBase) || 1234561, webHost: String(v.webHost || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''), steamId: String(v.steamId || '').trim().replace(/\D/g, ''), publisher: v.publisher || 'Your Name' });
   o.xrKinds = v.xrMode === 'none' ? { vr: false, ar: false } : v.xrMode === 'vr' ? { vr: true, ar: false } : v.xrMode === 'ar' ? { vr: false, ar: true } : v.xrMode === 'both' ? { vr: true, ar: true } : det; o.meta = !!v.meta; o.xr = !!v.xr;
   if ((o.meta || o.xr) && !o.xrKinds.vr && !o.xrKinds.ar) o.xrKinds = o.meta ? { vr: true, ar: false } : { vr: false, ar: true };
   if (!o.xr && !o.meta && (o.xrKinds.vr || o.xrKinds.ar) && !(await vx.ui.confirm('This is a ' + xrWord(o.xrKinds) + ' game, but the Meta Quest and Android WebXR packages are off. Phone and Steam packages still work (phone VR / camera AR, Edge / Chrome on Steam), but headsets such as Meta Quest need the Meta Quest package. Continue anyway?', 'Continue'))) return;
-  const slug = slugify(o.name), out = root.replace(/[\\/]$/, '') + '/store-export/' + slug;
+  const slug = slugify(o.folder || o.name), out = root.replace(/[\\/]$/, '') + '/store-export/' + slug;
   try {
     vx.ui.toast('Exporting game…');
     const html = await vx.game.exportHTML(project); const cv = await makeCanvases(project, o);
@@ -480,7 +512,7 @@ async function run() {
       }
     }
     if (o.steam) {
-      await write('steam/www/index.html', html); for (const [k, rel] of Object.entries(steamFiles(o, slug))) await write('steam/' + k, rel); await writeImg('steam/build/icon.png', cv.iconOnly);
+      await write('steam/www/index.html', html); for (const [k, rel] of Object.entries(steamFiles(o, slug))) await write('steam/' + k, rel); await writeImg('steam/build/icon.png', cv.iconOnly); await vx.fs.writeBase64(out + '/steam/build/icon.ico', makeIco(cv.desk));
     }
     vx.ui.toast('Packages written to store-export/' + slug, 'ok');
     if (o.auto && vx.proc.available()) { await autoBuild(o, out); return; }

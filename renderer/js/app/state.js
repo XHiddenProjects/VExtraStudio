@@ -2,7 +2,7 @@
 (function () {
   const DEFAULTS = {
     mode: 'simple', linkBrowser: 'default', theme: 'vextra-dark', fontSize: 14, fontFamily: '', tabSize: 2, wrap: false, liveSuggest: false, autosave: false, formatOnSave: false,
-    disabledPlugins: [], plugins: {}, recent: [], updateCheck: true, skipVersion: '', lastUpdateCheck: 0, serverUrl: '', adminServerUrl: '', adminOk: false, autoServer: false, sidebarWidth: 270, bottomHeight: 220, previewDelay: 400, lastView: 'explorer', welcome: true, language: 'auto', motion: 'system', uiZoom: 100, bigFocus: false,
+    disabledPlugins: [], pluginsSeen: [], plugins: {}, recent: [], updateCheck: true, skipVersion: '', lastUpdateCheck: 0, serverUrl: '', adminServerUrl: '', adminOk: false, autoServer: false, sidebarWidth: 270, bottomHeight: 220, previewDelay: 400, lastView: 'explorer', welcome: true, language: 'auto', motion: 'system', uiZoom: 100, bigFocus: false,
   };
   const S = { root: null, settings: Object.assign({}, DEFAULTS), tabs: [], active: null, view: 'explorer' };
   let t;
@@ -22,7 +22,7 @@
     },
     setRoot(path) { S.root = path; VX.emit('root', path); },
     rel: (p) => (S.root ? VX.path.rel(S.root, p) : VX.path.base(p)),
-    version: '4.9.25',
+    version: '4.9.26',
   });
   /* file classification */
   const IMG = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'ico', 'svg', 'avif']);

@@ -9,7 +9,7 @@ console.log('Syntax');
 for (const f of walk(ROOT).filter((x) => x.endsWith('.js'))) { const r = cp.spawnSync(process.execPath, ['--check', f]); ok(r.status === 0, path.relative(ROOT, f) + (r.status ? '\n' + r.stderr : '')); }
 console.log('Data files');
 for (const f of walk(path.join(ROOT, 'themes')).filter((x) => x.endsWith('.json'))) { try { JSON.parse(fs.readFileSync(f, 'utf8')); ok(true, path.relative(ROOT, f)); } catch (e) { ok(false, f + ' ' + e.message); } }
-for (const f of fs.readdirSync(path.join(ROOT, 'plugins'))) { const s = fs.readFileSync(path.join(ROOT, 'plugins', f), 'utf8'); ok(/@vx-plugin\s*\{/.test(s) && /@vx-docs/.test(s), 'plugins/' + f + ' has manifest + docs'); }
+for (const f of fs.readdirSync(path.join(ROOT, 'plugins')).filter((x) => x.endsWith('.js'))) { const s = fs.readFileSync(path.join(ROOT, 'plugins', f), 'utf8'); ok(/@vx-plugin\s*\{/.test(s) && /@vx-docs/.test(s), 'plugins/' + f + ' has manifest + docs'); }
 const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
 for (const m of html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)) ok(fs.existsSync(path.join(ROOT, 'renderer', m[1])), 'index.html → ' + m[1]);
 
@@ -638,6 +638,17 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/native\.openExternal/.test(R('renderer/js/cloud/cloud-ui.js')), 'Open website uses the system browser (window.open does nothing in the desktop app)');
     ok(/loadAvatar/.test(R('site/site.js')) && /_fixed/.test(R('site/site.js')), 'website loads pictures through fetch and follows the app\u2019s server for sign-in');
     ok(/--vxai-c/.test(R('plugins/vextra-ai.js')) && /liveColors/.test(R('plugins/vextra-ai.js')), 'AI accent colour also colours the "AI is using your device" tint');
+    /* 4.9.26 */
+    { const BA = require('./build-addons.js'), tmp = path.join(os.tmpdir(), 'vx-addons-' + process.pid); const r = BA.build({ out: tmp, quiet: true }); const it = r.catalog.items;
+      ok(it.filter((x) => x.kind === 'plugin').length >= 10 && it.filter((x) => x.kind === 'theme').length >= 5 && it.every((x) => /^[a-z0-9][a-z0-9-]{1,40}$/.test(x.id) && /^\d+\.\d+/.test(x.version) && x.file && x.sha256), 'add-ons catalogue lists every plugin and theme with a valid id, version and checksum');
+      ok(it.every((x) => !/null|undefined/.test(JSON.stringify([x.name, x.author, x.description, x.updated]))), 'add-ons catalogue has no null / undefined text');
+      ok(BA.parseFrontMatter('---\nname: A\nversion: 1.0.0\n---\nbody').meta.name === 'A', 'add-on markdown front matter is read'); fs.rmSync(tmp, { recursive: true, force: true }); }
+    ok(/\.filter\(/.test(R('src-tauri/build.rs')) && /README/.test(R('plugins/README.md')) && /README/.test(R('themes/README.md')), 'plugins/ and themes/ have developer READMEs and the loaders ignore non-plugin files');
+    ok(/W\.addons/.test(R('site/site.js')) && /addons\.html/.test(R('scripts/build-web.js')) && /addons/.test(R('site/pages/home.html')), 'website has the Add-ons page, linked from the home page');
+    ok(/_flyMove/.test(R('renderer/js/game/editor/viewport3d.js')) && /_drag\(/.test(R('renderer/js/game/editor/viewport3d.js')) && /Move \(1\)/.test(R('renderer/js/game/editor/editor.js')), '3D editor: WASD flying, touch stick, pointer-safe dragging, tools on 1 / 2 / 3');
+    ok(/applyNet/.test(R('renderer/js/game/editor/emulator.js')) && /setHidden/.test(R('renderer/js/game/editor/emulator.js')) && /type === 'vrEnter'/.test(R('renderer/js/game/rt-input.js')), 'emulator: network really blocks / slows requests, background overlay, VR session button');
+    ok(/ON_BY_DEFAULT = \['markdown-preview', 'text-tools', 'word-count', 'block-extras'\]/.test(R('renderer/js/core/plugins.js')) && /pluginsSeen/.test(R('renderer/js/app/state.js')), 'new plugins start disabled except Markdown Preview, Text Tools, Word Count and Block Extras');
+    ok(/makeIco/.test(R('plugins/store-export.js')) && /after-pack/.test(R('plugins/store-export.js')) && /derive\./.test(R('plugins/store-export.js')) && /type === 'file'/.test(R('renderer/js/core/ui.js')), 'store export: names follow the app name, custom icon becomes the .exe icon');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

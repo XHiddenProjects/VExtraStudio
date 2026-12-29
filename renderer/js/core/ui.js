@@ -61,6 +61,8 @@
     return new Promise((resolve) => {
       let done = false; const fin = (v) => { if (!done) { done = true; resolve(v); } };
       const inputs = {}; let rec;
+      /* what a field's onchange(value, api) can do: read / write other fields and ask whether the person edited one by hand */
+      const api = { get: (k) => (inputs[k] ? (inputs[k].type === 'checkbox' ? inputs[k].checked : inputs[k].type === 'file' ? inputs[k]._data : inputs[k].value) : undefined), set: (k, v) => { if (!inputs[k]) return; if (inputs[k].type === 'checkbox') inputs[k].checked = !!v; else inputs[k].value = v; }, touched: (k) => !!(inputs[k] && inputs[k].dataset.touched) };
       const err = h('div', { class: 'form-error hidden' });
       const rows = fields.map((f) => {
         let input;
@@ -68,11 +70,13 @@
         else if (f.type === 'markdown' && VX.markdown && VX.markdown.editor) input = VX.markdown.editor({ rows: f.rows || 6, placeholder: f.placeholder, value: f.value, label: f.label });
         else if (f.type === 'textarea') input = h('textarea', { rows: f.rows || 4, placeholder: f.placeholder || '' }, f.value ?? '');
         else if (f.type === 'checkbox') { input = h('input', { type: 'checkbox' }); input.checked = !!f.value; }
+        else if (f.type === 'file') { /* picks an image / file and keeps it as a data: URL in input._data (empty when nothing is chosen) */
+          input = h('input', { type: 'file', accept: f.accept || '' }); input._data = ''; input.addEventListener('change', () => { const fl = input.files && input.files[0]; if (!fl) { input._data = ''; return; } if (fl.size > (f.maxBytes || 8 * 1024 * 1024)) { input.value = ''; input._data = ''; err.textContent = f.label + ' is too large'; err.classList.remove('hidden'); return; } const r = new FileReader(); r.onload = () => { input._data = String(r.result || ''); f.onchange && f.onchange(input._data, api); }; r.readAsDataURL(fl); }); }
         else input = h('input', { type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '', autocomplete: f.type === 'password' ? 'off' : undefined });
-        inputs[f.key] = input;
+        inputs[f.key] = input; if (f.type !== 'file') { const ev = f.type === 'select' || f.type === 'checkbox' ? 'change' : 'input'; input.addEventListener(ev, (e) => { if (e.isTrusted) input.dataset.touched = '1'; f.onchange && f.onchange(f.type === 'checkbox' ? input.checked : input.value, api); }); }
         return h('div', { class: 'frow' + (f.type === 'checkbox' ? ' check' : '') }, h('label', {}, f.label), input, f.hint ? h('div', { class: 'hint' }, f.hint) : null);
       });
-      const values = () => Object.fromEntries(fields.map((f) => [f.key, f.type === 'checkbox' ? inputs[f.key].checked : f.type === 'number' ? parseFloat(inputs[f.key].value) : inputs[f.key].value]));
+      const values = () => Object.fromEntries(fields.map((f) => [f.key, f.type === 'checkbox' ? inputs[f.key].checked : f.type === 'file' ? inputs[f.key]._data : f.type === 'number' ? parseFloat(inputs[f.key].value) : inputs[f.key].value]));
       const go = async () => {
         const v = values();
         for (const f of fields) if (f.required && !String(v[f.key] ?? '').trim()) { err.textContent = f.label + ' is required'; err.classList.remove('hidden'); inputs[f.key].focus(); return; }

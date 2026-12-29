@@ -15,3 +15,4 @@ src-tauri/resources/server/sea-*
 dist-web/
 src-tauri/updater/enable.conf.json
 src-tauri/windows/sign.conf.json
+dist-addons

@@ -220,7 +220,7 @@
   W.stats = function (done) { W.load().then(function (j) { done({ creators: (j.creators || []).length, items: (j.sites || []).length, games: (j.sites || []).filter(function (x) { return x.kind === 'game'; }).length }); }).catch(function () { done(null); }); };
 
     /* ---------- play page: the game in a frame on this site + everything its manifest.json says (description, tags, version, updated) and the social bits ---------- */
-  /* tiny Markdown → HTML. Everything is escaped first; only these shapes come back: headings, **bold**, *italic*, `code`, links (http/https/mailto only), lists, quotes, rules, paragraphs. No pictures, no raw HTML. */
+  /* tiny Markdown → HTML. Everything is escaped first; only these shapes come back: headings, **bold**, *italic*, `code`, fenced code blocks, tables, links (http/https/mailto only), lists, quotes, rules, paragraphs. No pictures, no raw HTML. */
   var EMOJI = {}; 'smile 😄|grin 😁|joy 😂|laughing 😆|wink 😉|blush 😊|heart_eyes 😍|sunglasses 😎|thinking 🤔|neutral_face 😐|cry 😢|sob 😭|angry 😠|scream 😱|sleeping 😴|tada 🎉|confetti_ball 🎊|party 🥳|+1 👍|thumbsup 👍|-1 👎|thumbsdown 👎|clap 👏|wave 👋|pray 🙏|muscle 💪|ok_hand 👌|point_right 👉|eyes 👀|heart ❤️|broken_heart 💔|star ⭐|sparkles ✨|fire 🔥|zap ⚡|boom 💥|rocket 🚀|bulb 💡|warning ⚠️|x ❌|white_check_mark ✅|heavy_check_mark ✔️|question ❓|exclamation ❗|info ℹ️|lock 🔒|key 🔑|bell 🔔|bug 🐛|gear ⚙️|wrench 🔧|hammer 🔨|package 📦|memo 📝|book 📖|books 📚|bookmark 🔖|link 🔗|paperclip 📎|pushpin 📌|calendar 📅|clock 🕒|hourglass ⏳|mag 🔍|chart_with_upwards_trend 📈|computer 💻|iphone 📱|video_game 🎮|joystick 🕹️|game_die 🎲|trophy 🏆|medal 🏅|crown 👑|gem 💎|art 🎨|musical_note 🎵|notes 🎶|microphone 🎤|headphones 🎧|guitar 🎸|camera 📷|movie_camera 🎥|globe_with_meridians 🌐|earth_africa 🌍|sunny ☀️|cloud ☁️|rainbow 🌈|snowflake ❄️|droplet 💧|seedling 🌱|tree 🌳|cat 🐱|dog 🐶|fox 🦊|unicorn 🦄|robot 🤖|ghost 👻|skull 💀|alien 👾|pizza 🍕|coffee ☕|cake 🍰|apple 🍎|sword ⚔️|shield 🛡️|bomb 💣|dart 🎯|flag 🏁|checkered_flag 🏁|house 🏠|car 🚗|airplane ✈️|ship 🚢|arrow_right ➡️|arrow_left ⬅️|arrow_up ⬆️|arrow_down ⬇️|100 💯|hundred 💯|poop 💩|zzz 💤'.split('|').forEach(function (p) { var k = p.indexOf(' '); EMOJI[p.slice(0, k)] = p.slice(k + 1); });
   var textOnly = function (t, fn) { return t.split(/(<[^>]+>)/).map(function (x, k, a) { return k % 2 || (/^https?:/.test(x) && /^<a /.test(a[k - 1] || '')) ? x : fn(x); }).join(''); };
   var cleanId = function (x) { return String(x).replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, ''); };
@@ -245,8 +245,19 @@
       var d = !fence && /^\[\^([^\]\s]+)\]:\s*(.*)$/.exec(raw[q]);
       if (d) { var text = d[2]; while (q + 1 < raw.length && /^( {2,}|\t)\S/.test(raw[q + 1])) text += ' ' + raw[++q].trim(); fn.defs[d[1]] = text; } else lines.push(raw[q]);
     }
-    lines.forEach(function (line) {
+    var fenceOn = false, codeBuf = [], tbl = null, skip = false, SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/;
+    var cells = function (l) { return l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); }); };
+    var endTable = function () { if (!tbl) return; out.push('<div class="tbl"><table><thead><tr>' + tbl.head.map(function (c) { return '<th>' + inline(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + tbl.rows.map(function (r) { return '<tr>' + tbl.head.map(function (x, k) { return '<td>' + inline(r[k] || '') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'); tbl = null; };
+    lines.forEach(function (line, idx) {
       var m;
+      if (skip) { skip = false; return; }
+      if (/^\s{0,3}(```|~~~)/.test(line)) { /* fenced code: shown as it is (escaped), never interpreted */
+        if (!fenceOn) { flush(); closeList(); endTable(); fenceOn = true; codeBuf = []; } else { out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>'); fenceOn = false; }
+        return;
+      }
+      if (fenceOn) { codeBuf.push(line); return; }
+      if (tbl) { if (line.indexOf('|') >= 0 && line.trim()) { tbl.rows.push(cells(line)); return; } endTable(); }
+      if (line.indexOf('|') >= 0 && SEP.test(lines[idx + 1] || '')) { flush(); closeList(); tbl = { head: cells(line), rows: [] }; skip = true; return; }
       if (!line.trim()) { flush(); closeList(); return; }
       if ((m = /^(#{1,4})\s+(.*)$/.exec(line))) {
         flush(); closeList(); var n = Math.min(6, m[1].length + 2), txt = m[2].replace(/\s*#+\s*$/, ''), cm = /\s*\{#([A-Za-z][A-Za-z0-9_-]*)\}$/.exec(txt), id = '';
@@ -263,7 +274,8 @@
       if ((m = /^>\s?(.*)$/.exec(line))) { flush(); closeList(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); return; }
       if (list !== 'dl') closeList(); para.push(line.trim());
     });
-    flush(); closeList();
+    if (fenceOn) out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>');
+    flush(); closeList(); endTable();
     if (fn.order.length) {
       var items = fn.order.map(function (k) { var id = cleanId(k) || String(fn.order.indexOf(k) + 1); return '<li id="' + P + 'fn-' + id + '">' + inline(fn.defs[k]) + ' <a href="#' + P + 'fnref-' + id + '" class="fn-back" aria-label="Back to the text">↩</a></li>'; });
       out.push('<section class="footnotes"><hr><ol>' + items.join('') + '</ol></section>');
@@ -439,5 +451,108 @@
         W.explore(list, { user: u.username, limit: 24 });
       }).catch(function () { shelf.hidden = true; });
     }).catch(function (e) { if (e && e.status === 401) { setToken(''); signedOut('Your session ended. Open the website from the app again.'); } else signedOut('The account server could not be reached. Try again in a moment.'); });
+  };
+  /* ---------- add-ons: plugins and themes (catalogue = addons/index.json, built from the plugins/ and themes/ folders by scripts/build-addons.js) ---------- */
+  W.addons = function (box) {
+    var cat = null, rel = null, st = { tab: 'plugin', q: '', sort: 'name', tag: '' }, bumped = {}, CK = 'vx-addon-counts';
+    var mk = function (tag, a, kids) { var e = document.createElement(tag); a = a || {}; for (var k in a) { if (a[k] == null || a[k] === false) continue; if (k === 'text') e.textContent = a[k]; else if (k === 'class') e.className = a[k]; else e.setAttribute(k, a[k]); } (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); }); return e; };
+    var fmtDate = function (d) { var t = Date.parse(d + 'T00:00:00Z'); return isNaN(t) ? '' : new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }); };
+    var mediaUrl = function (p) { return /^media\/(plugin|theme)-[a-z0-9-]+\/[A-Za-z0-9._-]+$/.test(p || '') ? BASE + 'addons/' + p : ''; };
+    var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
+    var kindName = function (k, many) { return k === 'theme' ? (many ? 'themes' : 'theme') : (many ? 'plugins' : 'plugin'); };
+    var repoOk = function () { return cat && /^[\w.-]+\/[\w.-]+$/.test(cat.repo || '') && /^[\w.-]+$/.test(cat.tag || ''); };
+    var fileOk = function (f) { return /^[a-z0-9-]+-[0-9][0-9A-Za-z.+_-]*\.(js|json)$/.test(f || ''); };
+
+    /* downloads = GitHub's own counter for the files of the "addons" release (all versions of an add-on added together); nothing is stored here */
+    function loadCounts() {
+      if (!repoOk()) return Promise.resolve(null);
+      try { var c = JSON.parse(sessionStorage.getItem(CK) || 'null'); if (c && c.repo === cat.repo && Date.now() - c.t < 600000 && c.m) return Promise.resolve(c.m); } catch (e) { /* no storage */ }
+      return Promise.race([fetch('https://api.github.com/repos/' + cat.repo + '/releases/tags/' + cat.tag, { headers: { Accept: 'application/vnd.github+json' } }), timeout(8000)])
+        .then(function (r) { if (r.status === 404) return { assets: [] }; if (!r.ok) throw new Error('http'); return r.json(); })
+        .then(function (j) { var m = {}; (j.assets || []).forEach(function (a) { if (a && typeof a.name === 'string' && typeof a.download_count === 'number') m[a.name] = a.download_count; }); try { sessionStorage.setItem(CK, JSON.stringify({ t: Date.now(), repo: cat.repo, m: m })); } catch (e) { /* no storage */ } return m; })
+        .catch(function () { return null; });
+    }
+    var counted = function (it) { return !!(rel && Object.prototype.hasOwnProperty.call(rel, it.file)); };
+    var total = function (it) {
+      if (!rel) return -1; var re = new RegExp('^' + it.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-[0-9][0-9A-Za-z.+_-]*\\.' + (it.kind === 'theme' ? 'json' : 'js') + '$'), n = 0;
+      Object.keys(rel).forEach(function (k) { if (re.test(k)) n += rel[k]; }); return n + (bumped[it.file] || 0);
+    };
+    var dlText = function (it) { var n = total(it); return n < 0 ? 'Downloads: not available right now' : plural(n, 'download'); };
+    var dlHref = function (it) { return counted(it) && repoOk() && fileOk(it.file) ? 'https://github.com/' + cat.repo + '/releases/download/' + cat.tag + '/' + it.file : BASE + 'addons/files/' + it.file; };
+    function refreshCounts() { Array.prototype.forEach.call(box.querySelectorAll('[data-dl]'), function (s) { var it = byKey(s.getAttribute('data-dl')); if (it) s.textContent = '⬇ ' + dlText(it); }); }
+    var byKey = function (k) { var p = String(k).split(':'); return (cat.items || []).filter(function (i) { return i.kind === p[0] && i.id === p[1]; })[0]; };
+    function downloadBtn(it, big) {
+      var a = mk('a', { class: 'btn small primary' + (big ? ' big' : ''), href: dlHref(it), rel: 'noopener', download: it.file, text: 'Download ' + it.file.replace(/^.*\./, '.') + ' file', 'aria-label': 'Download ' + it.name });
+      a.onclick = function () { if (counted(it)) { bumped[it.file] = (bumped[it.file] || 0) + 1; setTimeout(refreshCounts, 50); } };
+      return a;
+    }
+    function img(p, cls, alt, w, h) { var u = mediaUrl(p); return u ? mk('img', { class: cls, src: u, alt: alt || '', loading: 'lazy', width: w, height: h }) : null; }
+    function tagChip(t) { return mk('span', { class: 'tag', text: '#' + t }); }
+
+    function card(it) {
+      var go = '#' + it.kind + '/' + it.id, pv = img((it.previews || [])[0], 'ad-prev', 'Preview of ' + it.name, 640, 400);
+      var link = mk('a', { href: go, text: it.name }), head = mk('div', { class: 'ad-head' }, [img(it.icon, 'ad-icon', '', 56, 56), mk('div', {}, [mk('h3', {}, [link]), mk('div', { class: 'meta', text: 'v' + it.version + ' · by ' + it.author })])]);
+      var c = mk('article', { class: 'card addon' }, [head, pv ? mk('a', { href: go, tabindex: '-1', 'aria-hidden': 'true' }, [pv]) : null, mk('p', { class: 'ad-desc', text: it.description || 'No description yet.' }), (it.tags || []).length ? mk('div', { class: 'ad-tags' }, it.tags.slice(0, 4).map(tagChip)) : null,
+        mk('div', { class: 'ad-foot' }, [mk('div', {}, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) }), mk('span', { class: 'sub', text: fmtDate(it.updated) ? 'Updated ' + fmtDate(it.updated) : '' })]), downloadBtn(it)])]);
+      return c;
+    }
+
+    function list() {
+      document.title = 'Add-ons – Vextra Studio';
+      var items = cat.items.filter(function (i) { return i.kind === st.tab; }), n = { plugin: 0, theme: 0 }; cat.items.forEach(function (i) { n[i.kind]++; });
+      var tags = {}; items.forEach(function (i) { (i.tags || []).forEach(function (t) { tags[t] = (tags[t] || 0) + 1; }); });
+      var q = st.q.toLowerCase(), shown = items.filter(function (i) { return (!st.tag || (i.tags || []).indexOf(st.tag) >= 0) && (!q || (i.name + ' ' + i.description + ' ' + i.author + ' ' + (i.tags || []).join(' ')).toLowerCase().indexOf(q) >= 0); });
+      shown.sort(function (a, b) { if (st.sort === 'updated') return String(b.updated).localeCompare(String(a.updated)) || a.name.localeCompare(b.name); if (st.sort === 'downloads') return total(b) - total(a) || a.name.localeCompare(b.name); return a.name.localeCompare(b.name); });
+      box.textContent = '';
+      var tabs = mk('div', { class: 'chips', role: 'group', 'aria-label': 'Kind' }, ['plugin', 'theme'].map(function (k) { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tab === k ? 'true' : 'false', text: (k === 'plugin' ? 'Plugins' : 'Themes') + ' (' + n[k] + ')' }); b.onclick = function () { st.tab = k; st.tag = ''; st.q = ''; try { history.replaceState(null, '', k === 'theme' ? '#themes' : '#plugins'); } catch (e) { /* ignore */ } list(); }; return b; }));
+      var search = mk('input', { type: 'search', placeholder: 'Search ' + kindName(st.tab, true), 'aria-label': 'Search ' + kindName(st.tab, true), value: st.q }); search.value = st.q;
+      search.oninput = function () { st.q = search.value.trim(); var pos = search.selectionStart; list(); var s2 = box.querySelector('input[type=search]'); if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } };
+      var sort = mk('select', { 'aria-label': 'Sort by' }, [['name', 'Name'], ['updated', 'Recently updated'], ['downloads', 'Most downloaded']].map(function (o) { return mk('option', { value: o[0], text: o[1] }); })); sort.value = st.sort; sort.onchange = function () { st.sort = sort.value; list(); };
+      box.appendChild(mk('div', { class: 'toolbar' }, [tabs, mk('div', { class: 'ad-tools' }, [search, sort])]));
+      var tk = Object.keys(tags).sort(); if (tk.length > 1) box.appendChild(mk('div', { class: 'chips ad-tagbar', role: 'group', 'aria-label': 'Filter by tag' }, [(function () { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag ? 'false' : 'true', text: 'All' }); b.onclick = function () { st.tag = ''; list(); }; return b; })()].concat(tk.map(function (t) { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag === t ? 'true' : 'false', text: '#' + t }); b.onclick = function () { st.tag = st.tag === t ? '' : t; list(); }; return b; }))));
+      if (!rel && cat.items.length) box.appendChild(mk('p', { class: 'sub ad-note', text: 'Download counts could not be loaded right now. The downloads still work.' }));
+      var grid = mk('div', { class: 'grid ad-grid' }, shown.map(card)); if (!shown.length) grid.appendChild(mk('div', { class: 'card' }, [mk('p', { text: items.length ? 'Nothing matches your search.' : 'No ' + kindName(st.tab, true) + ' yet.' })]));
+      box.appendChild(grid);
+      box.appendChild(mk('p', { class: 'sub ad-howto' }, ['Want to add your own? Put a file in the ', mk('code', { text: st.tab === 'theme' ? 'themes/' : 'plugins/' }), ' folder of the ', mk('a', { href: 'https://github.com/' + (repoOk() ? cat.repo : 'xhiddenprojects/VExtraStudio') + '/tree/HEAD/' + (st.tab === 'theme' ? 'themes' : 'plugins'), rel: 'noopener', text: 'source code' }), ' and read the README there – it shows up here by itself.']));
+    }
+
+    function detail(it) {
+      document.title = it.name + ' – Add-ons – Vextra Studio'; box.textContent = '';
+      var back = mk('a', { class: 'ad-back', href: it.kind === 'theme' ? '#themes' : '#plugins', text: '← All ' + kindName(it.kind, true) });
+      var meta = mk('div', { class: 'ad-meta' }, [
+        mk('span', {}, [mk('b', { text: 'Version ' }), 'v' + it.version]),
+        mk('span', {}, [mk('b', { text: 'Author ' }), it.authorUrl ? mk('a', { href: it.authorUrl, rel: 'noopener nofollow', text: it.author }) : it.author]),
+        fmtDate(it.updated) ? mk('span', {}, [mk('b', { text: 'Updated ' }), fmtDate(it.updated)]) : null, it.license ? mk('span', {}, [mk('b', { text: 'License ' }), it.license]) : null,
+        it.requires ? mk('span', {}, [mk('b', { text: 'Needs Studio ' }), it.requires + ' or newer']) : null, it.type ? mk('span', {}, [mk('b', { text: 'Style ' }), it.type === 'light' ? 'Light' : 'Dark']) : null]);
+      var acts = mk('div', { class: 'ad-acts' }, [downloadBtn(it, true), it.homepage ? mk('a', { class: 'btn small', href: it.homepage, rel: 'noopener nofollow', text: 'Homepage' }) : null, repoOk() ? mk('a', { class: 'btn small', href: 'https://github.com/' + cat.repo + '/blob/HEAD/' + it.source, rel: 'noopener', text: 'View source' }) : null]);
+      box.appendChild(back);
+      box.appendChild(mk('div', { class: 'card ad-hero' }, [img(it.icon, 'ad-icon big', '', 88, 88), mk('div', { class: 'ad-hero-body' }, [mk('h2', { text: it.name }), mk('p', { class: 'lead', text: it.description }), meta, (it.tags || []).length ? mk('div', { class: 'ad-tags' }, it.tags.map(tagChip)) : null, mk('p', { class: 'ad-count' }, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) })]), acts])]));
+      var pv = (it.previews || []).filter(mediaUrl);
+      if (pv.length) {
+        var main = img(pv[0], 'ad-shot', 'Preview of ' + it.name + ' (1 of ' + pv.length + ')', 960, 600), thumbs = mk('div', { class: 'ad-thumbs' });
+        pv.forEach(function (p, k) { if (pv.length < 2) return; var b = mk('button', { type: 'button', class: 'ad-th', 'aria-label': 'Show preview ' + (k + 1), 'aria-pressed': k ? 'false' : 'true' }, [img(p, '', '', 120, 75)]); b.onclick = function () { main.src = mediaUrl(p); main.alt = 'Preview of ' + it.name + ' (' + (k + 1) + ' of ' + pv.length + ')'; Array.prototype.forEach.call(thumbs.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }; thumbs.appendChild(b); });
+        box.appendChild(mk('div', { class: 'ad-gallery' }, [main, pv.length > 1 ? thumbs : null]));
+      }
+      var how = it.kind === 'theme' ? 'Download the file. In Vextra Studio open the Themes panel and press Import theme (.json), choose the file, then click the theme in the list.' : 'Download the file. In Vextra Studio open the Plugins panel, press Open plugins folder and put the file in it (or restart the Studio after copying it). The plugin appears in the Plugins panel; turn it on there.';
+      box.appendChild(mk('div', { class: 'card ad-how' }, [mk('h3', { text: 'How to install' }), mk('p', { text: how })]));
+      var bodyEl = mk('div', { class: 'card addon-body' }); if (it.body) bodyEl.innerHTML = md(it.body); else bodyEl.appendChild(mk('p', { class: 'sub', text: 'The author has not written details for this ' + kindName(it.kind) + ' yet.' }));
+      box.appendChild(bodyEl);
+      box.appendChild(mk('details', { class: 'card ad-file' }, [mk('summary', { text: 'File details' }), mk('p', { class: 'sub' }, [it.file + ' · ' + (it.size < 1024 ? it.size + ' bytes' : (it.size / 1024).toFixed(1) + ' KB')]), mk('p', { class: 'sub' }, ['SHA-256: ', mk('code', { text: /^[0-9a-f]{64}$/.test(it.sha256 || '') ? it.sha256 : '' })])]));
+      window.scrollTo(0, 0);
+    }
+
+    function route() {
+      if (!cat) return; var m = /^#(plugin|theme)\/([a-z0-9-]+)$/.exec(location.hash || '');
+      if (m) { var it = byKey(m[1] + ':' + m[2]); if (it) return detail(it); box.textContent = ''; box.appendChild(mk('div', { class: 'card', style: 'max-width:560px;margin:30px auto;text-align:center' }, [mk('h2', { text: 'Not found' }), mk('p', { text: 'There is no ' + kindName(m[1]) + ' with that name.' }), mk('p', {}, [mk('a', { class: 'btn', href: '#' + m[1] + 's', text: 'See all ' + kindName(m[1], true) })])])); return; }
+      st.tab = location.hash === '#themes' ? 'theme' : 'plugin'; list();
+    }
+
+    box.textContent = 'Loading…';
+    fetch(BASE + 'addons/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('http'); return r.json(); }).then(function (j) {
+      if (!j || !Array.isArray(j.items)) throw new Error('shape');
+      cat = { repo: String(j.repo || ''), tag: String(j.tag || 'addons'), items: j.items.filter(function (i) { return i && (i.kind === 'plugin' || i.kind === 'theme') && /^[a-z0-9-]+$/.test(i.id || '') && fileOk(i.file); }).map(function (i) { return Object.assign({ name: i.id, version: '1.0.0', author: 'Unknown', description: '', tags: [], previews: [], body: '', updated: '', license: '', homepage: '', authorUrl: '', requires: '', type: '', size: 0, sha256: '', source: '' }, i); }) };
+      route(); window.addEventListener('hashchange', route);
+      return loadCounts().then(function (m) { rel = m; if (location.hash && /^#(plugin|theme)\//.test(location.hash)) refreshCounts(); else route(); });
+    }).catch(function () { box.textContent = ''; box.appendChild(mk('div', { class: 'card' }, [mk('h3', { text: 'The add-ons list could not be loaded' }), mk('p', { text: 'Check your connection and try again.' }), mk('p', {}, [(function () { var b = mk('button', { type: 'button', class: 'btn small', text: 'Try again' }); b.onclick = function () { W.addons(box); }; return b; })()])])); });
   };
 })();

@@ -123,7 +123,7 @@
       if (this.view !== 'scene' || !v) return;
       const L = VX.layers, groups = [];
       if (this.is3d) {
-        groups.push(h('div', { class: 'vt-grp', role: 'group', 'aria-label': 'Transform tool' }, [['translate', '✥', 'Move (W)'], ['rotate', '⟳', 'Rotate (E)'], ['scale', '⤢', 'Scale (R)']].map(([k, l, ti]) => tog(l, v.tool === k, () => { v.setTool(k); this.renderViewTools(); }, ti))));
+        groups.push(h('div', { class: 'vt-grp', role: 'group', 'aria-label': 'Transform tool' }, [['translate', '✥', 'Move (1)'], ['rotate', '⟳', 'Rotate (2)'], ['scale', '⤢', 'Scale (3)']].map(([k, l, ti]) => tog(l, v.tool === k, () => { v.setTool(k); this.renderViewTools(); }, ti))));
         groups.push(h('div', { class: 'vt-grp', role: 'group', 'aria-label': 'View options' }, tog('Snap', v.snap, () => { v.setSnap(!v.snap); this.renderViewTools(); }, 'Snap to 0.5 / 15° / 0.25'), tog('Grid', v.showGrid, () => { v.setGrid(!v.showGrid); this.renderViewTools(); }, 'Show the grid')));
         groups.push(h('div', { class: 'vt-grp' }, ic('◎', () => v.focusSelection(), 'Focus the selection (F)'), ic('⤾', () => v.fit(), 'Reset the view')));
       } else {

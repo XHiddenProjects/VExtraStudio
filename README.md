@@ -77,7 +77,7 @@ In the app: Cloud panel ▸ *Server* ▸ your URL ▸ create an account ▸ *Pub
 
 ## Write a plugin
 
-Drop a `.js` file with a `/** @vx-plugin {...} */` manifest into the plugins folder (Plugins panel ▸ Open folder). Examples are in `plugins/`; the guide is in Docs ▸ Plugins.
+Drop a `.js` file with a `/** @vx-plugin {...} */` manifest into the plugins folder (Plugins panel ▸ Open folder). Examples are in `plugins/`; the guide is in Docs ▸ Plugins. Plugins and themes in the repository show up automatically on the website's **Add-ons** page with their icon, pictures, version and download count – see `plugins/README.md` and `themes/README.md`.
 
 ## Uninstall / clean up
 

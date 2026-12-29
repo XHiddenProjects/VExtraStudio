@@ -23,7 +23,7 @@ fs.copyFileSync(path.join(src, 'icon-192.png'), path.join(out, 'icon.png'));
 if (withStudio) {
 for (const kind of ['plugins', 'themes']) {
   const d = path.join(root, kind); fs.mkdirSync(path.join(app, '__ext'), { recursive: true });
-  const list = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => !f.startsWith('.')).map((f) => ({ file: f, content: fs.readFileSync(path.join(d, f), 'utf8') })) : [];
+  const list = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(kind === 'plugins' ? '.js' : '.json') && !f.startsWith('.')).map((f) => ({ file: f, content: fs.readFileSync(path.join(d, f), 'utf8') })) : [];
   fs.writeFileSync(path.join(app, '__ext', kind), JSON.stringify(list));
 }
 
@@ -53,13 +53,15 @@ fs.writeFileSync(idx, html);
 /* the main website (site/) + its settings. VEXTRA_SERVER_URL = the Vextra server that handles accounts and sharing (empty = no accounts). */
 /* The three pages are kept under site/pages/ with DIFFERENT file names (home.html, explore.html, account.html) and placed here as index.html files. When all three were called index.html in different folders, copying or unzipping the project on some systems flattened them and the last one (Explore) replaced the home page. Anything else called index.html / explore / account directly in site/ is an old leftover and is ignored. */
 fs.cpSync(path.join(root, 'site'), out, { recursive: true, filter: (src) => { const r = path.relative(path.join(root, 'site'), src).split(path.sep); return !(r[0] === 'pages' || (r.length === 1 && r[0] === 'index.html') || r[0] === 'explore' || r[0] === 'account' || r[0] === 'play'); } });
-const PAGES = { 'home.html': 'index.html', 'explore.html': 'explore/index.html', 'account.html': 'account/index.html', 'play.html': 'play/index.html' };
+const PAGES = { 'home.html': 'index.html', 'explore.html': 'explore/index.html', 'account.html': 'account/index.html', 'play.html': 'play/index.html', 'addons.html': 'addons/index.html' };
 for (const [from, to] of Object.entries(PAGES)) {
   const src = path.join(root, 'site', 'pages', from); let t; try { t = fs.readFileSync(src, 'utf8'); } catch { console.error('[web] missing site/pages/' + from); process.exit(1); }
   const depth = to.split('/').length - 1, okAssets = depth === 0 ? /src="site\.js"/.test(t) && /href="site\.css"/.test(t) : /src="\.\.\/site\.js"/.test(t) && /href="\.\.\/site\.css"/.test(t);
   if (!okAssets) { console.error('[web] site/pages/' + from + ' does not load site.js / site.css from the right folder for ' + to); process.exit(1); }
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true }); fs.writeFileSync(path.join(out, to), t);
 }
+/* the Add-ons catalogue: plugins/ and themes/ → addons/index.json (+ files, icons, previews) */
+try { const r = require('./build-addons.js').build({ out: path.join(out, 'addons') }); console.log('[web] add-ons: ' + r.catalog.items.length + ' (' + r.warnings.length + ' warnings)'); } catch (e) { console.error('[web] add-ons catalogue failed: ' + e.message); process.exit(1); }
 let serverUrl = String(process.env.VEXTRA_SERVER_URL || '').trim().replace(/\/+$/, '');
 if (serverUrl && !/^https?:\/\/[^\s"'<>]+$/i.test(serverUrl)) { console.error('[web] VEXTRA_SERVER_URL must be an http(s) address'); process.exit(1); }
 /* plain http is only kept for this computer (http://localhost:8787: you run `npm run server` yourself and use the site on the same machine). Any other http address is ignored. */

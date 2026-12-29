@@ -36,14 +36,17 @@
       ua: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36', platform: 'Linux armv81', vendor: 'Google Inc.', missing: [] }
   ];
   const byId = (id) => PROFILES.find((p) => p.id === id) || PROFILES[0];
-  const NETS = [['wifi', 'Wi‑Fi', 'wifi', 10, 30], ['4g', '4G', '4g', 9, 70], ['3g', '3G (slow)', '3g', 1.4, 270], ['offline', 'Offline', '4g', 0, 0]];
+  /* id, label, effectiveType, downlink (Mbit/s), rtt (ms), connection.type, packet loss (0..1) */
+  const NETS = [['wifi', 'Wi‑Fi', '4g', 30, 20, 'wifi', 0], ['5g', '5G', '4g', 100, 15, 'cellular', 0], ['4g', '4G', '4g', 9, 70, 'cellular', 0], ['3g', '3G (slow)', '3g', 1.4, 270, 'cellular', 0.02], ['2g', '2G (very slow)', '2g', 0.07, 800, 'cellular', 0.05], ['flaky', 'Wi‑Fi (unstable, drops 30%)', '4g', 5, 300, 'wifi', 0.3], ['offline', 'Offline', '4g', 0, 0, 'none', 1]];
+  const netInfo = (id) => { const n = NETS.find((x) => x[0] === id) || NETS[0]; return { id: n[0], eff: n[2], down: n[3], rtt: n[4], type: n[5], loss: n[6] }; };
   const ROOMS = [['living', 'Living room'], ['desk', 'Desk'], ['garden', 'Garden'], ['dark', 'Dark room']];
 
   /* ---------- what runs inside the game frame (serialised; must not use anything from this file) ---------- */
   function frameShim(P, S) {
     var nav = navigator, post = function (kind, extra) { try { var C = window.__VX_CH; if (window.parent !== window && C) window.parent.postMessage(Object.assign({ vx: 'emu', token: C.token, kind: kind }, extra || {}), C.origin); } catch (e) { /* ignore */ } };
     var def = function (o, k, v) { try { Object.defineProperty(o, k, { get: function () { return v; }, configurable: true }); } catch (e) { /* locked */ } };
-    var sys = S || {}, bat = { level: 0.8, charging: false, chargingTime: Infinity, dischargingTime: 20000, onlevelchange: null, addEventListener: function () {}, removeEventListener: function () {} };
+    var sys = S || {}, listen = function (o) { var L = {}; o.addEventListener = function (t, f) { (L[t] = L[t] || []).push(f); }; o.removeEventListener = function (t, f) { L[t] = (L[t] || []).filter(function (x) { return x !== f; }); }; o.fire = function (t) { var ev = new Event(t); try { if (typeof o['on' + t] === 'function') o['on' + t](ev); } catch (e) { /* ignore */ } (L[t] || []).slice().forEach(function (f) { try { f.call(o, ev); } catch (e) { /* ignore */ } }); }; return o; };
+    var bat = listen({ level: typeof sys.level === 'number' ? sys.level : 0.8, charging: !!sys.charging, chargingTime: Infinity, dischargingTime: 20000 });
     def(nav, 'userAgent', P.ua); def(nav, 'appVersion', P.ua.replace(/^Mozilla\//, '')); def(nav, 'platform', P.platform); def(nav, 'vendor', P.vendor || '');
     def(nav, 'maxTouchPoints', P.touch === false ? 0 : 5); def(window, 'devicePixelRatio', P.dpr);
     def(screen, 'width', P.w); def(screen, 'availWidth', P.w); def(screen, 'height', P.h); def(screen, 'availHeight', P.h - (P.safe ? P.safe.t : 0));
@@ -62,9 +65,30 @@
       var real = mm(q); if (ans === null) return real;
       return { matches: ans, media: s, onchange: null, addEventListener: function () {}, removeEventListener: function () {}, addListener: function () {}, removeListener: function () {}, dispatchEvent: function () { return false; } };
     };
-    /* connection / online */
-    var conn = { effectiveType: '4g', downlink: 10, rtt: 30, saveData: false, type: 'wifi', addEventListener: function () {}, removeEventListener: function () {} };
-    def(nav, 'connection', conn); var online = true; def(nav, 'onLine', true);
+    /* connection / online: the network chosen in the editor really changes what the game can do */
+    var net = sys.netInfo || { id: 'wifi', eff: '4g', down: 30, rtt: 20, type: 'wifi', loss: 0 };
+    var conn = listen({ effectiveType: net.eff, downlink: net.down, rtt: net.rtt, saveData: net.eff === '2g' || net.eff === 'slow-2g', type: net.type });
+    var online = net.down > 0; def(nav, 'connection', conn); def(nav, 'onLine', online);
+    var sockets = [], wait = function (ms, f) { return setTimeout(f, Math.max(0, ms)); }, lost = function () { return net.loss > 0 && Math.random() < net.loss; };
+    var offErr = function (what) { return new TypeError(what || 'Failed to fetch'); };
+    if (typeof window.fetch === 'function') { var rf = window.fetch.bind(window); window.fetch = function (inp, init) {
+      var url = String(inp && inp.url || inp); if (/^(data|blob):/i.test(url)) return rf(inp, init);
+      if (!online || lost()) return new Promise(function (_, rej) { wait(net.rtt || 30, function () { rej(offErr(online ? 'NetworkError when attempting to fetch resource.' : 'Failed to fetch')); }); });
+      return new Promise(function (res, rej) { wait(net.rtt, function () { rf(inp, init).then(function (r) { var n = +(r.headers && r.headers.get && r.headers.get('content-length')) || 0; wait(net.down > 0 && net.down < 20 ? Math.min(8000, n * 8 / (net.down * 1000)) : 0, function () { res(r); }); }, rej); }); }); }; }
+    if (window.XMLHttpRequest) { var xs = XMLHttpRequest.prototype.send; XMLHttpRequest.prototype.send = function (b) { var x = this, go = function () { xs.call(x, b); };
+      if (!online || lost()) { wait(net.rtt || 30, function () { try { x.dispatchEvent(new ProgressEvent('error')); x.dispatchEvent(new ProgressEvent('loadend')); } catch (e) { /* ignore */ } }); return; }
+      if (net.rtt > 60) wait(net.rtt, go); else go(); }; }
+    if (typeof window.WebSocket === 'function') { var RW = window.WebSocket; var WS = function (u, pr) {
+      if (!online) { var f = listen({ readyState: 3, url: String(u), protocol: '', extensions: '', bufferedAmount: 0, binaryType: 'blob', send: function () { throw new DOMException('WebSocket is already in CLOSING or CLOSED state.', 'InvalidStateError'); }, close: function () {} }); wait(net.rtt || 30, function () { f.fire('error'); f.fire('close'); }); return f; }
+      var s = pr === undefined ? new RW(u) : new RW(u, pr); sockets.push(s); s.addEventListener('close', function () { sockets = sockets.filter(function (x) { return x !== s; }); }); return s; };
+      WS.prototype = RW.prototype; ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach(function (k, i) { WS[k] = i; }); window.WebSocket = WS; }
+    if (nav.sendBeacon) { var sb = nav.sendBeacon.bind(nav); nav.sendBeacon = function (u, d) { return online ? sb(u, d) : false; }; }
+    var applyNet = function (n) { var was = online; net = n; online = n.down > 0; conn.effectiveType = n.eff; conn.downlink = n.down; conn.rtt = n.rtt; conn.type = n.type; conn.saveData = n.eff === '2g'; def(nav, 'onLine', online);
+      if (!online) sockets.slice().forEach(function (s) { try { s.close(); } catch (e) { /* ignore */ } });
+      conn.fire('change'); if (was !== online) window.dispatchEvent(new Event(online ? 'online' : 'offline')); };
+    /* a page in the background gets no animation frames (like a real phone) */
+    var hiddenNow = false, held = [], hid = 1e9, raf = window.requestAnimationFrame && window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame && window.cancelAnimationFrame.bind(window);
+    if (raf) { window.requestAnimationFrame = function (cb) { if (!hiddenNow) return raf(cb); held.push([++hid, cb]); return hid; }; window.cancelAnimationFrame = function (id) { if (id >= 1e9) held = held.filter(function (h) { return h[0] !== id; }); else caf(id); }; }
     /* safe-area values for CSS (env() cannot be faked, these variables can) and for scripts */
     var st = document.createElement('style'); st.textContent = ':root{--safe-top:' + (P.safe ? P.safe.t : 0) + 'px;--safe-bottom:' + (P.safe ? P.safe.b : 0) + 'px;--sat:' + (P.safe ? P.safe.t : 0) + 'px;--sab:' + (P.safe ? P.safe.b : 0) + 'px}html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}' + (P.touch !== false ? 'html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}' : ''); (document.head || document.documentElement).appendChild(st);
     window.__VX_EMU = { id: P.id, os: P.os, kind: P.kind, safeArea: P.safe || { t: 0, b: 0 }, ar: !!P.ar, vr: !!P.vr };
@@ -95,9 +119,10 @@
     /* the editor changes battery, network, dark mode, background / foreground while the game runs */
     window.addEventListener('message', function (e) {
       var d = e.data, C = window.__VX_CH; if (!d || d.vx !== 'sim' || d.type !== 'emuSys' || e.source !== window.parent || !C || d.token !== C.token) return; var v = d.value || {};
-      if (typeof v.level === 'number') { bat.level = v.level; bat.charging = !!v.charging; try { if (bat.onlevelchange) bat.onlevelchange(); } catch (x) { /* ignore */ } }
-      if (v.net) { conn.effectiveType = v.net.type; conn.downlink = v.net.down; conn.rtt = v.net.rtt; online = v.net.down > 0; def(nav, 'onLine', online); window.dispatchEvent(new Event(online ? 'online' : 'offline')); }
-      if (v.hidden !== undefined) { def(document, 'hidden', !!v.hidden); def(document, 'visibilityState', v.hidden ? 'hidden' : 'visible'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event(v.hidden ? 'blur' : 'focus')); window.dispatchEvent(new Event(v.hidden ? 'pagehide' : 'pageshow')); }
+      if (typeof v.level === 'number') { var lv = bat.level !== v.level, ch = bat.charging !== !!v.charging; bat.level = v.level; bat.charging = !!v.charging; bat.chargingTime = bat.charging ? Math.round((1 - bat.level) * 7200) : Infinity; bat.dischargingTime = bat.charging ? Infinity : Math.round(bat.level * 36000); if (lv) bat.fire('levelchange'); if (ch) bat.fire('chargingchange'); }
+      if (v.netInfo && (v.netInfo.id !== net.id)) applyNet(v.netInfo);
+      if (v.hidden !== undefined && !!v.hidden !== hiddenNow) { hiddenNow = !!v.hidden; def(document, 'hidden', hiddenNow); def(document, 'visibilityState', hiddenNow ? 'hidden' : 'visible'); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event(hiddenNow ? 'blur' : 'focus')); window.dispatchEvent(new Event(hiddenNow ? 'pagehide' : 'pageshow'));
+        if (!hiddenNow && held.length) { var q = held; held = []; q.forEach(function (h) { raf(h[1]); }); } }
       if (v.dark !== undefined) sys.dark = !!v.dark;
     });
     if (sys.dark === undefined) sys.dark = true;
@@ -153,7 +178,7 @@
     set(id) { this.id = id; const p = this.prof; this.land = !!p.vr; this.rot.hidden = !(p.kind === 'phone' || p.kind === 'tablet'); this._sl = {}; this.buildPanel(); this.el.hidden = !this.active(); this.ov.hidden = !this.active(); this.p.deviceSel && (this.p.deviceSel.disabled = this.active()); this.syncSense(); if (this.p.chan) this.p.start(); this.p.layout(); }
     /** geometry of the emulated screen */
     size() { const p = this.prof; return p.vr ? [p.w, p.h] : this.land ? [p.h, p.w] : [p.w, p.h]; }
-    shimSource() { const p = this.prof; if (!this.active()) return null; return shim(p.vr ? Object.assign({}, p, { touch: false }) : p, p.vr ? false : this.land, { dark: this.sys.dark }); }
+    shimSource() { const p = this.prof; if (!this.active()) return null; return shim(p.vr ? Object.assign({}, p, { touch: false }) : p, p.vr ? false : this.land, { dark: this.sys.dark, level: this.sys.level, charging: this.sys.charging, netInfo: netInfo(this.sys.net) }); }
     /** called by PlayPanel.layout(); returns true when it placed the frame */
     layout(stage) {
       if (!this.active()) { this.p.frame.style.borderRadius = ''; this.p.frame.style.boxShadow = ''; return false; }
@@ -163,24 +188,28 @@
       this.ov.style.cssText = css + `border-radius:${p.radius}px;`; this.drawOverlay(); return true;
     }
     drawOverlay() {
-      const p = this.prof, ov = this.ov, [w, hh] = this.size(), land = this.land && !p.vr; ov.textContent = ''; ov.className = 'emu-ov os-' + p.os + ' k-' + p.kind + (land ? ' land' : '');
+      const p = this.prof, ov = this.ov, [w, hh] = this.size(), land = this.land && !p.vr; ov.textContent = ''; ov.className = 'emu-ov os-' + p.os + ' k-' + p.kind + (land ? ' land' : ''); this.bgEl = h('div', { class: 'emu-bg', role: 'button', tabindex: 0, title: 'Bring the game back', onclick: () => this.setHidden(false), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') this.setHidden(false); } }, h('b', {}, 'The game is in the background'), h('span', {}, 'Timers and animation are paused. Click to bring it back.')); this.bgEl.hidden = !this.sys.hidden;
       const clock = h('span', { class: 'emu-clock' }, ''), tick = () => { const d = new Date(); clock.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }; tick(); clearInterval(this._clock); this._clock = setInterval(tick, 20000);
       if (p.vr) {
         const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${w} ${hh}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'emu-lens');
-        const path = document.createElementNS(NS, 'path'), r = hh * 0.47, cy = hh / 2, c1 = w * 0.25, c2 = w * 0.75, circ = (cx) => `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`; path.setAttribute('d', `M0 0H${w}V${hh}H0Z ${circ(c1)} ${circ(c2)}`); path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('fill', '#000'); svg.appendChild(path); ov.appendChild(svg); ov.appendChild(h('div', { class: 'emu-vrhint' }, 'Headset view · both eyes · use the panel below for head and controllers'));
+        const path = document.createElementNS(NS, 'path'), r = hh * 0.47, cy = hh / 2, c1 = w * 0.25, c2 = w * 0.75, circ = (cx) => `M ${cx - r} ${cy} a ${r} ${r} 0 1 0 ${2 * r} 0 a ${r} ${r} 0 1 0 ${-2 * r} 0 Z`; path.setAttribute('d', `M0 0H${w}V${hh}H0Z ${circ(c1)} ${circ(c2)}`); path.setAttribute('fill-rule', 'evenodd'); path.setAttribute('fill', '#000'); svg.appendChild(path); ov.appendChild(svg); ov.appendChild(h('div', { class: 'emu-vrhint' }, 'Headset view · both eyes · use the panel below for head and controllers')); ov.appendChild(this.bgEl);
         return;
       }
       const bar = h('div', { class: 'emu-status', style: `height:${Math.max(p.safe.t, 20) * (land ? 0.6 : 1)}px` }, clock, h('span', { class: 'sp' }), this.netIcon = h('span', { class: 'emu-net' }, this.netLabel()), this.batIcon = h('span', { class: 'emu-bat' }, h('i', {}), h('b', {}, '')));
-      ov.appendChild(bar); this.paintBattery();
+      ov.appendChild(bar); this.paintBattery(); ov.appendChild(this.bgEl);
       if (p.bar === 'island') ov.appendChild(h('div', { class: 'emu-island' })); if (p.bar === 'hole') ov.appendChild(h('div', { class: 'emu-hole' }));
       if (p.home === 'pill') ov.appendChild(h('div', { class: 'emu-home' })); if (p.home === 'gesture') ov.appendChild(h('div', { class: 'emu-home and' })); if (p.home === 'button') ov.appendChild(h('div', { class: 'emu-btn' }));
     }
-    netLabel() { return (NETS.find((n) => n[0] === this.sys.net) || NETS[0])[1]; }
+    netLabel() { return (NETS.find((n) => n[0] === this.sys.net) || NETS[0])[1].replace(/ \(.*\)$/, ''); }
     paintBattery() { if (!this.batIcon) return; const l = Math.round(this.sys.level * 100); this.batIcon.querySelector('i').style.setProperty('--lv', l + '%'); this.batIcon.querySelector('b').textContent = (this.sys.charging ? '⚡' : '') + l + '%'; this.batIcon.classList.toggle('low', l <= 20); if (this.netIcon) this.netIcon.textContent = this.netLabel(); }
-    pushSys(extra) { const n = NETS.find((x) => x[0] === this.sys.net) || NETS[0]; this.p.send('emuSys', Object.assign({ level: this.sys.level, charging: this.sys.charging, net: { type: n[2], down: n[3], rtt: n[4] }, dark: this.sys.dark }, extra || {})); this.paintBattery(); }
+    pushSys(extra) { this.p.send('emuSys', Object.assign({ level: this.sys.level, charging: this.sys.charging, netInfo: netInfo(this.sys.net), dark: this.sys.dark }, extra || {})); this.paintBattery(); }
+    /** Home button: the page is hidden (visibilitychange, pagehide, no animation frames) and the game pauses; the overlay shows it */
+    setHidden(v) { this.sys.hidden = !!v; this.pushSys({ hidden: this.sys.hidden }); this.p.send('pause', this.sys.hidden); this.syncBg(); }
+    syncBg() { const on = !!this.sys.hidden; if (this.bgEl) this.bgEl.hidden = !on; if (this.bgBtn) this.bgBtn.textContent = on ? '▶ Back to the game' : '⏏ Send to background'; if (on) this.p.paused = true; else if (this._bgPaused) this.p.paused = false; this._bgPaused = on; if (this.p.pb) this.p.pb.textContent = this.p.paused ? '▶ Resume' : '⏸ Pause'; }
     pushXR() { const p = this.prof; if (p.vr) this.p.send('emu', { head: Object.assign({}, this.head), ctrl: { left: Object.assign({}, this.ctrl.left), right: Object.assign({}, this.ctrl.right) } }); else if (p.ar) this.p.send('emu', { head: Object.assign({}, this.head) }); }
-    onLoaded() { if (!this.active()) return; for (const ms of [0, 400, 1200]) setTimeout(() => { this.pushSys(); this.pushXR(); }, ms); }
-    onFrameMsg(d) { if (d.kind === 'vibrate') this.buzz(d.pattern); }
+    onLoaded() { if (!this.active()) return; this.sys.hidden = false; this._bgPaused = false; this.syncBg(); this.vrState = { active: false }; this.paintVr(); for (const ms of [0, 400, 1200]) setTimeout(() => { this.pushSys(); this.pushXR(); }, ms); if (this.prof.vr) for (const ms of [1500, 3500]) setTimeout(() => { if (this.active() && this.prof.vr && !(this.vrState && (this.vrState.active || this.vrState.error))) this.p.send('vrEnter', 'auto'); }, ms); }
+    onFrameMsg(d) { if (d.kind === 'vibrate') this.buzz(d.pattern); else if (d.kind === 'vr') { this.vrState = { active: !!d.active, mode: String(d.mode || ''), error: String(d.error || '') }; this.paintVr(); } }
+    paintVr() { if (!this.vrEl) return; const v = this.vrState || {}, is3d = true; this.vrEl.textContent = v.active ? 'In VR · ' + (v.mode === 'webxr' ? 'real headset session' : 'two-eye emulation') : v.error ? 'Not in VR · ' + v.error : 'Not in VR yet'; this.vrEl.classList.toggle('on', !!v.active); if (this.vrBtn) this.vrBtn.textContent = v.active ? '✕ Exit VR' : '🥽 Enter VR'; }
     buzz(pattern) { const w = this.p.tiltWrap; const total = [].concat(pattern || 100).reduce((a, b) => a + (+b || 0), 0); if (!w || !w.animate || (VX.a11y && VX.a11y.reduceMotion && VX.a11y.reduceMotion())) return; w.animate([{ translate: '0 0' }, { translate: '-3px 1px' }, { translate: '3px -1px' }, { translate: '-2px -1px' }, { translate: '0 0' }], { duration: 80, iterations: Math.max(1, Math.min(30, Math.round(total / 80))) }); this.ov.classList.add('buzz'); setTimeout(() => this.ov.classList.remove('buzz'), Math.min(2400, total || 100)); }
     /** the virtual camera for AR phones */
     syncSense() { const s = this.p.sense; if (s) s.virtualCam = this.prof.ar ? () => ({ yaw: this.head.yaw, pitch: this.head.pitch, roll: this.head.roll, room: this.ar.room, light: this.ar.light }) : null; }
@@ -189,10 +218,10 @@
       const el = this.el, p = this.prof; el.textContent = ''; if (!this.active()) return;
       const sl = (label, get, min, max, step, set, fmt) => { const out = h('output', {}, ''), i = h('input', { type: 'range', min, max, step, value: get(), 'aria-label': label, oninput: (e) => { set(+e.target.value); out.textContent = fmt ? fmt(+e.target.value) : e.target.value; }, ondblclick: (e) => { e.target.value = 0; set(0); out.textContent = fmt ? fmt(0) : '0'; } }); out.textContent = fmt ? fmt(get()) : get(); (this._sl = this._sl || {})[label] = (v) => { i.value = v; out.textContent = fmt ? fmt(v) : v; }; return h('label', { class: 'emu-sl' }, h('span', {}, label), i, out); };
       const row = (...c) => h('div', { class: 'emu-row' }, ...c);
-      const sys = row(h('b', {}, p.name), sl('Battery', () => Math.round(this.sys.level * 100), 1, 100, 1, (v) => { this.sys.level = v / 100; this.pushSys(); }, (v) => v + '%'), h('label', { class: 'emu-ck' }, h('input', { type: 'checkbox', onchange: (e) => { this.sys.charging = e.target.checked; this.pushSys(); } }), 'Charging'),
-        h('label', { class: 'emu-sl' }, h('span', {}, 'Network'), h('select', { 'aria-label': 'Network', onchange: (e) => { this.sys.net = e.target.value; this.pushSys(); } }, NETS.map(([v, l]) => h('option', { value: v }, l)))),
+      const sys = row(h('b', {}, p.name), sl('Battery', () => Math.round(this.sys.level * 100), 1, 100, 1, (v) => { this.sys.level = v / 100; this.pushSys(); }, (v) => v + '%'), h('label', { class: 'emu-ck' }, h('input', { type: 'checkbox', checked: this.sys.charging, onchange: (e) => { this.sys.charging = e.target.checked; this.pushSys(); } }), 'Charging'),
+        h('label', { class: 'emu-sl' }, h('span', {}, 'Network'), h('select', { 'aria-label': 'Network', onchange: (e) => { this.sys.net = e.target.value; this.pushSys(); this.paintBattery(); } }, NETS.map(([v, l]) => h('option', { value: v, selected: this.sys.net === v }, l)))),
         h('label', { class: 'emu-ck' }, h('input', { type: 'checkbox', checked: this.sys.dark, onchange: (e) => { this.sys.dark = e.target.checked; this.pushSys(); } }), 'Dark mode'),
-        h('button', { type: 'button', class: 'btn sm', title: 'Like pressing Home: the game goes to the background (visibilitychange, pagehide) and pauses', onclick: (e) => { this.sys.hidden = !this.sys.hidden; this.pushSys({ hidden: this.sys.hidden }); this.p.send('pause', this.sys.hidden); e.currentTarget.textContent = this.sys.hidden ? '▶ Back to the game' : '⏏ Send to background'; } }, '⏏ Send to background'));
+        this.bgBtn = h('button', { type: 'button', class: 'btn sm', title: 'Like pressing Home: the game goes to the background (visibilitychange, pagehide, no animation frames) and pauses', onclick: () => this.setHidden(!this.sys.hidden) }, this.sys.hidden ? '▶ Back to the game' : '⏏ Send to background'));
       el.append(sys);
       if (p.vr) el.append(this.vrPanel(sl, row)); else if (p.ar) el.append(this.arPanel(sl, row));
       const note = p.vr ? 'Emulates what a game can observe from a headset: two-eye view, head pose and controllers. It is not a real WebXR session or a real GPU.' : p.ar ? 'The virtual camera replaces the real one. Surface finding uses the floor of the virtual room.' : p.os === 'ios' ? 'No vibration, Bluetooth, USB or fullscreen on iPhone – like Safari. Motion access asks first.' : 'Android Chrome features (vibration, Bluetooth…) are available; the mouse acts as a finger.';
@@ -209,6 +238,7 @@
     syncSliders() { const S = this._sl || {}; if (S.Turn) S.Turn(this.head.yaw); if (S.Nod) S.Nod(this.head.pitch); }
     vrPanel(sl, row) {
       const H = this.head, push = () => this.pushXR(), box = h('div', { class: 'emu-vr' });
+      this.vrEl = h('span', { class: 'emu-vrst' }, ''); this.vrBtn = h('button', { type: 'button', class: 'btn sm', title: 'Start or stop a VR session in the game (3D games only). It starts by itself when the game loads.', onclick: () => this.p.send((this.vrState && this.vrState.active) ? 'vrExit' : 'vrEnter', 'auto') }, '🥽 Enter VR'); box.append(row(h('b', {}, 'Session'), this.vrBtn, this.vrEl)); this.paintVr();
       box.append(row(h('b', {}, 'Head'), ...this.headControls(sl), sl('Left–right', () => H.x, -2, 2, 0.05, (v) => { H.x = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Up–down', () => H.y, -1, 1, 0.05, (v) => { H.y = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Forward', () => H.z, -3, 3, 0.05, (v) => { H.z = v; push(); }, (v) => v.toFixed(2) + ' m'), h('button', { type: 'button', class: 'btn sm', onclick: () => { Object.assign(H, { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 0 }); this.buildPanel(); push(); } }, 'Recenter')));
       for (const side of ['left', 'right']) { const C = this.ctrl[side]; const stick = this.pad(side + ' stick', () => [C.stickX, C.stickY], (x, y) => { C.stickX = +x.toFixed(2); C.stickY = +y.toFixed(2); push(); }, [1, 1]); stick.dataset.spring = '1';
         const btn = (k, l) => h('button', { type: 'button', class: 'btn sm', 'aria-pressed': 'false', title: l + ' (hold)', onpointerdown: (e) => { C[k] = 1; e.currentTarget.classList.add('on'); push(); }, onpointerup: (e) => { C[k] = 0; e.currentTarget.classList.remove('on'); push(); }, onpointerleave: (e) => { if (C[k]) { C[k] = 0; e.currentTarget.classList.remove('on'); push(); } } }, l);

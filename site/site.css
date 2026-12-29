@@ -108,3 +108,50 @@ html.fs-lock,html.fs-lock body{overflow:hidden}
 .play-desc sub,.play-desc sup{font-size:.75em;line-height:0}.play-desc sup.fnref a{text-decoration:none}
 .play-desc dl{margin:.8em 0}.play-desc dt{font-weight:700;margin-top:.6em}.play-desc dd{margin:.1em 0 .1em 1.2em;opacity:.85}
 .play-desc .footnotes{font-size:.88em;opacity:.85}.play-desc .footnotes ol{padding-left:1.3em}.play-desc .fn-back{text-decoration:none}
+
+/* ---------- Add-ons (plugins and themes) ---------- */
+.ad-note{color:var(--mut);font-size:15px;margin:0 0 14px}
+.ad-tools{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:0 0 14px}
+.ad-tools input,.ad-tools select{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:8px 12px;min-height:42px}
+.ad-tagbar{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.ad-tagbar .btn{min-height:34px;padding:2px 12px;border-width:1.5px;border-radius:999px;font-size:14px}
+.ad-tagbar .btn[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.addon{display:flex;flex-direction:column;gap:10px;background:var(--card);border:2px solid var(--ink);border-radius:var(--r);padding:14px;box-shadow:5px 5px 0 var(--ink);min-width:0}
+.addon:hover{transform:translate(-1px,-1px);box-shadow:7px 7px 0 var(--ink)}
+.ad-head{display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit;min-width:0}
+.ad-head h3{margin:0;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.ad-head .meta{font-size:13px;color:var(--mut)}
+.ad-icon{width:52px;height:52px;border-radius:12px;object-fit:cover;flex:none;border:1.5px solid var(--line);background:var(--paper)}
+.ad-icon.big{width:96px;height:96px;border-radius:20px}
+.ad-prev{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);display:block}
+.ad-desc{color:var(--mut);font-size:15px;line-height:1.45;margin:0}
+.ad-tags{display:flex;gap:6px;flex-wrap:wrap}
+.ad-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:auto;flex-wrap:wrap}
+.ad-count{font-size:14px;color:var(--mut);font-weight:650}
+.ad-back{display:inline-block;margin:0 0 14px;font-weight:700}
+.ad-hero{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin:0 0 20px}
+.ad-hero-body{flex:1;min-width:240px;display:flex;flex-direction:column;gap:8px}
+.ad-hero-body h1{margin:0;font-size:clamp(26px,4vw,38px);line-height:1.1}
+.ad-meta{display:flex;gap:6px 16px;flex-wrap:wrap;color:var(--mut);font-size:15px}
+.ad-acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn.big{min-height:48px;padding:10px 22px;font-size:17px}
+.ad-gallery{margin:0 0 22px}
+.ad-shot{width:100%;max-height:480px;object-fit:contain;border-radius:12px;border:2px solid var(--ink);background:var(--card);display:block}
+.ad-thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;padding-bottom:4px}
+.ad-th{border:2px solid var(--line);border-radius:8px;padding:0;background:none;cursor:pointer;flex:none}
+.ad-th[aria-pressed=true]{border-color:var(--cobalt)}
+.ad-th img{display:block;height:64px;width:auto;border-radius:6px}
+.ad-how{background:var(--card);border:2px solid var(--ink);border-radius:var(--r);padding:14px 18px;margin:0 0 22px}
+.ad-howto{color:var(--mut);font-size:14px}
+.addon-body{max-width:46rem;overflow-wrap:anywhere}
+.addon-body h2,.addon-body h3{margin:1.2em 0 .4em}
+.addon-body pre{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
+.addon-body pre code{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+.addon-body .tbl{overflow-x:auto}
+.addon-body table{border-collapse:collapse;font-size:15px}
+.addon-body th,.addon-body td{border:1px solid var(--line);padding:6px 10px;text-align:left}
+.ad-file{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--mut);overflow-wrap:anywhere;margin-top:22px}
+@media (prefers-reduced-motion:reduce){.addon:hover{transform:none}}
+@media (max-width:520px){.ad-grid{grid-template-columns:1fr}.ad-icon.big{width:72px;height:72px}}
+.ad-foot>*{margin-right:12px}.ad-foot .btn{margin-left:auto}
