@@ -15,6 +15,7 @@ The app and the website are both 4.9.26. The website gets a new **Add-ons** page
 - Forms in plugins can now react to changes (`onchange`) and have a `file` field.
 
 ### Fixed
+- **Add-ons page showed no cards in some browsers.** The page used class names starting with `ad-` (`ad-grid`, `ad-head` …), which ad blockers and tracking-protection lists hide. They are renamed to `ao-…`.
 - **Plugins start switched off.** A plugin the Studio has not seen before is now disabled by default; only plugins whose manifest says `"defaultEnabled": true` start on (Markdown Preview, Text Tools, Word Count and Block Extras do; see `plugins/README.md`). Turn the others on in the Plugins panel – your choice is kept. Plugins you added to your plugins folder start off the first time they appear too. If you already used the Studio, the plugins you had switched on are switched off once by this update (turn them on again).
 - **3D editor: the camera jumped when the mouse moved slightly.** A dragged orbit could keep listening after the button was released (a missed pointer-up), so later mouse moves kept turning the camera. Dragging now ends on every kind of release, loss of focus or cancel, ignores moves without a pressed button and limits each step.
 - **Emulator, VR headset:** the panel did nothing unless the game had already entered VR. It now shows the session state, has an *Enter VR / Exit VR* button, and starts a VR session by itself when a 3D game loads.
