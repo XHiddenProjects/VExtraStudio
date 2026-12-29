@@ -80,3 +80,13 @@ node scripts/build-addons.js --out dist-web/addons
 ```
 
 writes the catalogue (`dist-web/addons/index.json`) and prints a warning for anything it had to skip. To see the page, run `node scripts/build-web.js --out dist-web` and open `dist-web/addons/` through any static server (for example `python3 -m http.server -d dist-web`).
+
+## Start switched on or off
+
+New plugins start **switched off**; the person turns them on in the Plugins panel. If yours should start **on** the first time it appears, add `"defaultEnabled": true` to the manifest:
+
+```js
+/** @vx-plugin {"id":"my-plugin","name":"My Plugin","version":"1.0.0","defaultEnabled":true,"description":"..."} */
+```
+
+It only decides the first start. After that the person's choice in the Plugins panel is kept. Use it sparingly – only for small, safe helpers everybody wants.

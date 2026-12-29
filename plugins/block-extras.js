@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"block-extras","name":"Block Extras","version":"1.2.0","description":"Extra logic blocks that Vextra Studio does not already have: Clamp, Wrap, Map Range, Round, Counter, Cooldown, Random Color, Stopwatch, Smooth and Typewriter."} */
+/** @vx-plugin {"id":"block-extras","name":"Block Extras","defaultEnabled":true,"version":"1.2.0","description":"Extra logic blocks that Vextra Studio does not already have: Clamp, Wrap, Map Range, Round, Counter, Cooldown, Random Color, Stopwatch, Smooth and Typewriter."} */
 /** @vx-docs
  * ## Using Block Extras
  * Open a game, switch to **Logic** and look for the **Plugins** category in the block palette.

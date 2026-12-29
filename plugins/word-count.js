@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"word-count","name":"Word Count","version":"1.1.0","description":"Shows words, characters and reading time in the status bar."} */
+/** @vx-plugin {"id":"word-count","name":"Word Count","defaultEnabled":true,"version":"1.1.0","description":"Shows words, characters and reading time in the status bar."} */
 /** @vx-docs
  * ## Using Word Count
  * Nothing to click – the **status bar** (bottom right) shows words, characters and an estimated reading time for the active file.

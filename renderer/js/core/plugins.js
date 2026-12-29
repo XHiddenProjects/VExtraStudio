@@ -293,9 +293,8 @@
       VXHost.plugins.clear();
       const files = await window.native.ext.list('plugins');
       const st = VXHost.host.settings || {}, disabled = new Set(st.disabledPlugins || []), seen = new Set(st.pluginsSeen || []); let moved = false;
-      /* a plugin the Studio has not seen before starts switched off – only these four start on (the person turns the others on in the Plugins panel) */
-      const ON_BY_DEFAULT = ['markdown-preview', 'text-tools', 'word-count', 'block-extras'];
-      for (const f of files) { const m = parseManifest(f.content, f.file); if (!seen.has(m.id)) { seen.add(m.id); moved = true; if (!ON_BY_DEFAULT.includes(m.id)) disabled.add(m.id); } }
+      /* a plugin the Studio has not seen before starts switched off unless its manifest says "defaultEnabled": true (the person turns the others on in the Plugins panel) */
+      for (const f of files) { const m = parseManifest(f.content, f.file); if (!seen.has(m.id)) { seen.add(m.id); moved = true; if (m.defaultEnabled !== true) disabled.add(m.id); } }
       if (moved && VXHost.host.settings) { VXHost.host.settings.disabledPlugins = [...disabled]; VXHost.host.settings.pluginsSeen = [...seen]; try { VXHost.host.saveSettings(); } catch { /* settings not ready */ } }
       for (const f of files) { // user plugins override built-ins that share the same id
         const manifest = parseManifest(f.content, f.file);

@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"text-tools","name":"Text Tools","version":"1.1.0","description":"Handy commands: format JSON, sort lines, change case, insert date."} */
+/** @vx-plugin {"id":"text-tools","name":"Text Tools","defaultEnabled":true,"version":"1.1.0","description":"Handy commands: format JSON, sort lines, change case, insert date."} */
 /** @vx-docs
  * ## Using Text Tools
  * Select some text (or select nothing to affect the whole file) and run a command from the **Command Palette**:
