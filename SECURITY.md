@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.27** (see `VERSION`). This policy was last reviewed for 4.9.27.
+Current version: **4.9.28** (see `VERSION`). This policy was last reviewed for 4.9.28.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,11 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.28 notes
+
+- **Dependency:** three.js is updated to 0.188.0 (development dependency used only to build the vendored copy). The lock file keeps the registry address and integrity hash, so the install checks the download.
+- **Add-ons catalogue:** each entry's `source` is the file's path inside the repository, taken from the build and not from add-on text; the website only builds a GitHub link from it when the repository name is valid.
 
 ## v4.9.27 notes
 

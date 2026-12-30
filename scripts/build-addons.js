@@ -111,7 +111,7 @@ function build(opts) {
     a.previewFiles.forEach((p, i) => { previews.push(put('preview-' + (i + 1) + path.extname(p).toLowerCase(), fs.readFileSync(p))); });
     if (!previews.length && a.kind === 'theme') previews.push(put('preview-1.svg', themePreview(Object.assign({ name: a.name }, a.man))));
     items.push({ kind: a.kind, id: a.id, name: a.name, version: a.version, author: a.author, authorUrl: a.authorUrl, updated: a.updated, license: a.license, homepage: a.homepage, tags: a.tags, requires: a.requires,
-      description: a.description, type: a.kind === 'theme' ? (a.man.type === 'light' ? 'light' : 'dark') : '', icon, previews, file: asset, size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), body: a.body, source: a.kind + 's/' + path.basename(a.file) });
+      description: a.description, type: a.kind === 'theme' ? (a.man.type === 'light' ? 'light' : 'dark') : '', icon, previews, file: asset, size: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), body: a.body, source: path.relative(ROOT, a.file).split(path.sep).join('/') });
   }
   items.sort((x, y) => (x.kind === y.kind ? x.name.localeCompare(y.name) : x.kind === 'plugin' ? -1 : 1));
   const cat = { generated: new Date().toISOString(), repo, tag: 'addons', items };

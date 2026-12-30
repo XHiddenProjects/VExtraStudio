@@ -2,7 +2,15 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.27] — current
+## [4.9.28] — current
+
+### Changed
+- **three.js 0.187.0 → 0.188.0** (Dependabot pull request #8). The lock file now pins 0.188.0 with its checksum. I checked that every three.js file the vendor script copies or bundles (core, OrbitControls, TransformControls, the glTF, Draco, FBX, Collada, STL, PLY, 3MF, OBJ / MTL loaders and exporters) still exists in 0.188.0 and that the core module bundles; the games and the 3D editor were not run against it here, so give a 3D project a quick try.
+
+### Fixed
+- **Add-ons page: "View source" pointed at the wrong place.** After plugins and themes moved into their own folders the link still used the old flat path, so it did not lead to the file that the Download button gives. The catalogue now records each add-on's real path in the repository (`plugins/<name>/<name>.js`), and the build checks that the downloadable file is identical to it.
+
+## [4.9.27]
 
 ### Added
 - **Every plugin and theme has its own folder:** `plugins/<name>/<name>.js` with its `.md` page, icon and pictures next to it (same for `themes/`). The desktop app, browser mode, the website build and the tests all read this layout; files placed directly in `plugins/` or `themes/` still work. In the Studio, importing a plugin or theme, or creating one from the template, creates its folder inside your plugins / themes folder (older loose files keep working and move into a folder the next time they are saved). `plugins/README.md` and `themes/README.md` describe it.
