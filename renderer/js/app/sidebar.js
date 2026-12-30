@@ -193,7 +193,7 @@
       for (const rec of list) {
         const m = rec.manifest; const contribs = Object.entries(rec.contrib || {}).filter(([, v]) => v.length).map(([k, v]) => `${v.length} ${k}`);
         c.append(h('div', { class: 'card' },
-          h('h4', {}, h('span', {}, m.name, ' ', h('small', { style: 'color:var(--muted);font-weight:400' }, 'v' + m.version)), VX.ui.sw(rec.enabled, (on) => { VXHost.plugins_.setEnabled(m.id, on); SB.refresh(); })),
+          h('h4', {}, h('span', {}, m.name, ' ', h('small', { style: 'color:var(--muted);font-weight:400' }, 'v' + m.version)), m.canToggle === false ? h('span', { class: 'tag acc', title: 'This plugin is always on and cannot be switched off' }, '🔒 always on') : VX.ui.sw(rec.enabled, (on) => { VXHost.plugins_.setEnabled(m.id, on); SB.refresh(); })),
           h('p', {}, m.description || 'No description'),
           rec.error ? h('p', { style: 'color:var(--danger)' }, '⚠ ' + rec.error) : null,
           h('div', { class: 'row' }, h('span', { class: 'tag' + (rec.source === 'builtin' ? '' : ' acc') }, rec.source === 'builtin' ? 'built-in' : 'yours'), ...contribs.map((x) => h('span', { class: 'tag' }, x))),

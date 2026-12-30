@@ -7,6 +7,8 @@
    Every path in the app is relative, so the site works under https://user.github.io/repo/ as well as on a custom domain.
    Usage: node scripts/build-web.js [--out dist-web] */
 const fs = require('fs'), path = require('path'), cp = require('child_process');
+/** every plugin / theme lives in its own folder (plugins/<id>/<id>.js); files directly in the folder still work */
+function addonFiles(d, want) { const out = []; if (!require('fs').existsSync(d)) return out; const fs = require('fs'), path = require('path'); for (const e of fs.readdirSync(d, { withFileTypes: true })) { const rels = e.isDirectory() ? fs.readdirSync(path.join(d, e.name)).map((f) => path.join(e.name, f)) : [e.name]; for (const rel of rels) { const f = path.basename(rel); if (f.endsWith(want) && !f.startsWith('.') && fs.statSync(path.join(d, rel)).isFile()) out.push({ file: f, content: fs.readFileSync(path.join(d, rel), 'utf8') }); } } return out.sort((a, b) => (a.file < b.file ? -1 : 1)); }
 const root = path.join(__dirname, '..'), src = path.join(root, 'renderer');
 const oi = process.argv.indexOf('--out'), out = path.resolve(root, oi > 0 ? process.argv[oi + 1] : 'dist-web');
 if (out === root || out === src || !out.startsWith(root)) { console.error('--out must be a folder inside the project (not the project itself)'); process.exit(1); }
@@ -23,7 +25,7 @@ fs.copyFileSync(path.join(src, 'icon-192.png'), path.join(out, 'icon.png'));
 if (withStudio) {
 for (const kind of ['plugins', 'themes']) {
   const d = path.join(root, kind); fs.mkdirSync(path.join(app, '__ext'), { recursive: true });
-  const list = fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith(kind === 'plugins' ? '.js' : '.json') && !f.startsWith('.')).map((f) => ({ file: f, content: fs.readFileSync(path.join(d, f), 'utf8') })) : [];
+  const list = addonFiles(d, kind === 'plugins' ? '.js' : '.json');
   fs.writeFileSync(path.join(app, '__ext', kind), JSON.stringify(list));
 }
 

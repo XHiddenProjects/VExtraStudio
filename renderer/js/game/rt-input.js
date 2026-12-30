@@ -32,7 +32,7 @@
       const code = String(e.code || '').toLowerCase(); if (!I.keys.has(k)) { I.pressed.add(k); if (code) I.pressed.add(code); I.emit('keydown', { key: k, code, repeat: false }); } else I.emit('keydown', { key: k, code, repeat: true });
       I.keys.add(k); if (code) I.keys.add(code);
     });
-    I.listen(window, 'keyup', (e) => { const k = keyName(e), code = String(e.code || '').toLowerCase(); I.keys.delete(k); I.keys.delete(code); I.released.add(k); I.released.add(code); I.emit('keyup', { key: k, code }); });
+    I.listen(window, 'keyup', (e) => { const k = keyName(e), code = String(e.code || '').toLowerCase(); if (!I.keys.has(k) && !I.keys.has(code)) return; /* a release of a key this game never saw pressed (the key that started the game, or one held while it loaded) is not an input */ I.keys.delete(k); I.keys.delete(code); I.released.add(k); I.released.add(code); I.emit('keyup', { key: k, code }); });
     I.listen(window, 'blur', () => { I.keys.clear(); });
     I.listen(c, 'mousemove', (e) => {
       if (I.locked) { const sk = (g.prefs && g.prefs.sens) || 1; I.emit('lockedmove', { dx: e.movementX * sk, dy: e.movementY * sk }); }
@@ -40,7 +40,7 @@
     });
     I.listen(c, 'mouseleave', () => { I.mouse.inside = false; });
     I.listen(c, 'mousedown', (e) => { I.updatePointer(e.clientX, e.clientY); I.mouse.down = true; I.mouse.buttons.add(e.button); I.audioUnlock(); I.emit('mousedown', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: e.button }); });
-    I.listen(window, 'mouseup', (e) => { I.mouse.down = false; I.mouse.buttons.delete(e.button); I.emit('mouseup', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: e.button }); if (c.contains(e.target)) I.emit('click', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: e.button }); });
+    I.listen(window, 'mouseup', (e) => { if (!I.mouse.buttons.has(e.button)) return; /* stray release from before the game started */ I.mouse.down = false; I.mouse.buttons.delete(e.button); I.emit('mouseup', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: e.button }); if (c.contains(e.target)) I.emit('click', { x: I.mouse.x, y: I.mouse.y, sx: I.mouse.sx, sy: I.mouse.sy, button: e.button }); });
     I.listen(c, 'contextmenu', (e) => e.preventDefault());
     I.listen(c, 'wheel', (e) => { e.preventDefault(); I.wheel += e.deltaY; I.emit('wheel', { delta: e.deltaY }); }, { passive: false });
     I.audioUnlock = () => g.audio.ensure();
@@ -176,7 +176,7 @@
   VXRT.destroyInput = function (g) { const I = g.input; if (I) { I._clean.forEach((f) => f()); try { document.exitPointerLock(); } catch { /* ignore */ } } };
   VXRT.input_beginFrame = function (g) {
     const I = g.input; const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-    if (gp) { I.lastPad.buttons = I.pad.buttons.slice(); I.pad.connected = true; I.pad.buttons = gp.buttons.map((b) => b.value); I.pad.axes = [...gp.axes]; gp.buttons.forEach((b, i) => { if (b.pressed && !(I.lastPad.buttons[i] > 0.5)) I.emit('padbutton', { button: i, down: true }); if (!b.pressed && I.lastPad.buttons[i] > 0.5) I.emit('padbutton', { button: i, down: false }); }); }
+    if (gp) { if (!I._padSeen) { I._padSeen = true; I.pad.buttons = gp.buttons.map((b) => b.value); } /* buttons already held when the game starts are not new presses */ I.lastPad.buttons = I.pad.buttons.slice(); I.pad.connected = true; I.pad.buttons = gp.buttons.map((b) => b.value); I.pad.axes = [...gp.axes]; gp.buttons.forEach((b, i) => { if (b.pressed && !(I.lastPad.buttons[i] > 0.5)) I.emit('padbutton', { button: i, down: true }); if (!b.pressed && I.lastPad.buttons[i] > 0.5) I.emit('padbutton', { button: i, down: false }); }); }
   };
   VXRT.input_endFrame = function (g) { const I = g.input; I.pressed.clear(); I.released.clear(); I.wheel = 0; };
 })();

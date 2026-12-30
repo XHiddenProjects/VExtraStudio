@@ -11,7 +11,7 @@ const { chromium } = require(process.env.PW || '/opt/npm-tools/node_modules/play
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const ROOT = path.resolve(__dirname, '../..'), OUT = path.join(ROOT, 'renderer/docs/clips'), TMP = '/tmp/clips-raw-ed', URL = process.env.VX_URL || 'http://localhost:8801/';
 const VW = 1180, VH = 664, OUTW = +process.env.CLIP_W || 720;
-const PLUGIN_CODE = fs.readFileSync(path.join(ROOT, 'plugins/block-extras.js'), 'utf8');
+const PLUGIN_CODE = fs.readFileSync(path.join(ROOT, 'plugins/block-extras/block-extras.js'), 'utf8');
 fs.mkdirSync(OUT, { recursive: true }); fs.mkdirSync(TMP, { recursive: true });
 
 const OVERLAY = () => {

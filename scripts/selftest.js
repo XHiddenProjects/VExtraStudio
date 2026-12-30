@@ -9,7 +9,8 @@ console.log('Syntax');
 for (const f of walk(ROOT).filter((x) => x.endsWith('.js'))) { const r = cp.spawnSync(process.execPath, ['--check', f]); ok(r.status === 0, path.relative(ROOT, f) + (r.status ? '\n' + r.stderr : '')); }
 console.log('Data files');
 for (const f of walk(path.join(ROOT, 'themes')).filter((x) => x.endsWith('.json'))) { try { JSON.parse(fs.readFileSync(f, 'utf8')); ok(true, path.relative(ROOT, f)); } catch (e) { ok(false, f + ' ' + e.message); } }
-for (const f of fs.readdirSync(path.join(ROOT, 'plugins')).filter((x) => x.endsWith('.js'))) { const s = fs.readFileSync(path.join(ROOT, 'plugins', f), 'utf8'); ok(/@vx-plugin\s*\{/.test(s) && /@vx-docs/.test(s), 'plugins/' + f + ' has manifest + docs'); }
+for (const f of walk(path.join(ROOT, 'plugins')).filter((x) => x.endsWith('.js'))) { const s = fs.readFileSync(f, 'utf8'); ok(/@vx-plugin\s*\{/.test(s) && /@vx-docs/.test(s), path.relative(ROOT, f) + ' has manifest + docs'); }
+for (const k of ['plugins', 'themes']) for (const e of fs.readdirSync(path.join(ROOT, k), { withFileTypes: true }).filter((x) => x.isDirectory())) ok(fs.readdirSync(path.join(ROOT, k, e.name)).some((n) => n.startsWith(e.name + '.') && /\.(js|json)$/.test(n)), k + '/' + e.name + '/ holds ' + e.name + (k === 'plugins' ? '.js' : '.json'));
 const html = fs.readFileSync(path.join(ROOT, 'renderer', 'index.html'), 'utf8');
 for (const m of html.matchAll(/(?:src|href)="((?:js|css)\/[^"]+)"/g)) ok(fs.existsSync(path.join(ROOT, 'renderer', m[1])), 'index.html → ' + m[1]);
 
@@ -39,7 +40,7 @@ const call = (method, p, body, token) => new Promise((res) => { const d = body ?
       ok(/loadExternal/.test(st) && /u\.origin === location\.origin/.test(st) && /new URL\(BASE, location\.href\)/.test(st) && /protocol !== 'https:'/.test(st), 'website: play?src= is https-only and never the website\'s own pages');
       ok(/play\/\?src=/.test(st) && /openlink/.test(st), 'website: Explore opens GitHub pages on the play page and has an Open a published link box'); }
     { const R3 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/T\.lastGame = /.test(R3('renderer/js/app/tabs.js')) && /VX\.tabs\.lastGame\(\)/.test(R3('renderer/js/cloud/cloud-ui.js')), 'GitHub Pages publish uses the last game tab (works from the Integrations tab)'); }
-    { const R2 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/node\(md, opts\)/.test(R2('renderer/js/docs/markdown.js')) && !/innerHTML\s*=\s*VX\.markdown/.test(R2('plugins/vextra-ai.js') + R2('renderer/js/game/editor/bundle-library.js')), 'markdown shown from other people / the AI is built as sanitized DOM nodes (no innerHTML)'); }
+    { const R2 = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'); ok(/node\(md, opts\)/.test(R2('renderer/js/docs/markdown.js')) && !/innerHTML\s*=\s*VX\.markdown/.test(R2('plugins/vextra-ai/vextra-ai.js') + R2('renderer/js/game/editor/bundle-library.js')), 'markdown shown from other people / the AI is built as sanitized DOM nodes (no innerHTML)'); }
     ok(!/<script/i.test(ctx.VX.markdown.render('==<script>x</script>== [^q] ^<img src=x onerror=1>^')), 'markdown extras stay escaped'); }
   { const code = fs.readFileSync(path.join(__dirname, '..', 'site/site.js'), 'utf8'); const esc2 = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const smd = new Function('esc', code.slice(code.indexOf('var EMOJI'), code.indexOf('W.markdown = md;')) + ';return md;')(esc2);
@@ -69,7 +70,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   ok(/\['size', 'Set view width \/ height'\]/.test(src), 'Camera block can set view width / height');
 }
 { /* AI add-on: play-testing, attachments, loop guard */
-  const ai = fs.readFileSync(path.join(ROOT, 'plugins', 'vextra-ai.js'), 'utf8'), pt = fs.readFileSync(path.join(ROOT, 'renderer/js/game/editor/playtest.js'), 'utf8'), pl = fs.readFileSync(path.join(ROOT, 'renderer/js/core/plugins.js'), 'utf8');
+  const ai = fs.readFileSync(path.join(ROOT, 'plugins', 'vextra-ai', 'vextra-ai.js'), 'utf8'), pt = fs.readFileSync(path.join(ROOT, 'renderer/js/game/editor/playtest.js'), 'utf8'), pl = fs.readFileSync(path.join(ROOT, 'renderer/js/core/plugins.js'), 'utf8');
   ok(/setAttribute\('sandbox', 'allow-scripts allow-pointer-lock/.test(pt) && !/setAttribute\('sandbox'[^)]*same-origin/.test(pt), 'playtest frame is sandboxed without allow-same-origin');
   ok(/d\.token !== chan\.token/.test(pt) && /e\.source !== frame\.contentWindow/.test(pt), 'playtest messages are token- and source-checked');
   ok(/playtest: \(script/.test(pl) && /screenshotPage/.test(pl), 'vx.game.playtest / screenshotPage exist');
@@ -89,12 +90,12 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   const R = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   ok(!fs.existsSync(path.join(__dirname, '..', 'examples')), 'no examples/ game folder in the repo (Night Shift lives in the editor Examples)');
   const vh = R('renderer/js/game/editor/examples/examples-vhs.js'); ok(/Night Shift/.test(vh), 'Night Shift is still an in-editor example');
-  ok(/@vx-plugin/.test(R('plugins/backup.js')), 'backup plugin uses @vx-plugin');
+  ok(/@vx-plugin/.test(R('plugins/backup/backup.js')), 'backup plugin uses @vx-plugin');
   ok(/vhs/.test(R('renderer/js/game/rt-fx.js')), 'VHS shader effect registered');
   ok(/fileAssociations/.test(R('src-tauri/tauri.conf.json')), 'file associations configured');
   ok(R('server/host.js') === R('src-tauri/resources/server/host.js') && R('server/server.js') === R('src-tauri/resources/server/server.js'), 'bundled server copies match');
   ok(/pauseMenu/.test(R('renderer/js/game/rt-menu.js')) && /rt-menu/.test(R('renderer/js/game/editor/export.js')), 'pause menu runtime is exported with games');
-  ok(/icon: 'save'/.test(R('plugins/backup.js')), 'backup add-on uses the save-disk icon');
+  ok(/icon: 'save'/.test(R('plugins/backup/backup.js')), 'backup add-on uses the save-disk icon');
   ok(/vxscript/.test(R('renderer/index.html')) && /pack\.js/.test(R('renderer/index.html')), 'vxscript and pack scripts loaded');
   ok(/vxscript/.test(R('renderer/js/editor/vxscript-mode.js')) && /vxscript-mode/.test(R('renderer/index.html')) && /vxs: 'vxscript'/.test(R('renderer/js/editor/code-editor.js')), 'VXScript editor mode (highlight + autocomplete) wired');
   ok(/applyVxs/.test(R('renderer/js/game/editor/editor.js')) && !/vxsUI/.test(R('renderer/js/game/editor/editor.js')), 'side VXScript pane is editable and the popup is gone');
@@ -106,7 +107,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   ok(/phpRecommended/.test(R('renderer/js/web/phpconfig.js')) && /terminal/.test(R('renderer/js/web/terminal.js')) && /dbdrivers/.test(R('renderer/index.html')), 'PHP settings, terminal and database drivers present');
   ok(/gameSettings/.test(R('renderer/js/game/blocks-flow.js')), 'Game settings block present');
   ok(/decompile/.test(R('renderer/js/game/vxscript.js')) && /applyVxs/.test(R('renderer/js/game/editor/editor.js')), 'VXScript side editor present');
-  ok(/isLocked/.test(R('plugins/vextra-ai.js')), 'AI cool-down enforced from the saved lock');
+  ok(/isLocked/.test(R('plugins/vextra-ai/vextra-ai.js')), 'AI cool-down enforced from the saved lock');
   ok(/pickedTop/.test(R('renderer/js/app/sidebar.js')), 'Explorer multi-select present');
   ok(/term_shells/.test(R('src-tauri/src/lib.rs')) && /terminalShell/.test(R('renderer/js/web/terminal.js')), 'terminal shell picker present');
   ok(/VEXTRA_PARENT_PID/.test(R('server/server.js')) && /kill_stale_servers/.test(R('src-tauri/src/lib.rs')) && /taskkill/.test(R('src-tauri/windows/nsis-hooks.nsh')) && /nsis-hooks/.test(R('src-tauri/tauri.conf.json')), 'server exits with the app; installer and updater stop it');
@@ -365,7 +366,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
         ok(/src="site\.js"/.test(sd('home.html')) && /<title>Vextra Studio – build it/.test(sd('home.html')), 'website: pages/home.html is the home page and loads site.js from its own folder');
         ok(['explore', 'account'].every((d) => /src="\.\.\/site\.js"/.test(sd(d + '.html')) && /href="\.\.\/site\.css"/.test(sd(d + '.html'))), 'website: the Explore and Account pages load ../site.js and ../site.css');
         ok(/<title>Explore/.test(sd('explore.html')) && /<title>Account/.test(sd('account.html')), 'website: the three page sources are three different pages'); }
-      ok(/case 'ask_user'/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8')) && /ask_user/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai.js'), 'utf8').split('RULES: ALWAYS call list_blocks')[0]), 'AI: can ask the user a question with choices and a custom answer');
+      ok(/case 'ask_user'/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai/vextra-ai.js'), 'utf8')) && /ask_user/.test(fs.readFileSync(path.join(ROOT, 'plugins/vextra-ai/vextra-ai.js'), 'utf8').split('RULES: ALWAYS call list_blocks')[0]), 'AI: can ask the user a question with choices and a custom answer');
       ok(/onControl\(e\)/.test(fs.readFileSync(path.join(ROOT, 'renderer/js/game/rt-input.js'), 'utf8')), 'game input: a finger on a button is left alone so alert / store buttons work on phones');
       /* unpublish: the game folder is deleted from the user's repository in one commit; both token kinds work */
       {
@@ -428,7 +429,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
           const r2 = R.spawnSync(process.execPath, [path.join(ROOT, 'scripts/ci-retry.js'), '--tries', '2', '--wait', '0', '--', process.execPath, '-e', 'process.exit(7)'], { encoding: 'utf8' }), r3 = R.spawnSync(process.execPath, [path.join(ROOT, 'scripts/ci-retry.js'), '--tries', '2'], { encoding: 'utf8' });
           ok(r1.status === 0 && /Worked on try 3/.test(r1.stdout), 'ci-retry: a command that fails twice and then works is run again until it works'); ok(r2.status === 7 && /Failed after 2 tries/.test(r2.stdout), 'ci-retry: gives up after the allowed tries and keeps the exit code'); ok(r3.status === 2, 'ci-retry: no command is a usage error'); }
         { const ci = fs.readFileSync(path.join(ROOT, 'scripts/ci-retry.js'), 'utf8'), ib2 = fs.readFileSync(path.join(ROOT, '.github/workflows/ios-build.yml'), 'utf8'), dc = fs.readFileSync(path.join(ROOT, 'renderer/css/docs.css'), 'utf8');
-          { const pe = fs.readFileSync(path.join(ROOT, 'plugins/particle-editor.js'), 'utf8'); ok(/registerObjectType\(\{\s*type: 'particles2d'/.test(pe) && /type: 'particles3d'/.test(pe) && /vextraParticles/.test(pe) && !/innerHTML|eval\(|new Function/.test(pe.replace(/\/\*[\s\S]*?\*\//g, '')), 'particle-editor: 2D + 3D objects, validated JSON paste, no innerHTML/eval'); ok(/colorStops/.test(pe) && /areaShape/.test(pe) && /pe-gal/.test(pe) && /function step\(d\)/.test(pe) && /pe-reset/.test(pe), 'particle-editor: colour ramp, emitter shapes, preset gallery, undo/redo, per-setting reset'); }
+          { const pe = fs.readFileSync(path.join(ROOT, 'plugins/particle-editor/particle-editor.js'), 'utf8'); ok(/registerObjectType\(\{\s*type: 'particles2d'/.test(pe) && /type: 'particles3d'/.test(pe) && /vextraParticles/.test(pe) && !/innerHTML|eval\(|new Function/.test(pe.replace(/\/\*[\s\S]*?\*\//g, '')), 'particle-editor: 2D + 3D objects, validated JSON paste, no innerHTML/eval'); ok(/colorStops/.test(pe) && /areaShape/.test(pe) && /pe-gal/.test(pe) && /function step\(d\)/.test(pe) && /pe-reset/.test(pe), 'particle-editor: colour ramp, emitter shapes, preset gallery, undo/redo, per-setting reset'); }
           ok(/pick one Xcode that can build for iPhone/.test(ib2) && /xcode-select -s/.test(ib2) && /DEVELOPER_DIR=\$pick" >> "\$GITHUB_ENV/.test(ib2) && /libclang_rt\.ios\.a/.test(ib2) && ib2.indexOf('pick one Xcode') < ib2.indexOf('dtolnay/rust-toolchain'), 'ios-build: one Xcode with iPhone SDK + clang_rt.ios is chosen before anything is built');
           ok(!/replace\(\/"\/g/.test(ci) && /\(\\\\\*\)"/.test(ci) && /\$1\$1/.test(ci), 'ci-retry: quoting escapes the backslashes before a quote (CodeQL #42), not only the quote');
           ok(/cargo build --release --target aarch64-apple-ios --lib/.test(ib2) && /GITHUB_STEP_SUMMARY/.test(ib2) && /actions\/upload-artifact@v4/.test(ib2) && /if: failure\(\)/.test(ib2) && /tee ios-build\.log/.test(ib2), 'ci: a failed iOS build shows the real Rust error, writes it to the run summary and keeps the logs');
@@ -564,7 +565,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   /* ---- AI singer (managed SoulX-Singer) and the shortcut keyboard ---- */
   {
     const R = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-    const br = R('tools/singing-bridge/bridge.py'), brRes = R('src-tauri/resources/singer/bridge.py'), rs = R('src-tauri/src/singer.rs'), lib = R('src-tauri/src/lib.rs'), conf = R('src-tauri/tauri.conf.json'), nsh = R('src-tauri/windows/nsis-hooks.nsh'), wxs = R('src-tauri/windows/fragments/data-removal.wxs'), kb = R('plugins/touch-keyboard.js'), nat = R('renderer/js/core/native.js');
+    const br = R('tools/singing-bridge/bridge.py'), brRes = R('src-tauri/resources/singer/bridge.py'), rs = R('src-tauri/src/singer.rs'), lib = R('src-tauri/src/lib.rs'), conf = R('src-tauri/tauri.conf.json'), nsh = R('src-tauri/windows/nsis-hooks.nsh'), wxs = R('src-tauri/windows/fragments/data-removal.wxs'), kb = R('plugins/touch-keyboard/touch-keyboard.js'), nat = R('renderer/js/core/native.js');
     ok(br === brRes, 'AI singer: the bridge in tools/ and the one bundled with the app are identical');
     ok(/127\.0\.0\.1/.test(br) && /MAX_BODY/.test(br) && /--demo/.test(br) && /cli\.inference/.test(br), 'AI singer: the bridge listens on localhost, limits the request size and has a demo mode');
     ok(/steps_dir/.test(rs) && /fn remove/.test(rs) && /fn filter_requirements/.test(rs) && /cu121/.test(rs) && /SoulX-Singer-Preprocess/.test(rs), 'AI singer: the installer is resumable, picks the GPU build, downloads both models and can remove everything');
@@ -583,7 +584,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
   }
   /* ---- fixes in this release ---- */
   {
-    const vxs = fs.readFileSync(path.join(ROOT, 'renderer/js/game/vxscript.js'), 'utf8'), util = fs.readFileSync(path.join(ROOT, 'renderer/js/core/util.js'), 'utf8'), play = fs.readFileSync(path.join(ROOT, 'renderer/js/game/editor/play.js'), 'utf8'), shield = fs.readFileSync(path.join(ROOT, 'plugins/vextra-shield.js'), 'utf8');
+    const vxs = fs.readFileSync(path.join(ROOT, 'renderer/js/game/vxscript.js'), 'utf8'), util = fs.readFileSync(path.join(ROOT, 'renderer/js/core/util.js'), 'utf8'), play = fs.readFileSync(path.join(ROOT, 'renderer/js/game/editor/play.js'), 'utf8'), shield = fs.readFileSync(path.join(ROOT, 'plugins/vextra-shield/vextra-shield.js'), 'utf8');
     ok(/inside\\s\*:\?/.test(vxs) && /writeGraph/.test(vxs), 'VXScript: bundles are written with an inside: section and read back');
     ok(/Element, DocumentFragment/.test(util) && /k === null \|\| k === undefined/.test(util), 'UI: append() can no longer print the text "null" or "[object …]"');
     ok(/beta/.test(play) && /shake = \(\)/.test(play), 'Play bar: tilt has two axes and shake jolts the frame');
@@ -592,7 +593,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
       ok(/clipboard-write/.test(play) && /frame\.focus\(\)/.test(play), 'Play preview: the game frame may use the clipboard and gets the keyboard back when the pointer is over it');
       ok(!/block\('expression'[^)]*\)\s*,\s*'(out|dx)',\s*'a'\)/.test(['1-triggers', '2-logic', '3-props', '4-gui-flow', '5-sense'].map((x) => rd('tools/block-demos/recipes-' + x + '.js')).join('\n')), 'Block demos: Expression is fed through "eval" (a–f only store values)');
       const ed = rd('tools/block-demos/editor-build.js'); ok(/label still shows/.test(ed) && /clip-sub\.top/.test(ed), 'Block demos: clips are verified after recording and the caption moves off the game');
-      const ai = rd('plugins/vextra-ai.js'); ok(/function switchProvider/.test(ai) && /opencode:/.test(ai) && /keyBy/.test(ai), 'AI: provider + model switcher with a key remembered per provider, OpenCode preset');
+      const ai = rd('plugins/vextra-ai/vextra-ai.js'); ok(/function switchProvider/.test(ai) && /opencode:/.test(ai) && /keyBy/.test(ai), 'AI: provider + model switcher with a key remembered per provider, OpenCode preset');
       ok(!/&amp;\/g,\s*'&'\)\.replace\(\/&lt;/.test(ai), 'AI: HTML entities are decoded once (no double unescape)');
       const site = rd('site/site.js'); ok(/detectOS/.test(site) && /syncFromApp/.test(site), 'Website: device-detecting download and app sync exist');
       ok(!fs.existsSync(path.join(ROOT, 'site/pages/login.html')) && /--with-studio/.test(rd('scripts/build-web.js')), 'Website build: the Studio is not part of the site unless asked for');
@@ -627,7 +628,7 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     ok(/Sign in with the account from the app/.test(R('site/site.js')), 'website asks before signing in from the app');
     ok(/singerAutoStart/.test(R('renderer/js/app/main.js')) && /singerAutoStart/.test(R('renderer/js/app/pages.js')), 'AI singer starts with the app (setting)');
     ok(/\.lg-body\.m-split \.ge-side \{[^}]*position: absolute/.test(R('renderer/css/game.css')), 'Settings panel floats over the graph in split mode');
-    ok(/lifetimeUsage/.test(R('plugins/vextra-ai.js')) && /accentCustom/.test(R('plugins/vextra-ai.js')), 'AI keeps lifetime token totals and has an accent colour');
+    ok(/lifetimeUsage/.test(R('plugins/vextra-ai/vextra-ai.js')) && /accentCustom/.test(R('plugins/vextra-ai/vextra-ai.js')), 'AI keeps lifetime token totals and has an accent colour');
     ok(/allow-pointer-lock/.test(R('renderer/js/game/editor/playtest.js')), 'AI test frame may lock the pointer');
     ok(/addPreset/.test(R('renderer/js/game/editor/graph-editor.js')) && /detachCurrent/.test(R('renderer/js/game/editor/editor.js')) && !/presetMenu/.test(R('renderer/js/game/editor/editor.js')), 'preset bundles live in the Behavior Bundles palette; Detach is wired into the editor');
     ok(/bundle-library\.js/.test(R('renderer/index.html')) && /More bundles/.test(R('renderer/js/game/editor/bundle-library.js')) && /drawBundleGroup/.test(R('renderer/js/game/editor/graph-editor.js')), 'palette Bundles group has New Bundle + More bundles; the library has Popular / Recent / My Bundles');
@@ -637,18 +638,22 @@ for (const f of ['renderer/vendor/sqljs/sql-wasm.js', 'renderer/vendor/sqljs/sql
     /* 4.9.16 */
     ok(/native\.openExternal/.test(R('renderer/js/cloud/cloud-ui.js')), 'Open website uses the system browser (window.open does nothing in the desktop app)');
     ok(/loadAvatar/.test(R('site/site.js')) && /_fixed/.test(R('site/site.js')), 'website loads pictures through fetch and follows the app\u2019s server for sign-in');
-    ok(/--vxai-c/.test(R('plugins/vextra-ai.js')) && /liveColors/.test(R('plugins/vextra-ai.js')), 'AI accent colour also colours the "AI is using your device" tint');
+    ok(/--vxai-c/.test(R('plugins/vextra-ai/vextra-ai.js')) && /liveColors/.test(R('plugins/vextra-ai/vextra-ai.js')), 'AI accent colour also colours the "AI is using your device" tint');
     /* 4.9.26 */
     { const BA = require('./build-addons.js'), tmp = path.join(os.tmpdir(), 'vx-addons-' + process.pid); const r = BA.build({ out: tmp, quiet: true }); const it = r.catalog.items;
       ok(it.filter((x) => x.kind === 'plugin').length >= 10 && it.filter((x) => x.kind === 'theme').length >= 5 && it.every((x) => /^[a-z0-9][a-z0-9-]{1,40}$/.test(x.id) && /^\d+\.\d+/.test(x.version) && x.file && x.sha256), 'add-ons catalogue lists every plugin and theme with a valid id, version and checksum');
       ok(it.every((x) => !/null|undefined/.test(JSON.stringify([x.name, x.author, x.description, x.updated]))), 'add-ons catalogue has no null / undefined text');
       ok(BA.parseFrontMatter('---\nname: A\nversion: 1.0.0\n---\nbody').meta.name === 'A', 'add-on markdown front matter is read'); fs.rmSync(tmp, { recursive: true, force: true }); }
-    ok(/\.filter\(/.test(R('src-tauri/build.rs')) && /README/.test(R('plugins/README.md')) && /README/.test(R('themes/README.md')), 'plugins/ and themes/ have developer READMEs and the loaders ignore non-plugin files');
+    ok(/ends_with\(want\)/.test(R('src-tauri/build.rs')) && /README/.test(R('plugins/README.md')) && /README/.test(R('themes/README.md')), 'plugins/ and themes/ have developer READMEs and the loaders ignore non-plugin files');
     ok(/W\.addons/.test(R('site/site.js')) && /addons\.html/.test(R('scripts/build-web.js')) && /addons/.test(R('site/pages/home.html')), 'website has the Add-ons page, linked from the home page');
     ok(/_flyMove/.test(R('renderer/js/game/editor/viewport3d.js')) && /_drag\(/.test(R('renderer/js/game/editor/viewport3d.js')) && /Move \(1\)/.test(R('renderer/js/game/editor/editor.js')), '3D editor: WASD flying, touch stick, pointer-safe dragging, tools on 1 / 2 / 3');
     ok(/applyNet/.test(R('renderer/js/game/editor/emulator.js')) && /setHidden/.test(R('renderer/js/game/editor/emulator.js')) && /type === 'vrEnter'/.test(R('renderer/js/game/rt-input.js')), 'emulator: network really blocks / slows requests, background overlay, VR session button');
-    ok(/defaultEnabled !== true/.test(R('renderer/js/core/plugins.js')) && ['markdown-preview', 'text-tools', 'word-count', 'block-extras'].every((n) => /"defaultEnabled":true/.test(R('plugins/' + n + '.js'))) && /pluginsSeen/.test(R('renderer/js/app/state.js')), 'new plugins start disabled except Markdown Preview, Text Tools, Word Count and Block Extras');
-    ok(/makeIco/.test(R('plugins/store-export.js')) && /after-pack/.test(R('plugins/store-export.js')) && /derive\./.test(R('plugins/store-export.js')) && /type === 'file'/.test(R('renderer/js/core/ui.js')), 'store export: names follow the app name, custom icon becomes the .exe icon');
+    ok(/defaultEnabled !== true/.test(R('renderer/js/core/plugins.js')) && ['markdown-preview', 'text-tools', 'word-count', 'block-extras'].every((n) => /"defaultEnabled":true/.test(R('plugins/' + n + '/' + n + '.js'))) && /pluginsSeen/.test(R('renderer/js/app/state.js')), 'new plugins start disabled except Markdown Preview, Text Tools, Word Count and Block Extras');
+    ok(/canToggle !== false/.test(R('renderer/js/core/plugins.js')) && /"canToggle":false/.test(R('plugins/vextra-shield/vextra-shield.js')) && /'fly'/.test(R('renderer/js/game/blocks-properties.js').replace(/id: 'fly'/, "'fly'")) && /id: 'sneak'/.test(R('renderer/js/game/blocks-properties.js')) && /id: 'fly3d'/.test(R('renderer/js/game/editor/presets.js')) && /id: 'jumpsneak3d'/.test(R('renderer/js/game/editor/presets.js')), 'locked plugins (canToggle), Fly and Sneak blocks, Flying and Jump & Sneak bundles');
+    ok(/stray release/.test(R('renderer/js/game/rt-input.js')) && /_padSeen/.test(R('renderer/js/game/rt-input.js')), 'game input ignores releases and held buttons from before the game started');
+    ok(/sparkles:/.test(R('renderer/js/core/util.js')) && /icon: 'sparkles'/.test(R('plugins/particle-editor/particle-editor.js')), 'particle editor has its own side icon');
+    ok(/fn ext_folder/.test(R('src-tauri/src/lib.rs')), 'imported plugins and themes get their own folder');
+    ok(/makeIco/.test(R('plugins/store-export/store-export.js')) && /after-pack/.test(R('plugins/store-export/store-export.js')) && /derive\./.test(R('plugins/store-export/store-export.js')) && /type === 'file'/.test(R('renderer/js/core/ui.js')), 'store export: names follow the app name, custom icon becomes the .exe icon');
   }
   srv.kill(); await new Promise((r) => setTimeout(r, 400)); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* temp dir */ }
   console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

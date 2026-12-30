@@ -17,7 +17,7 @@
   };
 
   const VXHost = {
-    version: '4.9.26',
+    version: '4.9.27',
     host: {},                 // filled in by app.js
     commands: new Map(),      // id -> {id,title,run,plugin}
     statusItems: new Map(),   // id -> {id,text,align,onClick,plugin}
@@ -265,6 +265,7 @@
     let man = {};
     if (m) { try { man = JSON.parse(m[1]); } catch { /* fall through */ } }
     man.id = man.id || file.replace(/\.js$/, '');
+    man.canToggle = man.canToggle !== false; /* "canToggle": false = always on, the person cannot switch it off */
     man.name = man.name || man.id; man.version = man.version || '0.0.1'; man.description = man.description || '';
     const d = code.match(/\/\*\*?\s*@(?:vx|forge|vextra)-docs\s*([\s\S]*?)\*\//);
     man.docs = d ? d[1].replace(/^[ \t]*\* ?/gm, '').trim() : '';
@@ -294,7 +295,7 @@
       const files = await window.native.ext.list('plugins');
       const st = VXHost.host.settings || {}, disabled = new Set(st.disabledPlugins || []), seen = new Set(st.pluginsSeen || []); let moved = false;
       /* a plugin the Studio has not seen before starts switched off unless its manifest says "defaultEnabled": true (the person turns the others on in the Plugins panel) */
-      for (const f of files) { const m = parseManifest(f.content, f.file); if (!seen.has(m.id)) { seen.add(m.id); moved = true; if (m.defaultEnabled !== true) disabled.add(m.id); } }
+      for (const f of files) { const m = parseManifest(f.content, f.file); if (!seen.has(m.id)) { seen.add(m.id); moved = true; if (m.defaultEnabled !== true && m.canToggle !== false) disabled.add(m.id); } if (m.canToggle === false && disabled.delete(m.id)) moved = true; }
       if (moved && VXHost.host.settings) { VXHost.host.settings.disabledPlugins = [...disabled]; VXHost.host.settings.pluginsSeen = [...seen]; try { VXHost.host.saveSettings(); } catch { /* settings not ready */ } }
       for (const f of files) { // user plugins override built-ins that share the same id
         const manifest = parseManifest(f.content, f.file);
@@ -325,6 +326,7 @@
     },
     setEnabled(id, on) {
       const rec = VXHost.plugins.get(id); if (!rec) return;
+      if (!on && rec.manifest.canToggle === false) return; /* locked on */
       const set = new Set(VXHost.host.settings.disabledPlugins || []);
       if (on) { set.delete(id); this.activate(rec); } else { set.add(id); this.unload(id); }
       VXHost.host.settings.disabledPlugins = [...set];

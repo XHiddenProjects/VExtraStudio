@@ -490,10 +490,10 @@
     function tagChip(t) { return mk('span', { class: 'tag', text: '#' + t }); }
 
     function card(it) {
-      var go = '#' + it.kind + '/' + it.id, pv = img((it.previews || [])[0], 'ao-prev', 'Preview of ' + it.name, 640, 400);
-      var link = mk('a', { href: go, text: it.name }), head = mk('div', { class: 'ao-head' }, [img(it.icon, 'ao-icon', '', 56, 56), mk('div', {}, [mk('h3', {}, [link]), mk('div', { class: 'meta', text: 'v' + it.version + ' · by ' + it.author })])]);
-      var c = mk('article', { class: 'card addon' }, [head, pv ? mk('a', { href: go, tabindex: '-1', 'aria-hidden': 'true' }, [pv]) : null, mk('p', { class: 'ao-desc', text: it.description || 'No description yet.' }), (it.tags || []).length ? mk('div', { class: 'ao-tags' }, it.tags.slice(0, 4).map(tagChip)) : null,
-        mk('div', { class: 'ao-foot' }, [mk('div', {}, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) }), mk('span', { class: 'sub', text: fmtDate(it.updated) ? 'Updated ' + fmtDate(it.updated) : '' })]), downloadBtn(it)])]);
+      var go = '#' + it.kind + '/' + it.id, pv = img((it.previews || [])[0], 'px-prev', 'Preview of ' + it.name, 640, 400);
+      var link = mk('a', { href: go, text: it.name }), head = mk('div', { class: 'px-head' }, [img(it.icon, 'px-icon', '', 56, 56), mk('div', {}, [mk('h3', {}, [link]), mk('div', { class: 'meta', text: 'v' + it.version + ' · by ' + it.author })])]);
+      var c = mk('article', { class: 'card px-item' }, [head, pv ? mk('a', { href: go, tabindex: '-1', 'aria-hidden': 'true' }, [pv]) : null, mk('p', { class: 'px-desc', text: it.description || 'No description yet.' }), (it.tags || []).length ? mk('div', { class: 'px-tags' }, it.tags.slice(0, 4).map(tagChip)) : null,
+        mk('div', { class: 'px-foot' }, [mk('div', {}, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) }), mk('span', { class: 'sub', text: fmtDate(it.updated) ? 'Updated ' + fmtDate(it.updated) : '' })]), downloadBtn(it)])]);
       return c;
     }
 
@@ -508,36 +508,40 @@
       var search = mk('input', { type: 'search', placeholder: 'Search ' + kindName(st.tab, true), 'aria-label': 'Search ' + kindName(st.tab, true), value: st.q }); search.value = st.q;
       search.oninput = function () { st.q = search.value.trim(); var pos = search.selectionStart; list(); var s2 = box.querySelector('input[type=search]'); if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { /* ignore */ } } };
       var sort = mk('select', { 'aria-label': 'Sort by' }, [['name', 'Name'], ['updated', 'Recently updated'], ['downloads', 'Most downloaded']].map(function (o) { return mk('option', { value: o[0], text: o[1] }); })); sort.value = st.sort; sort.onchange = function () { st.sort = sort.value; list(); };
-      box.appendChild(mk('div', { class: 'toolbar' }, [tabs, mk('div', { class: 'ao-tools' }, [search, sort])]));
-      var tk = Object.keys(tags).sort(); if (tk.length > 1) box.appendChild(mk('div', { class: 'chips ao-tagbar', role: 'group', 'aria-label': 'Filter by tag' }, [(function () { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag ? 'false' : 'true', text: 'All' }); b.onclick = function () { st.tag = ''; list(); }; return b; })()].concat(tk.map(function (t) { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag === t ? 'true' : 'false', text: '#' + t }); b.onclick = function () { st.tag = st.tag === t ? '' : t; list(); }; return b; }))));
-      if (!rel && cat.items.length) box.appendChild(mk('p', { class: 'sub ao-note', text: 'Download counts could not be loaded right now. The downloads still work.' }));
-      var grid = mk('div', { class: 'grid ao-grid' }, shown.map(card)); if (!shown.length) grid.appendChild(mk('div', { class: 'card' }, [mk('p', { text: items.length ? 'Nothing matches your search.' : 'No ' + kindName(st.tab, true) + ' yet.' })]));
+      box.appendChild(mk('div', { class: 'toolbar' }, [tabs, mk('div', { class: 'px-tools' }, [search, sort])]));
+      var tk = Object.keys(tags).sort(); if (tk.length > 1) box.appendChild(mk('div', { class: 'chips px-tagbar', role: 'group', 'aria-label': 'Filter by tag' }, [(function () { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag ? 'false' : 'true', text: 'All' }); b.onclick = function () { st.tag = ''; list(); }; return b; })()].concat(tk.map(function (t) { var b = mk('button', { type: 'button', class: 'btn', 'aria-pressed': st.tag === t ? 'true' : 'false', text: '#' + t }); b.onclick = function () { st.tag = st.tag === t ? '' : t; list(); }; return b; }))));
+      if (!rel && cat.items.length) box.appendChild(mk('p', { class: 'sub px-note', text: 'Download counts could not be loaded right now. The downloads still work.' }));
+      var grid = mk('div', { class: 'grid px-grid', 'data-g': '1' }, shown.map(card)); if (!shown.length) grid.appendChild(mk('div', { class: 'card' }, [mk('p', { text: items.length ? 'Nothing matches your search.' : 'No ' + kindName(st.tab, true) + ' yet.' })]));
       box.appendChild(grid);
-      box.appendChild(mk('p', { class: 'sub ao-howto' }, ['Want to add your own? Put a file in the ', mk('code', { text: st.tab === 'theme' ? 'themes/' : 'plugins/' }), ' folder of the ', mk('a', { href: 'https://github.com/' + (repoOk() ? cat.repo : 'xhiddenprojects/VExtraStudio') + '/tree/HEAD/' + (st.tab === 'theme' ? 'themes' : 'plugins'), rel: 'noopener', text: 'source code' }), ' and read the README there – it shows up here by itself.']));
+      /* some ad blockers hide elements by their layout or class names: if the list ended up with no height, show a plain list with no classes instead */
+      setTimeout(function () { try { var g = box.querySelector('[data-g]'), live = g && g.isConnected; var hidden = live && shown.length && (g.getBoundingClientRect().height < 5 || getComputedStyle(g).display === 'none' || getComputedStyle(g).visibility === 'hidden'); if (!live || !hidden || box.querySelector('[data-fb]')) return;
+        var fb = document.createElement('div'); fb.setAttribute('data-fb', '1'); var p = document.createElement('p'); p.textContent = 'Your browser or an ad blocker is hiding the add-on cards, so here is a plain list:'; fb.appendChild(p); var ul = document.createElement('ul');
+        shown.forEach(function (it) { var li = document.createElement('li'), a = document.createElement('a'), d = document.createElement('a'); a.href = '#' + it.kind + '/' + it.id; a.textContent = it.name; d.href = dlHref(it); d.setAttribute('download', it.file); d.textContent = 'Download ' + it.file; li.appendChild(a); li.appendChild(document.createTextNode(' v' + it.version + ' – ' + (it.description || '') + ' ')); li.appendChild(d); ul.appendChild(li); }); fb.appendChild(ul); grid.parentNode.insertBefore(fb, grid.nextSibling); } catch (e) { /* ignore */ } }, 500);
+      box.appendChild(mk('p', { class: 'sub px-howto' }, ['Want to add your own? Put a file in the ', mk('code', { text: st.tab === 'theme' ? 'themes/' : 'plugins/' }), ' folder of the ', mk('a', { href: 'https://github.com/' + (repoOk() ? cat.repo : 'xhiddenprojects/VExtraStudio') + '/tree/HEAD/' + (st.tab === 'theme' ? 'themes' : 'plugins'), rel: 'noopener', text: 'source code' }), ' and read the README there – it shows up here by itself.']));
     }
 
     function detail(it) {
       document.title = it.name + ' – Add-ons – Vextra Studio'; box.textContent = '';
-      var back = mk('a', { class: 'ao-back', href: it.kind === 'theme' ? '#themes' : '#plugins', text: '← All ' + kindName(it.kind, true) });
-      var meta = mk('div', { class: 'ao-meta' }, [
+      var back = mk('a', { class: 'px-back', href: it.kind === 'theme' ? '#themes' : '#plugins', text: '← All ' + kindName(it.kind, true) });
+      var meta = mk('div', { class: 'px-meta' }, [
         mk('span', {}, [mk('b', { text: 'Version ' }), 'v' + it.version]),
         mk('span', {}, [mk('b', { text: 'Author ' }), it.authorUrl ? mk('a', { href: it.authorUrl, rel: 'noopener nofollow', text: it.author }) : it.author]),
         fmtDate(it.updated) ? mk('span', {}, [mk('b', { text: 'Updated ' }), fmtDate(it.updated)]) : null, it.license ? mk('span', {}, [mk('b', { text: 'License ' }), it.license]) : null,
         it.requires ? mk('span', {}, [mk('b', { text: 'Needs Studio ' }), it.requires + ' or newer']) : null, it.type ? mk('span', {}, [mk('b', { text: 'Style ' }), it.type === 'light' ? 'Light' : 'Dark']) : null]);
-      var acts = mk('div', { class: 'ao-acts' }, [downloadBtn(it, true), it.homepage ? mk('a', { class: 'btn small', href: it.homepage, rel: 'noopener nofollow', text: 'Homepage' }) : null, repoOk() ? mk('a', { class: 'btn small', href: 'https://github.com/' + cat.repo + '/blob/HEAD/' + it.source, rel: 'noopener', text: 'View source' }) : null]);
+      var acts = mk('div', { class: 'px-acts' }, [downloadBtn(it, true), it.homepage ? mk('a', { class: 'btn small', href: it.homepage, rel: 'noopener nofollow', text: 'Homepage' }) : null, repoOk() ? mk('a', { class: 'btn small', href: 'https://github.com/' + cat.repo + '/blob/HEAD/' + it.source, rel: 'noopener', text: 'View source' }) : null]);
       box.appendChild(back);
-      box.appendChild(mk('div', { class: 'card ao-hero' }, [img(it.icon, 'ao-icon big', '', 88, 88), mk('div', { class: 'ao-hero-body' }, [mk('h2', { text: it.name }), mk('p', { class: 'lead', text: it.description }), meta, (it.tags || []).length ? mk('div', { class: 'ao-tags' }, it.tags.map(tagChip)) : null, mk('p', { class: 'ao-count' }, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) })]), acts])]));
+      box.appendChild(mk('div', { class: 'card px-hero' }, [img(it.icon, 'px-icon big', '', 88, 88), mk('div', { class: 'px-hero-body' }, [mk('h2', { text: it.name }), mk('p', { class: 'lead', text: it.description }), meta, (it.tags || []).length ? mk('div', { class: 'px-tags' }, it.tags.map(tagChip)) : null, mk('p', { class: 'px-count' }, [mk('span', { 'data-dl': it.kind + ':' + it.id, text: '⬇ ' + dlText(it) })]), acts])]));
       var pv = (it.previews || []).filter(mediaUrl);
       if (pv.length) {
-        var main = img(pv[0], 'ao-shot', 'Preview of ' + it.name + ' (1 of ' + pv.length + ')', 960, 600), thumbs = mk('div', { class: 'ao-thumbs' });
-        pv.forEach(function (p, k) { if (pv.length < 2) return; var b = mk('button', { type: 'button', class: 'ao-th', 'aria-label': 'Show preview ' + (k + 1), 'aria-pressed': k ? 'false' : 'true' }, [img(p, '', '', 120, 75)]); b.onclick = function () { main.src = mediaUrl(p); main.alt = 'Preview of ' + it.name + ' (' + (k + 1) + ' of ' + pv.length + ')'; Array.prototype.forEach.call(thumbs.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }; thumbs.appendChild(b); });
-        box.appendChild(mk('div', { class: 'ao-gallery' }, [main, pv.length > 1 ? thumbs : null]));
+        var main = img(pv[0], 'px-shot', 'Preview of ' + it.name + ' (1 of ' + pv.length + ')', 960, 600), thumbs = mk('div', { class: 'px-thumbs' });
+        pv.forEach(function (p, k) { if (pv.length < 2) return; var b = mk('button', { type: 'button', class: 'px-th', 'aria-label': 'Show preview ' + (k + 1), 'aria-pressed': k ? 'false' : 'true' }, [img(p, '', '', 120, 75)]); b.onclick = function () { main.src = mediaUrl(p); main.alt = 'Preview of ' + it.name + ' (' + (k + 1) + ' of ' + pv.length + ')'; Array.prototype.forEach.call(thumbs.children, function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); }; thumbs.appendChild(b); });
+        box.appendChild(mk('div', { class: 'px-gallery' }, [main, pv.length > 1 ? thumbs : null]));
       }
       var how = it.kind === 'theme' ? 'Download the file. In Vextra Studio open the Themes panel and press Import theme (.json), choose the file, then click the theme in the list.' : 'Download the file. In Vextra Studio open the Plugins panel, press Open plugins folder and put the file in it (or restart the Studio after copying it). The plugin appears in the Plugins panel; turn it on there.';
-      box.appendChild(mk('div', { class: 'card ao-how' }, [mk('h3', { text: 'How to install' }), mk('p', { text: how })]));
-      var bodyEl = mk('div', { class: 'card addon-body' }); if (it.body) bodyEl.innerHTML = md(it.body); else bodyEl.appendChild(mk('p', { class: 'sub', text: 'The author has not written details for this ' + kindName(it.kind) + ' yet.' }));
+      box.appendChild(mk('div', { class: 'card px-how' }, [mk('h3', { text: 'How to install' }), mk('p', { text: how })]));
+      var bodyEl = mk('div', { class: 'card px-body' }); if (it.body) bodyEl.innerHTML = md(it.body); else bodyEl.appendChild(mk('p', { class: 'sub', text: 'The author has not written details for this ' + kindName(it.kind) + ' yet.' }));
       box.appendChild(bodyEl);
-      box.appendChild(mk('details', { class: 'card ao-file' }, [mk('summary', { text: 'File details' }), mk('p', { class: 'sub' }, [it.file + ' · ' + (it.size < 1024 ? it.size + ' bytes' : (it.size / 1024).toFixed(1) + ' KB')]), mk('p', { class: 'sub' }, ['SHA-256: ', mk('code', { text: /^[0-9a-f]{64}$/.test(it.sha256 || '') ? it.sha256 : '' })])]));
+      box.appendChild(mk('details', { class: 'card px-file' }, [mk('summary', { text: 'File details' }), mk('p', { class: 'sub' }, [it.file + ' · ' + (it.size < 1024 ? it.size + ' bytes' : (it.size / 1024).toFixed(1) + ' KB')]), mk('p', { class: 'sub' }, ['SHA-256: ', mk('code', { text: /^[0-9a-f]{64}$/.test(it.sha256 || '') ? it.sha256 : '' })])]));
       window.scrollTo(0, 0);
     }
 

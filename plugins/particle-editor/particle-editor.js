@@ -446,6 +446,6 @@ function buildEditor() {
 /* ------------------------------------------------------------------------------------------------------------------ */
 /* Where it shows up                                                                                                    */
 /* ------------------------------------------------------------------------------------------------------------------ */
-vx.panels.register({ id: 'editor', title: 'Particles', icon: 'plugin', render(container) { container.textContent = ''; container.append(buildEditor()); } });
+vx.panels.register({ id: 'editor', title: 'Particles', icon: 'sparkles', render(container) { container.textContent = ''; container.append(buildEditor()); } });
 vx.commands.register({ id: 'open', title: 'Particles: Open the editor', run: () => vx.ui.modal({ title: 'Particle Editor', body: buildEditor(), wide: true }) });
 vx.docs.register({ id: 'guide', title: 'Particle Editor', markdown: '# Particle Editor\n\nOpen **Particles** in the side bar (or run **Particles: Open the editor** for a large window).\n\n- **Library** – preset gallery with pictures, your own presets, Randomize, Copy / Paste JSON.\n- **Emitter**, **Motion**, **Look** – every setting, with a ↺ to go back to the default.\n- **Undo / Redo** go back through every change (Ctrl+Z / Ctrl+Y).\n\nPress **Add to scene** to put the effect in the open game. The *Particles 2D* and *Particles 3D* objects are also in the object palette under **Plugins** and play while the game runs, including in exported games.' });

@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.26** (see `VERSION`). This policy was last reviewed for 4.9.26.
+Current version: **4.9.27** (see `VERSION`). This policy was last reviewed for 4.9.27.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,14 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.27 notes
+
+- **Plugins start disabled.** A plugin the Studio has not seen before no longer runs until the person turns it on, unless its manifest says `"defaultEnabled": true`. Only four small built-in helpers use it. This means a plugin dropped into the plugins folder cannot run code on its own at first start.
+- **Add-ons page fallback:** the plain list is built with DOM text nodes and `href`s from the validated catalogue (same checks as the cards); nothing from the catalogue is inserted as HTML.
+- **Locked plugins:** `canToggle: false` is enforced in the host (the switch is hidden, `setEnabled` refuses to switch it off and a saved "disabled" entry is ignored), so Vextra Shield stays on.
+- **Plugin folders:** the folder name is made from the file name with only letters, digits, `-`, `_` and `.`; names with path parts (`..`, `/`, `\`) are refused, and removing a plugin only deletes its own folder directly inside your plugins folder.
+- **Game input:** releases and held buttons from before the game started are ignored, which stops blocks from running on start without a real input.
 
 ## v4.9.26 notes
 

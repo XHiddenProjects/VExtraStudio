@@ -353,6 +353,19 @@ struct ExtFile {
     source: String,
 }
 
+/// Every plugin / theme lives in its own folder: "my-plugin.js" is kept in `plugins/my-plugin/my-plugin.js`
+/// (next to its notes, icon and pictures). Files that sit directly in `plugins/` (older installs) still work.
+fn ext_folder(dir: &std::path::Path, file: &str) -> Res<PathBuf> {
+    let name = safe_name(file)?;
+    let stem = std::path::Path::new(name).file_stem().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+    let stem: String = stem.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' }).collect();
+    let stem = stem.trim_matches('.').to_string();
+    if stem.is_empty() {
+        return Err(format!("invalid file name: {file}"));
+    }
+    Ok(dir.join(stem))
+}
+
 #[tauri::command]
 async fn ext_list(app: AppHandle, kind: String) -> Res<Vec<ExtFile>> {
     let builtins = if kind == "plugins" { builtin::PLUGINS } else { builtin::THEMES };
@@ -362,15 +375,28 @@ async fn ext_list(app: AppHandle, kind: String) -> Res<Vec<ExtFile>> {
         .collect();
     let want = if kind == "plugins" { "js" } else { "json" };
     let dir = kind_dir(&app, &kind)?;
-    let mut mine: Vec<_> = fs::read_dir(&dir).map_err(err)?.flatten().collect();
-    mine.sort_by_key(|e| e.file_name());
-    for e in mine {
+    let mut mine: Vec<PathBuf> = Vec::new();
+    for e in fs::read_dir(&dir).map_err(err)?.flatten() {
         let p = e.path();
-        if p.extension().and_then(|x| x.to_str()) != Some(want) {
+        if p.is_dir() {
+            if let Ok(rd) = fs::read_dir(&p) {
+                mine.extend(rd.flatten().map(|x| x.path()));
+            }
+        } else {
+            mine.push(p);
+        }
+    }
+    mine.sort_by_key(|p| p.file_name().map(|n| n.to_os_string()));
+    for p in mine {
+        if p.extension().and_then(|x| x.to_str()) != Some(want) || !p.is_file() {
+            continue;
+        }
+        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        if name.starts_with('.') {
             continue;
         }
         if let Ok(content) = fs::read_to_string(&p) {
-            out.push(ExtFile { file: e.file_name().to_string_lossy().to_string(), path: s(&p), content, source: "user".into() });
+            out.push(ExtFile { file: name, path: s(&p), content, source: "user".into() });
         }
     }
     Ok(out)
@@ -378,16 +404,28 @@ async fn ext_list(app: AppHandle, kind: String) -> Res<Vec<ExtFile>> {
 
 #[tauri::command]
 async fn ext_save(app: AppHandle, kind: String, file: String, content: String) -> Res<String> {
-    let p = kind_dir(&app, &kind)?.join(safe_name(&file)?);
+    let dir = kind_dir(&app, &kind)?;
+    let folder = ext_folder(&dir, &file)?;
+    fs::create_dir_all(&folder).map_err(err)?;
+    let p = folder.join(safe_name(&file)?);
     fs::write(&p, content).map_err(err)?;
+    let old = dir.join(safe_name(&file)?); // an older install kept it directly in the folder: it now lives in its own folder
+    if old.is_file() {
+        let _ = fs::remove_file(old);
+    }
     Ok(s(&p))
 }
 
 #[tauri::command]
 async fn ext_remove(app: AppHandle, kind: String, file: String) -> Res<()> {
-    let p = kind_dir(&app, &kind)?.join(safe_name(&file)?);
-    if p.exists() {
-        fs::remove_file(p).map_err(err)?;
+    let dir = kind_dir(&app, &kind)?;
+    let old = dir.join(safe_name(&file)?);
+    if old.is_file() {
+        fs::remove_file(old).map_err(err)?;
+    }
+    let folder = ext_folder(&dir, &file)?;
+    if folder.is_dir() && folder.parent() == Some(dir.as_path()) {
+        fs::remove_dir_all(folder).map_err(err)?; // the plugin's own folder: file, notes, icon and pictures
     }
     Ok(())
 }
@@ -401,7 +439,9 @@ async fn ext_import(app: AppHandle, kind: String) -> Res<Vec<String>> {
     for f in picked {
         let Ok(src) = f.into_path() else { continue };
         let Some(name) = src.file_name().map(|n| n.to_string_lossy().to_string()) else { continue };
-        fs::copy(&src, dir.join(safe_name(&name)?)).map_err(err)?;
+        let folder = ext_folder(&dir, &name)?;
+        fs::create_dir_all(&folder).map_err(err)?;
+        fs::copy(&src, folder.join(safe_name(&name)?)).map_err(err)?;
         names.push(name);
     }
     Ok(names)

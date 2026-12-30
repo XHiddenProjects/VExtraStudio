@@ -1,4 +1,4 @@
-/** @vx-plugin {"id":"vextra-shield","name":"Vextra Shield","version":"1.0.0","description":"Extra security for games, accounts and publishing: hardened game exports (CSP, save-tamper detection), password policy, sign-in lockout, idle sign-out, secret scanner and a project security audit. Has a ⚙ Configure button."} */
+/** @vx-plugin {"id":"vextra-shield","name":"Vextra Shield","canToggle":false,"defaultEnabled":true,"version":"1.0.0","description":"Extra security for games, accounts and publishing: hardened game exports (CSP, save-tamper detection), password policy, sign-in lockout, idle sign-out, secret scanner and a project security audit. Has a ⚙ Configure button."} */
 /** @vx-docs
  * ## What Vextra Shield does
  * Press **⚙ Configure** on the plugin card (or run **Shield: Configure…**) to choose what is active. Everything is on by default except the options marked *off*.

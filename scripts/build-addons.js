@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* Builds the catalogue behind the website's Add-ons page (plugins + themes).
    It reads the plugins/ and themes/ folders – nothing is listed by hand:
-     plugins/<name>.js   (+ optional plugins/<name>.md  and  plugins/<name>.icon.png  /  plugins/<name>.preview*.png)
-     themes/<name>.json  (+ optional themes/<name>.md   and  themes/<name>.icon.png   /  themes/<name>.preview*.png)
+     plugins/<name>/<name>.js   (+ <name>.md, <name>.icon.png and <name>.preview*.png in the same folder)
+     themes/<name>/<name>.json  (+ <name>.md, <name>.icon.png and <name>.preview*.png in the same folder)
    and writes   <out>/index.json, <out>/files/<id>-<version>.<ext>, <out>/media/<id>/…
    See plugins/README.md and themes/README.md for the format of the .md file (a small header + Markdown).
    Usage: node scripts/build-addons.js [--out dist-web/addons]   (also exported: build(), parseFrontMatter()) */
@@ -62,8 +62,14 @@ function read(file, max) { const st = fs.statSync(file); if (st.size > max) thro
 function collect(kind, dir, warn) {
   const out = [], ext = kind === 'plugin' ? '.js' : '.json';
   if (!fs.existsSync(dir)) return out;
-  const names = fs.readdirSync(dir);
-  for (const f of names.filter((x) => x.endsWith(ext) && !x.startsWith('.')).sort()) {
+  /* each add-on has its own folder: plugins/<id>/<id>.js (+ <id>.md, <id>.icon.png, <id>.preview*.png). A file directly in plugins/ still works. */
+  const places = [];
+  for (const e of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (e.name.startsWith('.')) continue;
+    if (e.isDirectory()) { const sub = path.join(dir, e.name), inner = fs.readdirSync(sub); for (const f of inner.filter((x) => x.endsWith(ext) && !x.startsWith('.')).sort()) places.push({ dir: sub, names: inner, f }); }
+    else if (e.name.endsWith(ext)) places.push({ dir, names: fs.readdirSync(dir).filter((x) => !fs.statSync(path.join(dir, x)).isDirectory()), f: e.name });
+  }
+  for (const { dir, names, f } of places) {
     const base = f.slice(0, -ext.length), file = path.join(dir, f);
     try {
       const code = read(file, LIMITS.file); let man;
@@ -85,7 +91,7 @@ function collect(kind, dir, warn) {
         requires: text(meta.requires || meta.studio || '', 20), body: fm.body || (kind === 'plugin' ? docsOf(code) : ''),
         iconFile: icon ? path.join(dir, icon) : '', previewFiles: previews.map((x) => path.join(dir, x)), hasSidecar: fs.existsSync(side),
       });
-    } catch (e) { warn(kind + 's/' + f + ' skipped: ' + e.message); }
+    } catch (e) { warn(kind + 's/' + path.relative(path.dirname(dir), file).replace(/\\/g, '/') + ' skipped: ' + e.message); }
   }
   return out;
 }

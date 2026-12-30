@@ -1,10 +1,10 @@
 # Plugins
 
-Every plugin in this folder is listed on the website's **Add-ons** page (*Plugins* tab) automatically. Add a plugin here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
+Every plugin in this folder is listed on the website's **Add-ons** page (*Plugins* tab) automatically. Give each plugin its own folder here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
 
 ## Add your plugin in three steps
 
-1. **Write the plugin** – one file, `plugins/<name>.js`, that starts with a manifest:
+1. **Make a folder and write the plugin** – every plugin has its own folder named after it: `plugins/<name>/<name>.js`. The file starts with a manifest:
 
    ```js
    /** @vx-plugin {"id":"my-plugin","name":"My Plugin","version":"1.0.0","description":"One sentence about what it does."} */
@@ -17,7 +17,7 @@ Every plugin in this folder is listed on the website's **Add-ons** page (*Plugin
 
    *Studio ▸ Plugins ▸ Create a plugin* makes this file for you. The guide is in Studio ▸ Docs ▸ Plugins.
 
-2. **Describe it for the website** (optional but recommended) – `plugins/<name>.md`, same name as the `.js` file:
+2. **Describe it for the website** (optional but recommended) – `plugins/<name>/<name>.md`, same name as the `.js` file and in the same folder:
 
    ```markdown
    ---
@@ -71,7 +71,8 @@ The *Download* button gives the file `my-plugin-<version>.js` from a GitHub rele
 - `id`: 2–41 characters, `a–z`, `0–9` and `-`, and unique among plugins.
 - Plugin file ≤ 1 MB, `.md` ≤ 64 KB, each picture ≤ 2 MB, at most 8 previews.
 - Only `https://` links are shown as links. Plugin descriptions are treated as untrusted text and are never run or inserted as HTML.
-- Other files in this folder (`README.md`, pictures, `.md` pages) are ignored by the Studio itself – only `*.js` files are loaded as plugins.
+- Everything for one plugin stays in its folder: `<name>.js`, `<name>.md`, `<name>.icon.png`, `<name>.preview1.png` …. Other files (`README.md`, pictures, `.md` pages) are ignored by the Studio itself – only `*.js` files are loaded as plugins. A `.js` file placed directly in `plugins/` still works, but a folder is the recommended layout.
+- **In the Studio**, importing a plugin file (*Plugins ▸ Import*) or creating one from the template makes its folder for you inside your plugins folder, so uploaded plugins are always organised the same way.
 
 ## See it before you push
 
@@ -80,6 +81,10 @@ node scripts/build-addons.js --out dist-web/addons
 ```
 
 writes the catalogue (`dist-web/addons/index.json`) and prints a warning for anything it had to skip. To see the page, run `node scripts/build-web.js --out dist-web` and open `dist-web/addons/` through any static server (for example `python3 -m http.server -d dist-web`).
+
+## Lock a plugin on
+
+Add `"canToggle": false` to the manifest and the plugin is always on: the Plugins panel shows *🔒 always on* instead of a switch. Vextra Shield uses it. Use it only for security or safety features people should not turn off by accident.
 
 ## Start switched on or off
 

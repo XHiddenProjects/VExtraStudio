@@ -1,10 +1,10 @@
 # Themes
 
-Every theme in this folder is listed on the website's **Add-ons** page (*Themes* tab) automatically, with a preview picture drawn from its colours. Add a theme here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
+Every theme in this folder is listed on the website's **Add-ons** page (*Themes* tab) automatically, with a preview picture drawn from its colours. Give each theme its own folder here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
 
 ## Add your theme in three steps
 
-1. **Write the theme** – one file, `themes/<name>.json`. Easiest: copy an existing file from this folder and change the colours (*Themes ▸ Design a new theme* in the Studio lets you try colours live). The format:
+1. **Write the theme** – a folder `themes/<name>/` with one file in it, `themes/<name>/<name>.json`. Easiest: copy an existing file from this folder and change the colours (*Themes ▸ Design a new theme* in the Studio lets you try colours live). The format:
 
    ```json
    {
@@ -24,7 +24,7 @@ Every theme in this folder is listed on the website's **Add-ons** page (*Themes*
 
    `type` is `dark` or `light`. Colours are `#rrggbb`. Check that `text` on `bg` and `accentFg` on `accent` are easy to read (aim for a contrast of at least 4.5 : 1).
 
-2. **Describe it for the website** (optional but recommended) – `themes/<name>.md`, same name as the `.json` file:
+2. **Describe it for the website** (optional but recommended) – `themes/<name>/<name>.md`, same name as the `.json` file and in the same folder:
 
    ```markdown
    ---
@@ -63,7 +63,7 @@ The *Download* button gives the file `my-theme-<version>.json` from the GitHub r
 - `id`: 2–41 characters, `a–z`, `0–9` and `-`, and unique among themes.
 - Theme file ≤ 1 MB, `.md` ≤ 64 KB, each picture ≤ 2 MB, at most 8 previews.
 - Only `https://` links are shown as links; text from the `.md` is never inserted as HTML.
-- Other files in this folder (`README.md`, pictures, `.md` pages) are ignored by the Studio itself – only `*.json` files are loaded as themes.
+- Everything for one theme stays in its folder: `<name>.json`, `<name>.md`, `<name>.icon.png`, `<name>.preview1.png` …. Other files are ignored by the Studio itself – only `*.json` files are loaded as themes. A `.json` file placed directly in `themes/` still works, but a folder is the recommended layout. Importing a theme in the Studio makes its folder for you.
 
 ## See it before you push
 

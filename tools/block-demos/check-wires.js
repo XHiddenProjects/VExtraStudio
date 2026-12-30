@@ -3,7 +3,7 @@ const { chromium } = require(process.env.PW||'playwright');const fs=require('fs'
 const D=__dirname;
 (async()=>{const br=await chromium.launch();const pg=await(await br.newContext()).newPage();await pg.goto(process.env.URL||'http://localhost:8801/');await pg.waitForTimeout(1200);
 await pg.addScriptTag({path:D+'/core.js'});for(const f of fs.readdirSync(D).filter(x=>/^recipes-/.test(x)).sort())await pg.addScriptTag({path:D+'/'+f});
-const code=fs.readFileSync(require('path').join(D,'../../plugins/block-extras.js'),'utf8');
+const code=fs.readFileSync(require('path').join(D,'../../plugins/block-extras/block-extras.js'),'utf8');
 await pg.evaluate((code)=>{(window.VXHost||VXHost).plugins_.activate({manifest:{id:'block-extras'},code,disposers:[],contrib:{}});},code);
 const bad=await pg.evaluate(()=>{const out=[];const chk=(id,g,path)=>{const byId=Object.fromEntries(g.nodes.map(n=>[n.id,n]));for(const w of g.wires){const a=byId[w.from],b=byId[w.to];if(!a||!b){out.push(id+' dangling wire');continue}
  const da=VXRT.blocks[a.type],db=VXRT.blocks[b.type];if(!da||!db){out.push(id+' unknown block '+(da?b.type:a.type));continue}

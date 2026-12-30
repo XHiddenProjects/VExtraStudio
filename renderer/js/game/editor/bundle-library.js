@@ -52,7 +52,7 @@
   /** list entries for a tab: { key, name, icon, description, version, author, tags, dim, mine, build() } */
   function popular(dim) {
     const PR = VX.behaviorPresets; if (!PR) return [];
-    return PR.items(dim).map((p) => ({ key: 'preset:' + p.id, name: p.name, packaged: true, icon: '', description: p.desc + (p.group ? '\n\nThis is a set: several bundles that belong together are added at once.' : ''), version: '', author: 'Vextra', tags: [p.group ? 'set' : 'single'], dim: p.dim, build: () => PR.graph(p.id) }));
+    return PR.items(dim).map((p) => ({ key: 'preset:' + p.id, name: p.name, packaged: true, icon: '', emoji: p.icon || '', description: p.desc + (p.group ? '\n\nThis is a set: several bundles that belong together are added at once.' : ''), version: '', author: 'Vextra', tags: [p.group ? 'set' : 'single'], dim: p.dim, build: () => PR.graph(p.id) }));
   }
   const mineEntries = () => mine().map((m) => ({ key: 'my:' + m.id, name: m.name, packaged: !!m.published, iconUrl: m.icon && SAFE_IMG.test(m.icon) ? m.icon : '', emoji: m.icon && !SAFE_IMG.test(m.icon) && m.icon !== '📦' ? m.icon : '', description: m.description, version: m.version, author: m.author, tags: m.tags, dim: m.dim, mine: m, build: () => graphOf(m) }));
   function find(key) { return popular('both').concat(mineEntries()).find((e) => e.key === key); }

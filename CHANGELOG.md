@@ -2,7 +2,23 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.26] — current
+## [4.9.27] — current
+
+### Added
+- **Every plugin and theme has its own folder:** `plugins/<name>/<name>.js` with its `.md` page, icon and pictures next to it (same for `themes/`). The desktop app, browser mode, the website build and the tests all read this layout; files placed directly in `plugins/` or `themes/` still work. In the Studio, importing a plugin or theme, or creating one from the template, creates its folder inside your plugins / themes folder (older loose files keep working and move into a folder the next time they are saved). `plugins/README.md` and `themes/README.md` describe it.
+- **`"canToggle": false` in a plugin manifest** keeps the plugin always on: the Plugins panel shows *🔒 always on* instead of a switch and it cannot be disabled, not even by editing the settings. Vextra Shield uses it.
+- **Behaviour bundles: Flying and Jump & Sneak, both with mobile buttons.** *Flying (2D / 3D)*: double-tap Space to start or stop flying, hold Space to rise, hold Shift to go down, release to hover (landing while descending ends the flight); two on-screen buttons ▲ / ▼ are added for phones (double-tap ▲ to toggle). *Jump & Sneak (2D / 3D)*: Space jumps, hold Shift to sneak (walk slowly); Jump and Sneak buttons for phones. There is also a *First-person flyer* set. New blocks: **Fly** and **Sneak**.
+- Ready-made behaviour bundles now have icons in the bundle library and palette (your own bundles already had custom pictures), and `VX.behaviorPresets.add({id, name, desc, dim, src, icon})` lets code add more.
+- Plugins can choose their own first-start state with `"defaultEnabled": true` in the manifest (documented in `plugins/README.md`).
+- **Add-ons page: plain-list fallback.** If a browser or ad blocker hides the add-on cards, the page now notices and shows a plain list with download links instead.
+
+### Fixed
+- **Blocks fired when the game started.** A key or mouse button that was released after the game opened (for example the key that pressed Run), or a gamepad button already held, counted as an input, so Keyboard / Mouse / Controller blocks could run at start. Releases of keys the game never saw pressed are now ignored, and buttons already held at start are not new presses.
+- **Particle editor** has its own sparkles icon in the side bar instead of the generic plugin icon.
+- **Add-ons page showed no cards in some browsers.** The page used class names starting with `ad-` (`ad-grid`, `ad-head` …), which ad blockers and tracking-protection lists hide. They are renamed to neutral names (`px-…`).
+- **Plugins start switched off.** A plugin the Studio has not seen before is now disabled by default; only plugins whose manifest says `"defaultEnabled": true` start on (Markdown Preview, Text Tools, Word Count and Block Extras do; see `plugins/README.md`). Turn the others on in the Plugins panel – your choice is kept. Plugins you added to your plugins folder start off the first time they appear too. If you already used the Studio, the plugins you had switched on are switched off once by this update (turn them on again).
+
+## [4.9.26]
 
 The app and the website are both 4.9.26. The website gets a new **Add-ons** page.
 
@@ -15,8 +31,6 @@ The app and the website are both 4.9.26. The website gets a new **Add-ons** page
 - Forms in plugins can now react to changes (`onchange`) and have a `file` field.
 
 ### Fixed
-- **Add-ons page showed no cards in some browsers.** The page used class names starting with `ad-` (`ad-grid`, `ad-head` …), which ad blockers and tracking-protection lists hide. They are renamed to `ao-…`.
-- **Plugins start switched off.** A plugin the Studio has not seen before is now disabled by default; only plugins whose manifest says `"defaultEnabled": true` start on (Markdown Preview, Text Tools, Word Count and Block Extras do; see `plugins/README.md`). Turn the others on in the Plugins panel – your choice is kept. Plugins you added to your plugins folder start off the first time they appear too. If you already used the Studio, the plugins you had switched on are switched off once by this update (turn them on again).
 - **3D editor: the camera jumped when the mouse moved slightly.** A dragged orbit could keep listening after the button was released (a missed pointer-up), so later mouse moves kept turning the camera. Dragging now ends on every kind of release, loss of focus or cancel, ignores moves without a pressed button and limits each step.
 - **Emulator, VR headset:** the panel did nothing unless the game had already entered VR. It now shows the session state, has an *Enter VR / Exit VR* button, and starts a VR session by itself when a 3D game loads.
 - **Emulator, Send to background:** it now really sends the game to the background – an overlay on the device, no animation frames, pause, `visibilitychange` / `pagehide` – and brings it back with a click or the same button.
