@@ -1,6 +1,6 @@
 # Plugins
 
-Every plugin in this folder is listed on the website's **Add-ons** page (*Plugins* tab) automatically. Give each plugin its own folder here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
+Every plugin in this folder is listed on the website's **Add-ons** page (*Plugins* tab) automatically. Give each plugin its own folder here, push it to `master`, and the page is rebuilt by GitHub Actions – nothing else to edit.
 
 ## Add your plugin in three steps
 

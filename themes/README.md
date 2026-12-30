@@ -1,6 +1,6 @@
 # Themes
 
-Every theme in this folder is listed on the website's **Add-ons** page (*Themes* tab) automatically, with a preview picture drawn from its colours. Give each theme its own folder here, push it to `main`, and the page is rebuilt by GitHub Actions – nothing else to edit.
+Every theme in this folder is listed on the website's **Add-ons** page (*Themes* tab) automatically, with a preview picture drawn from its colours. Give each theme its own folder here, push it to `master`, and the page is rebuilt by GitHub Actions – nothing else to edit.
 
 ## Add your theme in three steps
 

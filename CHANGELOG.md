@@ -8,6 +8,7 @@ All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://
 - **three.js 0.187.0 → 0.188.0** (Dependabot pull request #8). The lock file now pins 0.188.0 with its checksum. I checked that every three.js file the vendor script copies or bundles (core, OrbitControls, TransformControls, the glTF, Draco, FBX, Collada, STL, PLY, 3MF, OBJ / MTL loaders and exporters) still exists in 0.188.0 and that the core module bundles; the games and the 3D editor were not run against it here, so give a 3D project a quick try.
 
 ### Fixed
+- **Add-ons READMEs** say `master` (the repository's branch) instead of `main`. The deploy workflow already runs on `master`, and the "View source" links follow the default branch.
 - **Add-ons page:** more space above the "Want to add your own?" note, and it now says to put a *folder* in `plugins/` or `themes/`.
 - **Add-ons detail text uses the full page width** (`.px-body` max-width is now 100%).
 - **Add-ons page: "View source" pointed at the wrong place.** After plugins and themes moved into their own folders the link still used the old flat path, so it did not lead to the file that the Download button gives. The catalogue now records each add-on's real path in the repository (`plugins/<name>/<name>.js`), and the build checks that the downloadable file is identical to it.
