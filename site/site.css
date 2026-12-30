@@ -144,7 +144,7 @@ html.fs-lock,html.fs-lock body{overflow:hidden}
 .px-th img{display:block;height:64px;width:auto;border-radius:6px}
 .px-how{background:var(--card);border:2px solid var(--ink);border-radius:var(--r);padding:14px 18px;margin:0 0 22px}
 .px-howto{color:var(--mut);font-size:14px}
-.px-body{max-width:46rem;overflow-wrap:anywhere}
+.px-body{max-width:100%;overflow-wrap:anywhere}
 .px-body h2,.px-body h3{margin:1.2em 0 .4em}
 .px-body pre{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
 .px-body pre code{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
