@@ -2,7 +2,12 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.28] — current
+## [4.9.29] — current
+
+### Changed
+- **Rust dependencies (rust-minor-patch group):** `flate2` 1.1.10 → **1.2.0** (compression library used by the desktop app's dependencies, not called directly). Updating it also pulls in `crc32fast` 1.5.3 → 1.5.6 and two new small crates it needs, `sirocco` and `adler32furious`. All are pinned in `Cargo.lock` with their checksums. `flate2` 1.2.0 and its dependencies compile here; the whole desktop app was not built.
+
+## [4.9.28]
 
 ### Changed
 - **three.js 0.187.0 → 0.188.0** (Dependabot pull request #8). The lock file now pins 0.188.0 with its checksum. I checked that every three.js file the vendor script copies or bundles (core, OrbitControls, TransformControls, the glTF, Draco, FBX, Collada, STL, PLY, 3MF, OBJ / MTL loaders and exporters) still exists in 0.188.0 and that the core module bundles; the games and the 3D editor were not run against it here, so give a 3D project a quick try.

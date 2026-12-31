@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.28** (see `VERSION`). This policy was last reviewed for 4.9.28.
+Current version: **4.9.29** (see `VERSION`). This policy was last reviewed for 4.9.29.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,10 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.9.29 notes
+
+- **Dependencies:** `flate2` 1.2.0 (with `crc32fast` 1.5.6 and the new `sirocco` and `adler32furious`) is locked by checksum in `Cargo.lock`. The two new crates are small pure-Rust checksum / compression helpers from crates.io; they are only used inside `flate2` and need no network, files or permissions of their own.
 
 ## v4.9.28 notes
 
