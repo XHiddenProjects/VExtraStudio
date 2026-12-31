@@ -107,14 +107,31 @@
     }
     if (mode === 'webxr') throw new Error('WebXR VR is not supported by this browser / device'); v.mode = 'stereo'; v.active = true; v.sim = {}; return 'stereo';
   };
-  S.vrExit = (g) => { const v = st(g).vr; if (!v.active) return; const r = g.renderer3d; try { if (v.session) { const s = v.session; v.session = null; s.end().catch(() => {}); } if (r) { r.setAnimationLoop(null); r.xr.enabled = false; r.setViewport(0, 0, r.domElement.clientWidth, r.domElement.clientHeight); r.setScissorTest(false); } } catch { /* ended */ } v.active = false; v.mode = null; g.emit && g.emit('vrExit'); };
+  S.vrExit = (g) => { const v = st(g).vr; if (!v.active) return; const r = g.renderer3d; try { if (v.session) { const s = v.session; v.session = null; s.end().catch(() => {}); } if (r) { r.setAnimationLoop(null); r.xr.enabled = false; r.setViewport(0, 0, r.domElement.clientWidth, r.domElement.clientHeight); r.setScissorTest(false); } } catch { /* ended */ } if (v.vis) for (const k of Object.keys(v.vis)) v.vis[k].visible = false; v.active = false; v.mode = null; g.emit && g.emit('vrExit'); };
+  /** desktop emulation: draw both hands as small markers (a ball and a pointer ray) so you can see them move and reach for things */
+  function showHands(g, v) {
+    const T = g.THREE; if (!T || !g.scene3d) return; v.vis = v.vis || {};
+    for (const side of ['left', 'right']) {
+      const c = v.ctrl[side]; let m = v.vis[side];
+      if (!c || !c.sim || !c.pos || !c.dir) { if (m) m.visible = false; continue; }
+      if (!m) { const col = side === 'left' ? 0x4aa3ff : 0xff6b6b; m = new T.Group(); const ball = new T.Mesh(new T.SphereGeometry(0.045, 16, 12), new T.MeshBasicMaterial({ color: col })), ray = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, 0.4, 6), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.45 }));
+        ray.rotation.x = Math.PI / 2; ray.position.z = 0.22; m.add(ball, ray); m.userData = { ball, col }; g.scene3d.add(m); v.vis[side] = m; }
+      m.visible = true; m.position.set(c.pos.x, c.pos.y, c.pos.z); m.lookAt(c.pos.x + c.dir.x, c.pos.y + c.dir.y, c.pos.z + c.dir.z);
+      m.userData.ball.material.color.setHex(c.trigger > 0.6 ? 0xffffff : c.grip > 0.6 ? 0xffd34a : m.userData.col); m.userData.ball.scale.setScalar(c.grip > 0.6 ? 1.35 : 1);
+    }
+  }
   /** every frame: head pose (fallback), controller state */
   S.vrFrame = (g) => {
     const v = st(g).vr; if (!v.active || v.frame === g.frame) return v; v.frame = g.frame;
     if (v.mode === 'stereo') { simHead(g, v); const I = g.input; const kd = (k) => (I.isDown(k) ? 1 : 0); const cam = g.cam3d, y = U.rad(cam.yaw + v.head.yaw + v.rig.yaw), p = U.rad(v.head.pitch); v.pos = v.pos || { x: cam.pos.x, y: cam.pos.y, z: cam.pos.z }; v.head.x = v.pos.x; v.head.y = v.pos.y; v.head.z = v.pos.z; /* the head is where the camera is – VR Head and VR Gaze need a real position, not 0,0,0 */ const fwd = { x: -Math.sin(y) * Math.cos(p), y: Math.sin(p), z: -Math.cos(y) * Math.cos(p) }, right = { x: Math.cos(y), y: 0, z: -Math.sin(y) };
       v.ctrl.right = { sim: true, pos: { x: v.pos.x + fwd.x * 0.6 + right.x * 0.25, y: v.pos.y + fwd.y * 0.6 - 0.25, z: v.pos.z + fwd.z * 0.6 + right.z * 0.25 }, dir: fwd, trigger: I.mouse.down ? 1 : 0, grip: kd('e') || (I.mouse.buttons && I.mouse.buttons.has && I.mouse.buttons.has(2) ? 1 : 0), a: kd('q'), b: kd('f'), stickX: kd('d') - kd('a'), stickY: kd('s') - kd('w') };
       v.ctrl.left = v.ctrl.left || { sim: true, trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, pos: v.ctrl.right.pos, dir: fwd }; Object.assign(v.ctrl.left, { pos: v.ctrl.right.pos, dir: fwd });
-      { const EC = I.emu && I.emu.ctrl; if (EC) { const at = (o) => ({ x: v.pos.x + fwd.x * (o.z || 0.5) + right.x * (o.x || 0) + 0, y: v.pos.y + (o.y || -0.25) + fwd.y * (o.z || 0.5), z: v.pos.z + fwd.z * (o.z || 0.5) + right.z * (o.x || 0) }); for (const side of ['left', 'right']) { const o = EC[side]; if (!o) continue; const c = v.ctrl[side] = v.ctrl[side] || { sim: true }; Object.assign(c, { sim: true, trigger: +o.trigger || 0, grip: +o.grip || 0, a: +o.a || 0, b: +o.b || 0, stickX: +o.stickX || 0, stickY: +o.stickY || 0, pos: at(o), dir: fwd }); } } }
+      { const EC = I.emu && I.emu.ctrl; if (EC) { /* the hands live in the body frame (head turn only, no nod) and have their own aim – moving a hand never moves the camera */
+          const by = U.rad(cam.yaw + v.head.yaw + v.rig.yaw), bf = { x: -Math.sin(by), z: -Math.cos(by) }, br = { x: Math.cos(by), z: -Math.sin(by) };
+          for (const side of ['left', 'right']) { const o = EC[side]; if (!o) continue; const c = v.ctrl[side] = v.ctrl[side] || { sim: true }; const ay = by + U.rad(+o.ay || 0), ap = U.rad(+o.ap || 0), z = o.z == null ? 0.5 : +o.z, x = +o.x || 0;
+            Object.assign(c, { sim: true, trigger: +o.trigger || 0, grip: +o.grip || 0, a: +o.a || 0, b: +o.b || 0, stickX: +o.stickX || 0, stickY: +o.stickY || 0,
+              pos: { x: v.pos.x + bf.x * z + br.x * x, y: v.pos.y + (o.y == null ? -0.25 : +o.y), z: v.pos.z + bf.z * z + br.z * x }, dir: { x: -Math.sin(ay) * Math.cos(ap), y: Math.sin(ap), z: -Math.cos(ay) * Math.cos(ap) } }); } } }
+      showHands(g, v);
     } else if (v.mode === 'webxr') {
       const T = g.THREE; for (const h of ['left', 'right']) { const c = v.ctrl[h]; if (!c || !c.obj) continue; const gp = c.src && c.src.gamepad; if (gp) { c.trigger = gp.buttons[0] ? gp.buttons[0].value : 0; c.grip = gp.buttons[1] ? gp.buttons[1].value : 0; c.a = gp.buttons[4] ? gp.buttons[4].value : 0; c.b = gp.buttons[5] ? gp.buttons[5].value : 0; c.stickX = gp.axes[2] || 0; c.stickY = gp.axes[3] || 0; }
         const wp = new T.Vector3(), wd = new T.Vector3(0, 0, -1); c.obj.getWorldPosition(wp); wd.applyQuaternion(c.obj.getWorldQuaternion(new T.Quaternion())); c.pos = { x: wp.x, y: wp.y, z: wp.z }; c.dir = { x: wd.x, y: wd.y, z: wd.z }; }

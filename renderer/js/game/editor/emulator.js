@@ -162,7 +162,7 @@
   class Controller {
     constructor(panel) {
       this.p = panel; this.id = 'off'; this.land = false; this.sys = { level: 0.8, charging: false, net: 'wifi', dark: true, hidden: false };
-      this.head = { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 0 }; this.ctrl = { left: { trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, x: -0.25, y: -0.25, z: 0.5 }, right: { trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, x: 0.25, y: -0.25, z: 0.5 } };
+      this.head = { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 0 }; this.ctrl = { left: { trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, x: -0.25, y: -0.25, z: 0.5, ay: 0, ap: 0 }, right: { trigger: 0, grip: 0, a: 0, b: 0, stickX: 0, stickY: 0, x: 0.25, y: -0.25, z: 0.5, ay: 0, ap: 0 } };
       this.ar = { room: 'living', light: 0.85 }; this.ov = h('div', { class: 'emu-ov', 'aria-hidden': 'true' }); this.ov.hidden = true; this.el = h('div', { class: 'play-emu', hidden: true });
       this._clock = null; this.camLoopOn = false;
     }
@@ -242,7 +242,8 @@
       box.append(row(h('b', {}, 'Head'), ...this.headControls(sl), sl('Left–right', () => H.x, -2, 2, 0.05, (v) => { H.x = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Up–down', () => H.y, -1, 1, 0.05, (v) => { H.y = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Forward', () => H.z, -3, 3, 0.05, (v) => { H.z = v; push(); }, (v) => v.toFixed(2) + ' m'), h('button', { type: 'button', class: 'btn sm', onclick: () => { Object.assign(H, { yaw: 0, pitch: 0, roll: 0, x: 0, y: 0, z: 0 }); this.buildPanel(); push(); } }, 'Recenter')));
       for (const side of ['left', 'right']) { const C = this.ctrl[side]; const stick = this.pad(side + ' stick', () => [C.stickX, C.stickY], (x, y) => { C.stickX = +x.toFixed(2); C.stickY = +y.toFixed(2); push(); }, [1, 1]); stick.dataset.spring = '1';
         const btn = (k, l) => h('button', { type: 'button', class: 'btn sm', 'aria-pressed': 'false', title: l + ' (hold)', onpointerdown: (e) => { C[k] = 1; e.currentTarget.classList.add('on'); push(); }, onpointerup: (e) => { C[k] = 0; e.currentTarget.classList.remove('on'); push(); }, onpointerleave: (e) => { if (C[k]) { C[k] = 0; e.currentTarget.classList.remove('on'); push(); } } }, l);
-        box.append(row(h('b', {}, side === 'left' ? 'Left hand' : 'Right hand'), stick, btn('trigger', 'Trigger'), btn('grip', 'Grip'), btn('a', side === 'left' ? 'X' : 'A'), btn('b', side === 'left' ? 'Y' : 'B'), sl('Reach', () => C.z, 0.2, 1, 0.05, (v) => { C.z = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Height', () => C.y, -0.8, 0.4, 0.05, (v) => { C.y = v; push(); }, (v) => v.toFixed(2) + ' m'))); }
+        const mv = this.pad(side + ' hand position (drag: left–right and forward–back; the hand moves, the camera does not)', () => [C.x, -(C.z - 0.5)], (x, y) => { C.x = +x.toFixed(2); C.z = +(0.5 - y).toFixed(2); push(); }, [0.8, 0.5]);
+        box.append(row(h('b', {}, side === 'left' ? 'Left hand' : 'Right hand'), mv, stick, btn('trigger', 'Trigger'), btn('grip', 'Grip'), btn('a', side === 'left' ? 'X' : 'A'), btn('b', side === 'left' ? 'Y' : 'B'), sl('Height', () => C.y, -0.9, 0.5, 0.05, (v) => { C.y = v; push(); }, (v) => v.toFixed(2) + ' m'), sl('Aim turn', () => C.ay, -90, 90, 1, (v) => { C.ay = v; push(); }, (v) => Math.round(v) + '°'), sl('Aim up–down', () => C.ap, -80, 80, 1, (v) => { C.ap = v; push(); }, (v) => Math.round(v) + '°'))); }
       return box;
     }
     arPanel(sl, row) {

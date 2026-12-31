@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.9.29** (see `VERSION`). This policy was last reviewed for 4.9.29.
+Current version: **4.10.0** (see `VERSION`). This policy was last reviewed for 4.10.0.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,14 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.10.0 notes
+
+- **Zip writers:** folder entries are generated from file paths after stripping `..`, `.`, empty segments and leading slashes, so an asset or object name cannot write outside the extraction folder (no path traversal, no absolute paths).
+- **Generated engine code:** object, behaviour, sound and text values are emitted only as escaped string literals or validated numbers; behaviour class names are reduced to `[A-Za-z0-9_]`; expressions are accepted only if they consist of numbers, the variables a–f, arithmetic/comparison operators and a fixed list of maths functions – anything else is refused and reported instead of being pasted into code. Custom JavaScript blocks are never translated.
+- **QR codes:** colours are checked against a strict pattern and logo URLs must be `data:image/(png|jpeg|webp|gif|svg)` base64 or `https:`; everything is attribute-escaped. Gradient ids are unique per code.
+- **Bundled font:** Noto Emoji (SIL OFL 1.1), loaded from the app’s own files (no network request).
+- **VR emulator:** the hand drawing only adds three.js meshes to the game scene; no new messages or permissions.
 
 ## v4.9.29 notes
 

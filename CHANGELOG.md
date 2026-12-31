@@ -2,7 +2,19 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.9.29] — current
+## [4.10.0] — current
+
+### Fixed
+- **Godot “Install Project” failed to extract `models/…`, `scenes/…`, `scripts/…`, `data/…`.** The export zips had no entries for folders, and Godot’s installer does not create missing parent folders. Every zip written by the engine exports (and by the web archive writer used for site / PWA / publish bundles) now contains an explicit entry for each folder, written before the files in it.
+- **Icons showed as empty boxes in the AppImage / WSL2 (no emoji font on the system), and some blocks looked missing.** A small open-licence icon font (Noto Emoji, SIL OFL 1.1) is now bundled and used automatically when the system has no glyph.
+- **VR emulator – the hands now move, the camera does not.** Hands used to be glued to the head’s view direction, so reaching meant turning the whole camera. Each hand now has its own position (drag pad), height and aim, in a body frame that ignores nodding; both hands are drawn in the headset view (ball + pointer ray, white on trigger, bigger/yellow on grip), so VR Grab can actually reach objects. Trigger / grip / A / B / X / Y and the sticks were verified to fire VR Controller outputs.
+
+### Added
+- **Your blocks become real code in the engine exports.** Godot → GDScript (one script per behaviour, attached to each object as a child node), Unity → C# MonoBehaviours already attached in the scene files (Input System package *or* the old Input Manager), Unreal → C++ `UActorComponent` classes. Translated: Always, Once, Timer, Keyboard, Number, Expression, Random, Switch, Filter, Repeater, Position, Rotation, Alpha, Size, Enabled, Velocity, Spin, Destroyer, Spawn, Sound, Text, Label. Anything else (custom JavaScript, microphone, payments, collisions, …) is **listed in the script header and the README, never silently dropped**. The Godot output was imported and run in a real Godot 4.7.2 editor with every translated block (no errors); the Unity C# and Unreal C++ output has not been compiled here.
+- **Engine versions are current:** Godot **4.8**, Unity **6.3 LTS** (6000.3), Unreal Engine **5.9** (project files, READMEs, export tab labels).
+- **QR codes (`VX.qr`) are customisable:** error-correction level L/M/Q/H; dot shapes (square, rounded, dots, diamond, bars); corner-eye shapes and colours (square, rounded, circle, leaf); colour or two-colour gradient; transparent or rounded background; a centre logo (data: image or https URL, size/padding/background, level raised to H automatically); `svg()`, `dataUrl()` and `png()` output. Colours and logo URLs are validated before they reach the SVG. Verified by decoding the generated codes with a QR reader.
+
+## [4.9.29]
 
 ### Changed
 - **Rust dependencies (rust-minor-patch group):** `flate2` 1.1.10 → **1.2.0** (compression library used by the desktop app's dependencies, not called directly). Updating it also pulls in `crc32fast` 1.5.3 → 1.5.6 and two new small crates it needs, `sirocco` and `adler32furious`. All are pinned in `Cargo.lock` with their checksums. `flate2` 1.2.0 and its dependencies compile here; the whole desktop app was not built.

@@ -19,6 +19,11 @@
 
   async function zip(entries) {
     const files = [], central = []; let offset = 0;
+    { // add any parent folder that has no entry of its own – some extractors (e.g. Godot's project installer) fail on files whose folder entry is missing
+      const have = new Set(entries.filter((e) => e.dir).map((e) => clean(e.path))), add = [];
+      for (const e of entries) { const parts = clean(e.path).split('/'); parts.pop(); let acc = ''; for (const b of parts) { acc = acc ? acc + '/' + b : b; if (!have.has(acc)) { have.add(acc); add.push({ path: acc, dir: true }); } } }
+      if (add.length) entries = add.concat(entries);
+    }
     for (const e of entries) {
       const name = enc.encode(clean(e.path) + (e.dir ? '/' : '')); const raw = e.dir ? new Uint8Array(0) : bytes(e.data); const crc = crc32(raw);
       let data = raw, method = 0; if (raw.length > 64 && !NO_DEFLATE.test(e.path)) { const d = await pipe(raw, 'deflate-raw'); if (d && d.length < raw.length) { data = d; method = 8; } }

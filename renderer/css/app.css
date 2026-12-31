@@ -1,10 +1,12 @@
+/* Bundled fallback for icon glyphs (Noto Emoji, SIL OFL 1.1). Linux/WSL2/AppImage setups often have no emoji font, so every icon showed as an empty box. Only used when the system lacks the glyph. */
+@font-face { font-family: 'VX Emoji'; src: url('../fonts/NotoEmoji.ttf') format('truetype'); font-weight: 300 700; font-display: swap; }
 /* Vextra Studio – application shell styles. Colours come from the active theme (see js/core/theme.js). */
 :root {
   --bg: #0f1218; --bg2: #151921; --bg3: #1c212b; --panel: #151921;
   --border: #272d3a; --text: #d9dde6; --muted: #8993a6; --accent: #6c8cff; --accent-fg: #fff;
   --danger: #ef5b5b; --ok: #4cc38a; --warn: #f5c451; --hover: rgba(255,255,255,.06); --sel: rgba(108,140,255,.2);
-  --radius: 8px; --font: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Code", Consolas, Menlo, monospace; --canvas: #0b0d12; --dots: #202531; --shadow: rgba(0,0,0,.5);
+  --radius: 8px; --font: Inter, "Segoe UI", system-ui, -apple-system, "VX Emoji", sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", Consolas, Menlo, monospace, "VX Emoji"; --canvas: #0b0d12; --dots: #202531; --shadow: rgba(0,0,0,.5);
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.45 var(--font); }
