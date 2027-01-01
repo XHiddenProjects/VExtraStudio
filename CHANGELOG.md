@@ -2,7 +2,16 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.10.0] — current
+## [4.10.1] — current
+
+### Fixed
+- **Engine exports now contain what you built, not grey boxes.** Voxel builds, primitive-group builds (e.g. the Character / Snowman presets), OBJ models and plugin-made object types are baked into `.glb` files (geometry, vertex colours, material colours, metalness/roughness, transparency) and placed in the scene with the same position, rotation and scale as in the editor. Imported `.glb` models are fitted into a unit cube exactly like the game does, so their size matches. Draco-compressed models (which Godot cannot read) are decoded and saved as static `.glb` files – animation is not kept for those.
+- **Godot scenes keep their style:** sky colour or gradient, fog, ambient light, sun/spot lights aimed at the scene centre like the game, shadows, a current camera (the scene camera, or one built from the camera settings), material metalness / roughness / emission.
+
+### Changed
+- **Colour icons:** icons now use a bundled full-colour emoji font (Noto Color Emoji, subset to the icons the app uses, SIL OFL 1.1) so they are no longer tinted; the single-colour Noto Emoji font stays as the fallback for everything else. Colour rendering depends on the system web view (Chromium/WebView2 verified; WebKitGTK on Linux/WSL2 not verifiable here – it falls back to the single-colour font).
+
+## [4.10.0]
 
 ### Fixed
 - **Godot “Install Project” failed to extract `models/…`, `scenes/…`, `scripts/…`, `data/…`.** The export zips had no entries for folders, and Godot’s installer does not create missing parent folders. Every zip written by the engine exports (and by the web archive writer used for site / PWA / publish bundles) now contains an explicit entry for each folder, written before the files in it.

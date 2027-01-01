@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.10.0** (see `VERSION`). This policy was last reviewed for 4.10.0.
+Current version: **4.10.1** (see `VERSION`). This policy was last reviewed for 4.10.1.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,11 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.10.1 notes
+
+- **Model baking:** geometry is generated from the project’s own data by three.js and written as binary glTF with typed arrays – no project text is interpreted as code. Plugin object types are built only through the same `build()` hooks the game already runs, inside the editor, and an error in one is caught and reported instead of aborting the export. Draco decoding uses the decoder already shipped with the app.
+- **Fonts:** two OFL-licensed icon fonts are loaded from the app’s own files; no network request.
 
 ## v4.10.0 notes
 
