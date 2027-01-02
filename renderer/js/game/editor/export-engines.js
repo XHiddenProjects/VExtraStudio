@@ -135,7 +135,7 @@
         const idx = nodes.findIndex((t) => t.startsWith(`[node name="${nm}" `) && / parent="\."/.test(t.split('\n')[0]));
         if (idx < 0) continue;
         const tags = (o.tags || []).map((t) => safe(t, '')).filter(Boolean);
-        if (tags.length) nodes[idx] = nodes[idx].replace(/\]/, ` groups=[${tags.map((t) => JSON.stringify(t)).join(', ')}]]`);
+        if (tags.length) { const nl = nodes[idx].indexOf('\n'), hd = nl < 0 ? nodes[idx] : nodes[idx].slice(0, nl), rest = nl < 0 ? '' : nodes[idx].slice(nl); nodes[idx] = hd.slice(0, hd.lastIndexOf(']')) + ` groups=[${tags.map((t) => JSON.stringify(t)).join(', ')}]]` + rest; }
         if (!d3 || !SOLID3(o)) continue;
         const w = num(o.w, 1), h = num(o.h, 1), dd = num(o.d, 1), ph = physOf(o, project), solid = ['static', 'dynamic', 'kinematic'].includes(ph.body) && !ph.sensor, grav = ph.body === 'dynamic' || (ph.body === 'kinematic' && ph.kgravity);
         nodes[idx] += `\nmetadata/vx_size = Vector3(${f(w)}, ${f(h)}, ${f(dd)})` + (grav ? `\nmetadata/vx_gravity = ${f(num(ph.gravityScale, 1))}` : '');

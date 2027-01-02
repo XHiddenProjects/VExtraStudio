@@ -2,7 +2,12 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.10.2] — current
+## [4.10.3] — current
+
+### Security
+- **CodeQL alert #43 (High, "Incomplete string escaping or encoding", `export-engines.js`).** The Godot exporter added object tags to a scene node header with an unanchored `replace(/\]/, …)`. It now edits only the first line of the node entry, at its closing bracket, with plain string slicing, so tags can never be spliced into the wrong place. Tag names were already sanitised; the output is unchanged for valid projects.
+
+## [4.10.2]
 
 ### Fixed
 - **"Windows cannot find 'C:\Program'" when starting an exported Windows game.** The Play .bat passed an unquoted browser path (`C:\Program Files\…`) to `start`; paths are now quoted and the launcher no longer uses parenthesised blocks (which broke on `Program Files (x86)`).
