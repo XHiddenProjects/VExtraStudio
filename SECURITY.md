@@ -16,7 +16,7 @@
 | 3.11.x  | ⚠️ please upgrade to 4.4.x |
 | 3.10.x and older | ❌ please upgrade |
 
-Current version: **4.10.1** (see `VERSION`). This policy was last reviewed for 4.10.1.
+Current version: **4.10.2** (see `VERSION`). This policy was last reviewed for 4.10.2.
 
 ## Reporting a vulnerability
 
@@ -53,6 +53,13 @@ The repository is scanned by GitHub CodeQL. Values embedded in generated inline 
 ## v3.0.0 additions (still apply in 3.1.0)
 - **Library downloads** (`http_download`): https only, 50 MB cap, archive paths sanitised, user confirmation before anything is written. Templates and games are code: install only from sources you trust.
 - **Process runner** (`run_start`): only `npm`, `npx`, `node`; working directory must be inside a `store-export` folder; arguments limited to `[A-Za-z0-9@./:=,+-_]`; no shell is used. npm packages named in generated `package.json` files run their install scripts as usual.
+
+## v4.10.2 notes
+
+- **Windows launcher:** the exported `Play … .bat` quotes every path and takes the game file from `%~dp0`; no user data is interpolated unquoted into a command. The project title is reduced to a safe file name before it reaches the script.
+- **Engine exports:** new generated runtime scripts (`VxBody`, `VxCamera`, `VxWorld`) only read the exported game's own data; `levels.json` is parsed with the engine's JSON parser and class names from it are looked up among already-loaded classes (nothing is evaluated). Unity loads models through the glTFast package from the project's own Resources folder.
+- **Logos:** the SVG marks are static path data created with the DOM API (no markup is parsed). The glyph data was generated once from the `simple-icons` package and is checked in; it is not a dependency of the app.
+- Draco models are decoded and re-saved by three's glTF exporter inside the app; no network is used.
 
 ## v4.10.1 notes
 

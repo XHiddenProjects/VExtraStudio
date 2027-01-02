@@ -43,6 +43,10 @@
   }
 
   /** POSITION bounds of a .glb (all meshes, node transforms ignored) – enough to reproduce "fit into a unit cube" */
+  /** names of the animation clips stored inside a .glb */
+  function glbClips(bytes) {
+    try { const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); if (dv.getUint32(0, true) !== 0x46546c67) return []; const jl = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jl))); return (json.animations || []).map((a, i) => String(a.name || 'clip ' + (i + 1))); } catch (e) { return []; }
+  }
   function glbBounds(bytes) {
     try {
       const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength); if (dv.getUint32(0, true) !== 0x46546c67) return null; const jl = dv.getUint32(12, true), json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jl)));
@@ -71,6 +75,12 @@
     clone.position.sub(ct); holder.add(clone); holder.scale.setScalar(k); wrap.add(holder); return wrap;
   }
 
+  /** re-saves a decoded model WITH its skeleton and animation clips (three's own glTF exporter); null when the exporter is not available */
+  function skinnedGlb(root, clips) {
+    const K = window.VXGLTF; if (!K || !K.GLTFExporter) return Promise.resolve(null);
+    return new Promise((res) => { try { new K.GLTFExporter().parse(root, (buf) => res(buf instanceof ArrayBuffer ? new Uint8Array(buf) : null), () => res(null), { binary: true, animations: clips, onlyVisible: false, trs: true }); } catch (e) { res(null); } });
+  }
+
   async function prepare(project) {
     const out = VX.clone(project), VXRT = window.VXRT; out._bake = { baked: 0, skipped: [] };
     if (!VXRT || !VXRT.build3D) return out;
@@ -88,8 +98,8 @@
           const probe = Object.assign({}, o, { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, w: 1, h: 1, d: 1 }), key = JSON.stringify([o.type, p, o.color, o.alpha, o.material, o.matAsset, as && as.name, as && (as.kind + ':' + ((as.voxels || as.parts || []).length) + ':' + (as.text || '').length)]);
           let id = cache.get(key);
           if (!id) {
-            let root = VXRT.build3D(T, probe, env); if (draco) root = await decodedRoot(T, as, root);
-            const glb = toGlb(T, root); if (!glb) { out._bake.skipped.push((o.name || o.type) + ': nothing to draw'); continue; }
+            let root = VXRT.build3D(T, probe, env), clips = null; if (draco) { const ent = window.VXRT.glbLoad && window.VXRT.glbLoad(as); root = await decodedRoot(T, as, root); clips = ent && ent.animations && ent.animations.length ? ent.animations : null; }
+            let glb = null; if (draco && clips) glb = await skinnedGlb(root, clips); if (!glb) glb = toGlb(T, root); if (!glb) { out._bake.skipped.push((o.name || o.type) + ': nothing to draw'); continue; }
             id = '_bake_' + (cache.size + 1); cache.set(key, id); A.models[id] = { kind: 'glb', name: (o.name || (as && as.name) || o.type) + '', data: toDataUrl(glb), baked: true }; out._bake.baked++;
           }
           if (as && draco) (out._bake.drop = out._bake.drop || new Set()).add(p.model);
@@ -101,6 +111,6 @@
     return out;
   }
 
-  window.VX = window.VX || {}; VX.glbBake = { toGlb, prepare, glbBounds };
+  window.VX = window.VX || {}; VX.glbBake = { toGlb, prepare, glbBounds, glbClips };
   if (typeof module !== 'undefined' && module.exports) module.exports = VX.glbBake;
 })();

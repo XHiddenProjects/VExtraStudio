@@ -2,7 +2,26 @@
 
 All notable changes to Vextra Studio. Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
-## [4.10.1] — current
+## [4.10.2] — current
+
+### Fixed
+- **"Windows cannot find 'C:\Program'" when starting an exported Windows game.** The Play .bat passed an unquoted browser path (`C:\Program Files\…`) to `start`; paths are now quoted and the launcher no longer uses parenthesised blocks (which broke on `Program Files (x86)`).
+- **Exported games now actually play.** Walk / look / jump presets used nested bundles, Velocity in camera space, Camera, Locked Mouse and Impulse blocks that were not translated, so nothing happened and the camera stayed where it was placed. Nested bundles are flattened (recursively) and all of these blocks are translated for GDScript, C# and C++. Several key blocks on one key (for example "W held" and "W released") now work – the key state used to be consumed by the first block.
+- **Camera:** the exported camera follows the game's settings – fixed, first person, follow and orbit, mouse look (Esc frees the mouse), `Camera` block actions (follow, stop follow, move to, zoom, shake, look at, mode) – in Godot (`VxCamera.gd`), Unity (`VxCamera.cs`) and Unreal (`UVxCameraRig`). Godot 2D scenes get a Camera2D that can follow an object.
+- **Physics:** a shared body per object (`VxBody`) handles velocity in world / facing / camera space, gravity, jumping (Impulse, "only on ground"), sneaking, ground and wall checks. Objects with a physics body get collision shapes (Godot StaticBody3D, Unity BoxCollider / SphereCollider; Unreal uses the engine's collision).
+- **Unity:** coordinates are mirrored correctly (Vextra is right-handed, Unity left-handed), lights are aimed at the scene, cameras look at the game's target, and 3D models (.glb) load through the glTFast package instead of staying empty boxes. **Unreal:** rotations use the right axes, `.glb` models are imported and fitted by the importer script, and a `UVxWorld` subsystem attaches behaviours, bodies and the camera rig when the level starts.
+- Object tags become Godot groups / Unreal actor tags / Unity `VextraObject.tags`, so "find object by tag" works.
+- The two self-test failures about `sql-wasm.js` / `sql-wasm.wasm`: the self-test now builds the vendored libraries when `node_modules` exists but `npm run vendor` has not been run.
+
+### Added
+- **Animations are exported.** `.glb` skeleton animations are kept – also for Draco-compressed models (re-saved with their skeleton and clips instead of a static pose) – and played by the Animation / Model Animation blocks (play, stop, pause, resume, auto idle / walk / jump / fall) in Godot, Unity (legacy Animation) and Unreal (best effort). Keyframe clips, sprite animations and the clip names of every model are written to `animations.json`.
+- **Engine logos** on the export tabs (Godot, Unity, Unreal Engine, Linux, Apple; Simple Icons, CC0 glyphs – the marks belong to their owners) and a neutral Windows glyph.
+
+### Changed
+- Behaviour preset names no longer repeat "2D" / "3D" – the list already shows a badge.
+- Known limits: Unity and Unreal output was syntax-checked (C# and C++ parsers) but not compiled in the engines; Unreal animation playback needs the clips to be loaded; 2D physics and `fly` are not exported; gamepad (`controller`) blocks need mapping in the engine.
+
+## [4.10.1]
 
 ### Fixed
 - **Engine exports now contain what you built, not grey boxes.** Voxel builds, primitive-group builds (e.g. the Character / Snowman presets), OBJ models and plugin-made object types are baked into `.glb` files (geometry, vertex colours, material colours, metalness/roughness, transparency) and placed in the scene with the same position, rotation and scale as in the editor. Imported `.glb` models are fitted into a unit cube exactly like the game does, so their size matches. Draco-compressed models (which Godot cannot read) are decoded and saved as static `.glb` files – animation is not kept for those.

@@ -42,6 +42,30 @@
     return bad ? { err: 'uses “' + bad + '”, which has no equivalent here' } : { code: out };
   }
 
+
+  /* nested bundles: a "bundle" block holds its own graph (with bundleInput / bundleOutput sockets). The translator works on ONE flat graph, so every bundle
+     is inlined (recursively): its inner blocks get a prefixed id, wires that entered / left a socket are re-pointed at the inner socket block, and the
+     socket blocks stay in the graph as simple pass-throughs. */
+  function flatten(graph, prefix) {
+    prefix = prefix || ''; const nodes = [], wires = [], bundles = new Map(), inputs = {}, outputs = {};
+    for (const n of (graph && graph.nodes) || []) {
+      if (n.type === 'bundle' && n.graph) {
+        const inner = flatten(n.graph, prefix + n.id + '__'); nodes.push(...inner.nodes); wires.push(...inner.wires); bundles.set(n.id, inner);
+      } else {
+        nodes.push(Object.assign({}, n, { id: prefix + n.id }));
+        if (n.type === 'bundleInput') (inputs[(n.params && n.params.name) || 'in'] ||= []).push(prefix + n.id);
+        if (n.type === 'bundleOutput') (outputs[(n.params && n.params.name) || 'out'] ||= []).push(prefix + n.id);
+      }
+    }
+    for (const w of (graph && graph.wires) || []) {
+      const fromB = bundles.get(w.from), toB = bundles.get(w.to);
+      const froms = fromB ? (fromB.outputs[w.out || 'out'] || []).map((id) => ({ id, out: 'out' })) : [{ id: prefix + w.from, out: w.out || 'out' }];
+      const tos = toB ? (toB.inputs[w.in || 'in'] || []).map((id) => ({ id, in: 'in' })) : [{ id: prefix + w.to, in: w.in || 'in' }];
+      for (const a of froms) for (const b of tos) wires.push({ from: a.id, out: a.out, to: b.id, in: b.in });
+    }
+    return { nodes, wires, inputs, outputs };
+  }
+
   /* ---------- the block emitters. C = per-node context (see nodeCtx). Each returns nothing; they push lines through C. ---------- */
   const EM = {
     always(C) { C.tick(C.send('out', 'dt')); },
@@ -93,11 +117,56 @@
     enabled(C) { const m = { enable: '1', disable: '0', toggle: '2' }, st = C.p('state'); C.fn([...(m[st] ? [C.call('Enable', C.tgt(), m[st])] : C.if('v != ' + C.F(0), [C.call('Enable', C.tgt(), '1')], [C.call('Enable', C.tgt(), '0')])), ...C.send('out', C.F(1))]); },
     velocity(C) {
       if (C.p('target') && C.p('target') !== 'self') return C.unsupported('velocity on another object');
-      const src = C.p('source') || 'params', g = (k, sig) => (src === sig ? 'v' : isNum(C.p(k)) ? C.F(+C.p(k)) : C.nan);
-      C.fn([C.call('Vel', C.str(['set', 'add', 'multiply', 'stop'].includes(C.p('mode')) ? C.p('mode') : 'set'), g('x', 'signalX'), g('y', 'signalY'), g('z', 'signalZ')), ...C.send('out', C.F(1))]); C.useVel();
+      const src = C.p('source') || 'params', g = (k, sig) => (src === sig ? 'v' : isNum(C.p(k)) ? C.F(+C.p(k)) : C.nan), sp = ['world', 'facing', 'camera'].includes(C.p('space')) ? C.p('space') : 'world';
+      C.fn([C.call('Vel', C.str(['set', 'add', 'multiply', 'stop'].includes(C.p('mode')) ? C.p('mode') : 'set'), C.str(sp), g('x', 'signalX'), g('y', 'signalY'), g('z', 'signalZ')), ...C.send('out', C.F(1))]);
+    },
+    impulse(C) {
+      if (C.p('target') && C.p('target') !== 'self') return C.unsupported('impulse on another object');
+      const dir = C.p('direction') || 'up'; if (!['up', 'down', 'left', 'right'].includes(dir)) return C.unsupported('impulse direction “' + dir + '” (use up, down, left or right)');
+      C.fn([C.call('Impulse', C.str(dir), C.F(C.num('force', 450)), C.str(C.p('mode') === 'set' ? 'set' : 'add'), C.str(['x', 'y'].includes(C.p('axisOnly')) ? C.p('axisOnly') : 'all'), C.p('onlyGrounded') ? 'true' : 'false'), ...C.send('out', C.F(1))]);
+    },
+    physics(C) {
+      if (C.p('target') && C.p('target') !== 'self') return C.unsupported('physics on another object');
+      const body = ['dynamic', 'static', 'kinematic', 'none'].includes(C.p('body')) ? C.p('body') : 'dynamic', call = C.call('Phys', C.str(body), C.p('kgravity') ? 'true' : 'false', C.F(C.num('gravityScale', 1)));
+      C.fn([call, ...C.send('out', C.F(1))]); if (C.p('applyOnStart') !== false) C.start([call]);
+    },
+    camera(C) {
+      const a = C.p('action') || 'follow', known = ['follow', 'stopFollow', 'moveTo', 'zoom', 'shake', 'mode3d', 'look', 'lookAt'];
+      if (!known.includes(a)) return C.unsupported('camera action “' + a + '”');
+      const mode = ['follow', 'orbit', 'fps', 'fixed'].includes(C.p('mode')) ? C.p('mode') : 'follow', tg = (a === 'look' || a === 'mode3d' || a === 'follow' || a === 'lookAt') ? C.tgt() : C.nul;
+      C.fn([C.call('Cam', C.str(a), tg, C.str(mode), C.F(C.num('value', 1)), C.F(C.num('x', 0)), C.F(C.num('y', 0)), C.F(C.num('z', 0)), C.F(C.num('distance', 8)), C.F(C.num('height', 3)), C.F(C.num('eye', 0.7)), C.F(C.num('lerp', 0.1)), C.F(C.num('sensitivity', 0.15))), ...C.send('out', C.F(1))]);
+    },
+    lockedMouse(C) {
+      const k = C.num('sensitivity', 1), click = C.p('lockOnClick') === false ? 'false' : 'true';
+      C.start([C.call('MouseLock', 'true', click)]);
+      C.tick(C.if(C.call('MouseTake', C.F(k)), [...C.send('dx', C.call('MouseDx')), ...C.send('dy', C.call('MouseDy')), ...C.send('out', C.F(1))]));
+      C.fn([...C.if(C.eq('port', 'lock'), [C.call('MouseLock', 'true', click)]), ...C.if(C.eq('port', 'unlock'), [C.call('MouseLock', 'false', click)])]);
+    },
+    touchButton(C) {
+      const k = keyOf(C.p('key')); C.note('on-screen touch buttons are not exported; ' + (k ? 'the “' + C.p('key') + '” key does the same on a keyboard' : 'it has no key, so it does nothing here'));
+      if (!k) return; C.tick([...C.if(C.key(k, 'down'), C.send('down', C.F(1))), ...C.if(C.key(k, 'held'), [...C.send('held', 'dt'), ...C.send('out', 'dt')]), ...C.if(C.key(k, 'up'), C.send('up', C.F(1)))]);
     },
     fly(C) { C.unsupported('fly (needs Vextra’s physics runtime)'); },
-    sneak(C) { C.unsupported('sneak (needs Vextra’s physics runtime)'); },
+    sneak(C) {
+      const k = keyOf(C.p('key') || 'shift'); if (!k) return C.unsupported('sneak key “' + C.p('key') + '”');
+      C.tick([C.call('Sneak', C.key(k, 'held'), C.F(C.num('scale', 0.4)))]); C.fn(C.send('out', C.F(1)));
+    },
+    bundleInput(C) { C.fn(C.send('out', 'v')); },
+    bundleOutput(C) { C.fn(C.send('out', 'v')); },
+    modelAnimation(C) {
+      const clip = String(C.p('clip') == null ? '' : C.p('clip')), loop = C.p('loop') === false ? 'false' : 'true', sp = C.F(C.num('speed', 1)), fd = C.F(C.num('fade', 0.2)), t = C.tgt();
+      const play = C.call('Anim', C.str('play'), t, C.str(clip), loop, sp, fd);
+      C.fn([...C.if(C.eq('port', 'play'), [play, ...C.send('started', C.F(1))]), ...C.if(C.eq('port', 'stop'), [C.call('Anim', C.str('stop'), t, C.str(clip), loop, sp, fd)]), ...C.if(C.eq('port', 'pause'), [C.call('Anim', C.str('pause'), t, C.str(clip), loop, sp, fd)]), ...C.if(C.eq('port', 'resume'), [C.call('Anim', C.str('resume'), t, C.str(clip), loop, sp, fd)])]);
+      if (C.p('auto')) C.start([play]);
+    },
+    animation(C) {
+      const act = C.p('action') || 'play', t = C.tgt(), clip = String(C.p('clip') || C.p('anim') || ''), mode = C.p('mode'), loop = mode === 'once' ? 'false' : 'true', sp = C.F(C.num('speed', 1)), fd = C.F(C.num('fade', 0.2));
+      if (act === 'auto') { C.tick([C.call('AnimAuto', t, C.str(String(C.p('idle') || '')), C.str(String(C.p('walk') || '')), C.str(String(C.p('jump') || '')), C.str(String(C.p('fall') || '')), C.F(C.num('moveSpeed', 0) || 0.1), fd)]); C.fn(C.send('out', C.F(1))); return; }
+      if (!['play', 'pause', 'resume', 'stop'].includes(act)) return C.unsupported('animation action “' + act + '” (only play, auto, pause, resume and stop are exported)');
+      const call = (a) => C.call('Anim', C.str(a), t, C.str(clip), loop, sp, fd);
+      C.fn([...C.if(C.eq('port', 'in'), [call(act), ...C.send('out', C.F(1))]), ...C.if(C.eq('port', 'stop'), [call('stop')]), ...C.if(C.eq('port', 'pause'), [call('pause')]), ...C.if(C.eq('port', 'resume'), [call('resume')])]);
+      C.note('sprite-frame and keyframe animations are exported as data (animations.json) and are not played by the script; 3D model clips (.glb) are');
+    },
     spin(C) { if (C.p('target') && C.p('target') !== 'self') return C.unsupported('spin on another object'); const sp = C.p('source') === 'signal' ? 'v' : C.F(C.num('speed', 180)); C.fn([C.call('Spin', C.str(C.p('mode') === 'add' ? 'add' : 'set'), C.str(['x', 'y', 'z'].includes(C.p('axis')) ? C.p('axis') : 'y'), sp), ...C.send('out', C.F(1))]); C.useSpin(); },
     destroyer(C) { C.fn([C.call('Destroy', C.tgt(), C.F(C.num('delay', 0))), ...C.send('out', C.F(1))]); },
     spawn(C) { const t = String(C.p('template') || ''); if (!t) return C.unsupported('spawn without a template'); C.fn([C.call('Spawn', C.str(t), String(Math.max(1, Math.min(200, Math.round(C.num('count', 1))))), C.F(C.num('offsetX', 0)), C.F(C.num('offsetY', 0)), C.F(C.num('offsetZ', 0))), ...C.send('out', C.F(1))]); },
@@ -106,11 +175,11 @@
     label(C) { C.fn([C.call('Say', C.str(C.p('text') == null ? '' : C.p('text')), 'v'), ...C.send('out', 'v')]); }
   };
   /* blocks whose behaviour we deliberately do not translate – the reason is shown to the user */
-  const WHY = { custom: 'custom JavaScript', collision: 'needs the engine’s collision events (add an Area / collider callback)', gesture: 'touch gestures', controller: 'gamepad mapping', sensor: 'device sensors', mailbox: 'messages between objects', microphone: 'microphone', hearing: 'microphone', paywall: 'payments', store: 'in-app store', ad: 'ads', bundle: 'nested bundle' };
+  const WHY = { custom: 'custom JavaScript', collision: 'needs the engine’s collision events (add an Area / collider callback)', gesture: 'touch gestures', controller: 'gamepad mapping (map the buttons in the engine’s input settings)', sensor: 'device sensors', mailbox: 'messages between objects', microphone: 'microphone', hearing: 'microphone', paywall: 'payments', store: 'in-app store', ad: 'ads' };
 
   /* ---------- per-language syntax + runtime helper preludes ---------- */
   function adapter(L) {
-    const A = { L, nan: LANGS[L].nan, F: LANGS[L].f, str: LANGS[L].str, L_and: LANGS[L].and };
+    const A = { L, nul: L === 'cpp' ? 'nullptr' : L === 'cs' ? 'null' : 'null', nan: LANGS[L].nan, F: LANGS[L].f, str: LANGS[L].str, L_and: LANGS[L].and };
     A.then = () => (L === 'gd' ? ':' : '{');
     A.ind = (lines) => lines.map((l) => (L === 'gd' ? '\t' : '    ') + l);
     A.endIf = () => (L === 'gd' ? [] : ['}']);
@@ -131,16 +200,37 @@
 # This node is added as a child of the object it belongs to; "o" is that object.
 
 var o
-var _vel := Vector3.ZERO
 var _spin := Vector3.ZERO
 var _prev_keys := {}
+var _cur_keys := {}
 var _time := 0.0
 
 func _vx_find(n: String):
 	if n == "self" or n == "":
 		return o
 	var root := get_tree().current_scene
-	return root.find_child(n, true, false) if root != null else null
+	if root == null:
+		return null
+	var g := get_tree().get_nodes_in_group(n)
+	if g.size() > 0:
+		return g[0]
+	return root.find_child(n, true, false)
+
+func _vx_body():
+	var b = o.get_node_or_null("VxBody")
+	if b == null and o.has_meta("vx_body_ref"):
+		b = o.get_meta("vx_body_ref")
+	if b == null:
+		b = load("res://scripts/VxBody.gd").new()
+		b.name = "VxBody"
+		b.o = o
+		b.is3d = o is Node3D
+		o.set_meta("vx_body_ref", b)
+		o.add_child.call_deferred(b)
+	return b
+
+func _vx_rig():
+	return get_tree().get_first_node_in_group("vx_camera")
 
 func _vx_pos(t, mode: String, x: float, y: float, z: float) -> void:
 	if t == null:
@@ -202,14 +292,115 @@ func _vx_enable(t, state: int) -> void:
 	t.visible = on
 	t.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
 
-func _vx_vel(mode: String, x: float, y: float, z: float) -> void:
-	if mode == "stop":
-		_vel = Vector3.ZERO
+func _vx_vel(mode: String, sp: String, x: float, y: float, z: float) -> void:
+	_vx_body().set_vel(mode, sp, x, y, z)
+
+func _vx_impulse(dir: String, force: float, mode: String, axis: String, grounded: bool) -> void:
+	_vx_body().impulse(dir, force, mode, axis, grounded)
+
+func _vx_phys(body: String, kgravity: bool, gs: float) -> void:
+	_vx_body().set_physics(body, kgravity, gs)
+
+func _vx_sneak(held: bool, scale: float) -> void:
+	_vx_body().move_scale = scale if held else 1.0
+
+func _vx_cam(action: String, t, m: String, value: float, x: float, y: float, z: float, dist: float, h: float, ey: float, lerp_k: float, sens: float) -> void:
+	var r = _vx_rig()
+	if r != null:
+		r.command(action, t, m, value, x, y, z, dist, h, ey, lerp_k, sens)
+
+func _vx_mouse_lock(on: bool, click: bool) -> void:
+	var r = _vx_rig()
+	if r != null:
+		r.mouse_lock(on, click)
+
+func _vx_mouse_take(k: float) -> bool:
+	var r = _vx_rig()
+	return r != null and r.mouse_take(k)
+
+func _vx_mouse_dx() -> float:
+	var r = _vx_rig()
+	return r.mdx if r != null else 0.0
+
+func _vx_mouse_dy() -> float:
+	var r = _vx_rig()
+	return r.mdy if r != null else 0.0
+
+func _vx_anim_player(t):
+	if t == null:
+		return null
+	var ps = t.find_children("*", "AnimationPlayer", true, false)
+	return ps[0] if ps.size() > 0 else null
+
+func _vx_clips(ap) -> Array:
+	var names := []
+	for n in ap.get_animation_list():
+		if n != "RESET":
+			names.append(String(n))
+	return names
+
+func _vx_clip(ap, clip: String) -> String:
+	var names := _vx_clips(ap)
+	if names.is_empty():
+		return ""
+	if clip == "":
+		return names[0]
+	if clip in names:
+		return clip
+	if clip.is_valid_int() and int(clip) >= 0 and int(clip) < names.size():
+		return names[int(clip)]
+	for n in names:
+		if n.to_lower() == clip.to_lower():
+			return n
+	return ""
+
+func _vx_anim(action: String, t, clip: String, loop: bool, speed: float, fade: float) -> void:
+	var ap = _vx_anim_player(t)
+	if ap == null:
 		return
-	var v := [x, y, z]
-	for i in 3:
-		if is_nan(v[i]): continue
-		_vel[i] = (_vel[i] + v[i]) if mode == "add" else (_vel[i] * v[i] if mode == "multiply" else v[i])
+	match action:
+		"play":
+			var nm := _vx_clip(ap, clip)
+			if nm == "" or (ap.current_animation == nm and ap.is_playing()):
+				return
+			ap.get_animation(nm).loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+			ap.speed_scale = speed
+			ap.play(nm, fade)
+		"stop":
+			ap.stop()
+		"pause":
+			ap.pause()
+		"resume":
+			if ap.current_animation != "":
+				ap.play()
+
+func _vx_detect(ap, role: String) -> String:
+	var rx := RegEx.new()
+	rx.compile({"idle": "(?i)idle|stand|rest|breath|wait|default", "walk": "(?i)walk|run|move|jog|sprint|step", "jump": "(?i)jump|rise|up|leap|hop", "fall": "(?i)fall|drop|down|land|air"}[role])
+	for n in _vx_clips(ap):
+		if rx.search(n) != null:
+			return n
+	return ""
+
+func _vx_anim_auto(t, idle: String, walk: String, jump: String, fall: String, thr: float, fade: float) -> void:
+	var ap = _vx_anim_player(t)
+	if ap == null:
+		return
+	var b = _vx_body()
+	var st := "idle"
+	if b.gravity_on and not b.grounded:
+		st = "jump" if b.vel.y > 0.0 else "fall"
+	elif b.speed_h > thr:
+		st = "walk"
+	var nm: String = {"idle": idle, "walk": walk, "jump": jump, "fall": fall}[st]
+	if nm == "":
+		nm = _vx_detect(ap, st)
+	if nm == "" and st == "fall":
+		nm = _vx_detect(ap, "jump")
+	if nm == "":
+		nm = _vx_detect(ap, "idle")
+	if nm != "":
+		_vx_anim("play", t, nm, true, 1.0, fade)
 
 func _vx_spin(mode: String, axis: String, speed: float) -> void:
 	var i := 0 if axis == "x" else (2 if axis == "z" else 1)
@@ -230,8 +421,8 @@ func _vx_spawn(template: String, count: int, ox: float, oy: float, oz: float) ->
 		return
 	for i in count:
 		var c = tpl.duplicate()
-		tpl.get_parent().add_child(c)
 		c.visible = true
+		tpl.get_parent().add_child.call_deferred(c)
 		_vx_pos(c, "add", ox, oy, oz)
 
 func _vx_sound(path: String, volume: float, pitch: float, loop: bool) -> void:
@@ -274,7 +465,7 @@ func _vx_every(n: int, k: int) -> bool:
 func _vx_key(k: Key, mode: String) -> bool:
 	var now := Input.is_key_pressed(k)
 	var was: bool = _prev_keys.get(k, false)
-	_prev_keys[k] = now
+	_cur_keys[k] = now
 	if mode == "held": return now
 	if mode == "up": return was and not now
 	return now and not was
@@ -292,18 +483,21 @@ using UnityEngine.InputSystem;
 public class ${cls} : MonoBehaviour
 {
     public bool is2D;                       // 2D objects use Vextra's y-down pixel space (flipped to Unity's y-up)
-    Vector3 _vel, _spin;
-    readonly Dictionary<string, bool> _prevKeys = new Dictionary<string, bool>();
+    Vector3 _spin;
+    Dictionary<string, bool> _prevKeys = new Dictionary<string, bool>();
+    readonly Dictionary<string, bool> _curKeys = new Dictionary<string, bool>();
 
     GameObject VxFind(string n)
     {
         if (n == "self" || n == "") return gameObject;
+        foreach (var vo in FindObjectsByType<VextraObject>(FindObjectsSortMode.None)) if (vo.tags != null && System.Array.IndexOf(vo.tags, n) >= 0) return vo.gameObject;
         return GameObject.Find(n);
     }
     void VxPos(GameObject t, string mode, float x, float y, float z)
     {
         if (t == null) return;
         if (is2D && !float.IsNaN(y)) y = -y;
+        if (!is2D && !float.IsNaN(z)) z = -z;                 // Vextra is right-handed (−Z forward), Unity is left-handed
         var p = t.transform.position;
         if (mode == "add") p += new Vector3(float.IsNaN(x) ? 0 : x, float.IsNaN(y) ? 0 : y, float.IsNaN(z) ? 0 : z);
         else { if (!float.IsNaN(x)) p.x = x; if (!float.IsNaN(y)) p.y = y; if (!float.IsNaN(z)) p.z = z; }
@@ -314,7 +508,7 @@ public class ${cls} : MonoBehaviour
         if (t == null) return;
         var e = t.transform.eulerAngles;
         if (is2D) { e.z = mode == "add" ? e.z - a : -a; }
-        else { int i = axis == "x" ? 0 : (axis == "z" ? 2 : 1); e[i] = mode == "add" ? e[i] + a : a; }
+        else { int i = axis == "x" ? 0 : (axis == "z" ? 2 : 1); if (i != 2) a = -a; e[i] = mode == "add" ? e[i] + a : a; }
         t.transform.eulerAngles = e;
     }
     void VxAlpha(GameObject t, string mode, float a)
@@ -337,11 +531,63 @@ public class ${cls} : MonoBehaviour
         if (t == null) return;
         t.SetActive(state == 1 || (state == 2 && !t.activeSelf));
     }
-    void VxVel(string mode, float x, float y, float z)
+    VxBody VxB()
     {
-        if (mode == "stop") { _vel = Vector3.zero; return; }
-        var v = new[] { x, y, z };
-        for (int i = 0; i < 3; i++) { if (float.IsNaN(v[i])) continue; _vel[i] = mode == "add" ? _vel[i] + v[i] : (mode == "multiply" ? _vel[i] * v[i] : v[i]); }
+        var b = GetComponent<VxBody>();
+        if (b == null) { b = gameObject.AddComponent<VxBody>(); b.is2D = is2D; var sz = transform.lossyScale; b.size = sz; }
+        return b;
+    }
+    void VxVel(string mode, string space, float x, float y, float z) { VxB().SetVel(mode, space, x, y, z); }
+    void VxImpulse(string dir, float force, string mode, string axis, bool grounded) { VxB().Impulse(dir, force, mode, axis, grounded); }
+    void VxPhys(string body, bool kgravity, float gs) { VxB().SetPhysics(body, kgravity, gs); }
+    void VxSneak(bool held, float scale) { VxB().moveScale = held ? scale : 1f; }
+    void VxCam(string action, GameObject t, string m, float value, float x, float y, float z, float dist, float h, float ey, float lerp, float sens)
+    {
+        if (VxCamera.Instance != null) VxCamera.Instance.Command(action, t, m, value, x, y, z, dist, h, ey, lerp, sens);
+    }
+    void VxMouseLock(bool on, bool click) { if (VxCamera.Instance != null) VxCamera.Instance.MouseLock(on, click); }
+    bool VxMouseTake(float k) { return VxCamera.Instance != null && VxCamera.Instance.MouseTake(k); }
+    float VxMouseDx() { return VxCamera.Instance != null ? VxCamera.Instance.mdx : 0f; }
+    float VxMouseDy() { return VxCamera.Instance != null ? VxCamera.Instance.mdy : 0f; }
+    Animation VxAnimation(GameObject t) { return t == null ? null : t.GetComponentInChildren<Animation>(); }
+    string VxClip(Animation a, string clip)
+    {
+        var names = new List<string>(); foreach (AnimationState st in a) names.Add(st.name);
+        if (names.Count == 0) return "";
+        if (clip == "") return names[0];
+        if (names.Contains(clip)) return clip;
+        int idx; if (int.TryParse(clip, out idx) && idx >= 0 && idx < names.Count) return names[idx];
+        foreach (var n in names) if (n.ToLowerInvariant() == clip.ToLowerInvariant()) return n;
+        return "";
+    }
+    void VxAnim(string action, GameObject t, string clip, bool loop, float speed, float fade)
+    {
+        var a = VxAnimation(t); if (a == null) return;
+        if (action == "play")
+        {
+            var nm = VxClip(a, clip); if (nm == "" || (a.IsPlaying(nm) && a[nm].enabled)) return;
+            a[nm].wrapMode = loop ? WrapMode.Loop : WrapMode.Once; a[nm].speed = speed; a.CrossFade(nm, fade);
+        }
+        else if (action == "stop") a.Stop();
+        else if (action == "pause") { foreach (AnimationState st in a) st.speed = 0f; }
+        else if (action == "resume") { foreach (AnimationState st in a) if (st.speed == 0f) st.speed = 1f; }
+    }
+    string VxDetect(Animation a, string role)
+    {
+        string rx = role == "idle" ? "idle|stand|rest|breath|wait|default" : role == "walk" ? "walk|run|move|jog|sprint|step" : role == "jump" ? "jump|rise|up|leap|hop" : "fall|drop|down|land|air";
+        foreach (AnimationState st in a) if (System.Text.RegularExpressions.Regex.IsMatch(st.name, rx, System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return st.name;
+        return "";
+    }
+    void VxAnimAuto(GameObject t, string idle, string walk, string jump, string fall, float thr, float fade)
+    {
+        var a = VxAnimation(t); if (a == null) return;
+        var b = VxB(); string st = "idle";
+        if (b.gravityOn && !b.grounded) st = b.vel.y > 0f ? "jump" : "fall"; else if (b.speedH > thr) st = "walk";
+        string nm = st == "idle" ? idle : st == "walk" ? walk : st == "jump" ? jump : fall;
+        if (nm == "") nm = VxDetect(a, st);
+        if (nm == "" && st == "fall") nm = VxDetect(a, "jump");
+        if (nm == "") nm = VxDetect(a, "idle");
+        if (nm != "") VxAnim("play", t, nm, true, 1f, fade);
     }
     void VxSpin(string mode, string axis, float speed)
     {
@@ -382,7 +628,7 @@ public class ${cls} : MonoBehaviour
         KeyCode kc; if (!System.Enum.TryParse(legacyName, out kc)) return false;
         now = Input.GetKey(kc);
 #endif
-        _prevKeys[isName] = now;
+        _curKeys[isName] = now;
         if (mode == "held") return now;
         if (mode == "up") return was && !now;
         return now && !was;
@@ -394,7 +640,7 @@ public class ${cls} : MonoBehaviour
 
   /* ---------- node-graph → function bodies ---------- */
   function translateBehavior(L, beh, bid, ctx) {
-    const A = adapter(L), g = beh.graph || { nodes: [], wires: [] }, nodes = g.nodes || [], wires = g.wires || [], cls = ctx.cls, name = beh.name || bid;
+    const A = adapter(L), g = flatten(beh.graph || { nodes: [], wires: [] }), nodes = g.nodes || [], wires = g.wires || [], cls = ctx.cls, name = beh.name || bid;
     const fields = [], startL = [], tickL = [], fns = [], notes = [], unsupported = [], used = { vel: false, spin: false }, ids = new Map();
     nodes.forEach((n, i) => ids.set(n.id, 'n' + i));
     const fnName = (nid) => (L === 'gd' ? '_' : '') + 'node_' + ids.get(nid);
@@ -437,7 +683,7 @@ public class ${cls} : MonoBehaviour
       return [sig, ...A.ind(body), ...(L === 'gd' ? [] : ['}'])].join(NL);
     };
     if (L === 'gd') {
-      const gdTick = ['_time += dt', ...tickL.map((l) => A.semi(l))];
+      const gdTick = ['_time += dt', ...tickL.map((l) => A.semi(l)), '_prev_keys = _cur_keys.duplicate()'];
       let s = PRELUDE.gd(cls, name) + NL + (header.length ? header.join(NL) + NL + NL : '') + fields.map((f) => `var ${f.name} = ${fi(f)}`).join(NL) + (fields.length ? NL + NL : '') + fns.map(fnDecl).join(NL + NL) + (fns.length ? NL + NL : '');
       s += `func _ready() -> void:\n\to = get_parent()\n${startL.length ? startL.map((l) => '\t' + A.semi(l)).join(NL) + NL : ''}\nfunc _process(dt: float) -> void:\n${gdTick.map((l) => '\t' + l).join(NL)}\n`;
       if (used.vel) s += `\tif _vel != Vector3.ZERO and o != null:\n\t\t_vx_pos(o, "add", _vel.x * dt, _vel.y * dt, _vel.z * dt)\n`;
@@ -450,16 +696,16 @@ public class ${cls} : MonoBehaviour
       if (header.length) s = s.replace('public class', header.join(NL) + NL + 'public class');
       s += fields.map((f) => `    ${f.type === 'int' ? 'int' : f.type === 'bool' ? 'bool' : 'float'} ${f.name} = ${fi(f)};`).join(NL) + (fields.length ? NL + NL : '') + fns.map(sig).join(NL + NL) + (fns.length ? NL + NL : '');
       s += `    void Start()\n    {\n${startL.map((l) => '        ' + A.semi(l)).join(NL)}\n    }\n\n    void Update()\n    {\n        float dt = Time.deltaTime;\n${tickL.map((l) => '        ' + A.semi(l)).join(NL)}\n`;
-      if (used.vel) s += `        if (_vel != Vector3.zero) VxPos(gameObject, "add", _vel.x * dt, is2D ? -_vel.y * dt : _vel.y * dt, _vel.z * dt);\n`;
-      if (used.spin) s += `        if (_spin != Vector3.zero) transform.Rotate(is2D ? new Vector3(0, 0, -_spin.y * dt) : _spin * dt);\n`;
+      s += '        _prevKeys = new Dictionary<string, bool>(_curKeys);\n';
+      if (used.spin) s += `        if (_spin != Vector3.zero) transform.Rotate(is2D ? new Vector3(0, 0, -_spin.y * dt) : new Vector3(-_spin.x, -_spin.y, _spin.z) * dt);\n`;
       s += '    }\n}\n';
       return { files: [{ path: 'Assets/Vextra/Behaviours/' + cls + '.cs', data: s }] };
     }
     // C++ (Unreal)
     const U = 'U' + cls, fh = ['#pragma once', '', '#include "CoreMinimal.h"', '#include "Components/ActorComponent.h"', `#include "${cls}.generated.h"`, '',
       `/** Vextra Studio behaviour "${name}" – translated from blocks into C++ for Unreal Engine 5.9. Add it to an Actor (the importer script does this when the module is compiled). */`, `UCLASS(ClassGroup=(Vextra), meta=(BlueprintSpawnableComponent))`, `class ${U} : public UActorComponent`, '{', '\tGENERATED_BODY()', 'public:', `\t${U}();`, '\tvirtual void BeginPlay() override;', '\tvirtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;', '',
-      '\t/** 2D objects use Vextra\'s y-down pixel space */', '\tUPROPERTY(EditAnywhere, Category="Vextra") bool bIs2D = false;', '', 'private:', '\tFVector Vel = FVector::ZeroVector;', '\tFVector Spin = FVector::ZeroVector;', '\tTMap<int64, bool> PrevKeys;',
-      '\tAActor* VxFind(const FString& N);', '\tvoid VxPos(AActor* T, const FString& Mode, float X, float Y, float Z);', '\tvoid VxRot(AActor* T, const FString& Mode, const FString& Axis, float A);', '\tvoid VxAlpha(AActor* T, const FString& Mode, float A);', '\tvoid VxScale(AActor* T, const FString& Mode, float W, float H, float D);', '\tvoid VxEnable(AActor* T, int32 State);', '\tvoid VxVel(const FString& Mode, float X, float Y, float Z);', '\tvoid VxSpin(const FString& Mode, const FString& Axis, float Speed);', '\tvoid VxDestroy(AActor* T, float Delay);', '\tvoid VxSpawn(const FString& Template, int32 Count, float Ox, float Oy, float Oz);', '\tvoid VxSound(const FString& Path, float Volume, float Pitch, bool bLoop);', '\tvoid VxSay(const FString& Template, float V);', '\tfloat VxRand01();', '\tfloat VxRandRange(float A, float B);', '\tfloat VxRandInt(int32 A, int32 B);', '\tfloat VxRound(float X, int32 Dec);', '\tfloat VxFloor(float X, int32 Dec);', '\tfloat VxCeil(float X, int32 Dec);', '\tbool VxEvery(int32 N, int32 K);', '\tbool VxKey(const FKey& Key, const FString& Mode);',
+      '\t/** 2D objects use Vextra\'s y-down pixel space */', '\tUPROPERTY(EditAnywhere, Category="Vextra") bool bIs2D = false;', '', 'private:', '\tFVector Spin = FVector::ZeroVector;', '\tTMap<int64, bool> PrevKeys;', '\tTMap<int64, bool> CurKeys;', '\tclass UVxBody* VxB();',
+      '\tAActor* VxFind(const FString& N);', '\tvoid VxPos(AActor* T, const FString& Mode, float X, float Y, float Z);', '\tvoid VxRot(AActor* T, const FString& Mode, const FString& Axis, float A);', '\tvoid VxAlpha(AActor* T, const FString& Mode, float A);', '\tvoid VxScale(AActor* T, const FString& Mode, float W, float H, float D);', '\tvoid VxEnable(AActor* T, int32 State);', '\tvoid VxVel(const FString& Mode, const FString& Space, float X, float Y, float Z);', '\tvoid VxImpulse(const FString& Dir, float Force, const FString& Mode, const FString& Axis, bool bGrounded);', '\tvoid VxPhys(const FString& Body, bool bKGravity, float Gs);', '\tvoid VxSneak(bool bHeld, float Scale);', '\tvoid VxCam(const FString& Action, AActor* T, const FString& M, float Value, float X, float Y, float Z, float Dist, float H, float Ey, float Lerp, float Sens);', '\tvoid VxMouseLock(bool bOn, bool bClick);', '\tbool VxMouseTake(float K);', '\tfloat VxMouseDx();', '\tfloat VxMouseDy();', '\tclass USkeletalMeshComponent* VxSkel(AActor* T);', '\tvoid VxAnim(const FString& Action, AActor* T, const FString& Clip, bool bLoop, float Speed, float Fade);', '\tvoid VxAnimAuto(AActor* T, const FString& Idle, const FString& Walk, const FString& Jump, const FString& Fall, float Thr, float Fade);', '\tvoid VxSpin(const FString& Mode, const FString& Axis, float Speed);', '\tvoid VxDestroy(AActor* T, float Delay);', '\tvoid VxSpawn(const FString& Template, int32 Count, float Ox, float Oy, float Oz);', '\tvoid VxSound(const FString& Path, float Volume, float Pitch, bool bLoop);', '\tvoid VxSay(const FString& Template, float V);', '\tfloat VxRand01();', '\tfloat VxRandRange(float A, float B);', '\tfloat VxRandInt(int32 A, int32 B);', '\tfloat VxRound(float X, int32 Dec);', '\tfloat VxFloor(float X, int32 Dec);', '\tfloat VxCeil(float X, int32 Dec);', '\tbool VxEvery(int32 N, int32 K);', '\tbool VxKey(const FKey& Key, const FString& Mode);',
       ...fields.map((f) => `\t${f.type === 'int' ? 'int32' : f.type === 'bool' ? 'bool' : 'float'} ${f.name} = ${fi(f)};`), ...fns.map((f) => `\tvoid ${fnName(f.id)}(const FString& port, float v);`), '};', ''];
     const cppRt = `#include "${cls}.h"
 #include "GameFramework/Actor.h"
@@ -471,13 +717,21 @@ public class ${cls} : MonoBehaviour
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Sound/SoundBase.h"
+#include "UObject/UObjectIterator.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/AnimSingleNodeInstance.h"
+#include "Engine/SkeletalMesh.h"
+#include "VxBody.h"
+#include "VxCameraRig.h"
 
 ${U}::${U}() { PrimaryComponentTick.bCanEverTick = true; }
 
 AActor* ${U}::VxFind(const FString& N)
 {
 	if (N == TEXT("self") || N.IsEmpty()) return GetOwner();
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It) { if (It->GetActorLabel() == N || It->GetName() == N) return *It; }
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It) { if (It->ActorHasTag(FName(*N))) return *It; }
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It) { if (It->ActorHasTag(FName(*(TEXT("vx:") + N))) || It->GetName() == N) return *It; }
 	return nullptr;
 }
 void ${U}::VxPos(AActor* T, const FString& Mode, float X, float Y, float Z)
@@ -495,10 +749,11 @@ void ${U}::VxRot(AActor* T, const FString& Mode, const FString& Axis, float A)
 {
 	if (!T) return;
 	FRotator R = T->GetActorRotation();
+	// Unreal is left-handed: Vextra rotation about x → pitch, about y → −yaw, about z → −roll
 	if (bIs2D) { R.Pitch = (Mode == TEXT("add")) ? R.Pitch - A : -A; }
-	else if (Axis == TEXT("y")) R.Yaw = (Mode == TEXT("add")) ? R.Yaw + A : A;
-	else if (Axis == TEXT("x")) R.Roll = (Mode == TEXT("add")) ? R.Roll + A : A;
-	else R.Pitch = (Mode == TEXT("add")) ? R.Pitch + A : A;
+	else if (Axis == TEXT("y")) R.Yaw = (Mode == TEXT("add")) ? R.Yaw - A : -A;
+	else if (Axis == TEXT("x")) R.Pitch = (Mode == TEXT("add")) ? R.Pitch + A : A;
+	else R.Roll = (Mode == TEXT("add")) ? R.Roll - A : -A;
 	T->SetActorRotation(R);
 }
 void ${U}::VxAlpha(AActor* T, const FString& Mode, float A)
@@ -521,11 +776,76 @@ void ${U}::VxEnable(AActor* T, int32 State)
 	const bool bOn = (State == 1) || (State == 2 && T->IsHidden());
 	T->SetActorHiddenInGame(!bOn); T->SetActorEnableCollision(bOn); T->SetActorTickEnabled(bOn);
 }
-void ${U}::VxVel(const FString& Mode, float X, float Y, float Z)
+UVxBody* ${U}::VxB()
 {
-	if (Mode == TEXT("stop")) { Vel = FVector::ZeroVector; return; }
-	float V[3] = { X, Y, Z };
-	for (int32 i = 0; i < 3; i++) { if (FMath::IsNaN(V[i])) continue; Vel[i] = Mode == TEXT("add") ? Vel[i] + V[i] : (Mode == TEXT("multiply") ? Vel[i] * V[i] : V[i]); }
+	AActor* O = GetOwner(); if (!O) return nullptr;
+	UVxBody* B = O->FindComponentByClass<UVxBody>();
+	if (!B) { B = NewObject<UVxBody>(O, TEXT("VxBody")); B->bIs2D = bIs2D; B->Size = O->GetActorScale3D(); B->RegisterComponent(); }
+	return B;
+}
+void ${U}::VxVel(const FString& Mode, const FString& Space, float X, float Y, float Z) { if (UVxBody* B = VxB()) B->SetVel(Mode, Space, X, Y, Z); }
+void ${U}::VxImpulse(const FString& Dir, float Force, const FString& Mode, const FString& Axis, bool bGrounded) { if (UVxBody* B = VxB()) B->Impulse(Dir, Force, Mode, Axis, bGrounded); }
+void ${U}::VxPhys(const FString& Body, bool bKGravity, float Gs) { if (UVxBody* B = VxB()) B->SetPhysics(Body, bKGravity, Gs); }
+void ${U}::VxSneak(bool bHeld, float Scale) { if (UVxBody* B = VxB()) B->MoveScale = bHeld ? Scale : 1.f; }
+void ${U}::VxCam(const FString& Action, AActor* T, const FString& M, float Value, float X, float Y, float Z, float Dist, float H, float Ey, float Lerp, float Sens)
+{
+	if (UVxCameraRig* R = UVxCameraRig::Instance.Get()) R->Command(Action, T, M, Value, X, Y, Z, Dist, H, Ey, Lerp, Sens);
+}
+void ${U}::VxMouseLock(bool bOn, bool bClick) { if (UVxCameraRig* R = UVxCameraRig::Instance.Get()) R->MouseLock(bOn, bClick); }
+bool ${U}::VxMouseTake(float K) { UVxCameraRig* R = UVxCameraRig::Instance.Get(); return R && R->MouseTake(K); }
+float ${U}::VxMouseDx() { UVxCameraRig* R = UVxCameraRig::Instance.Get(); return R ? R->Mdx : 0.f; }
+float ${U}::VxMouseDy() { UVxCameraRig* R = UVxCameraRig::Instance.Get(); return R ? R->Mdy : 0.f; }
+USkeletalMeshComponent* ${U}::VxSkel(AActor* T) { return T ? T->FindComponentByClass<USkeletalMeshComponent>() : nullptr; }
+static TArray<UAnimSequence*> VxClipsOf(USkeletalMeshComponent* Sk)
+{
+	TArray<UAnimSequence*> Out; USkeleton* Skel = (Sk && Sk->GetSkeletalMeshAsset()) ? Sk->GetSkeletalMeshAsset()->GetSkeleton() : nullptr;
+	if (!Skel) return Out;
+	for (TObjectIterator<UAnimSequence> It; It; ++It) { if (It->GetSkeleton() == Skel) Out.Add(*It); }
+	Out.Sort([](const UAnimSequence& A, const UAnimSequence& B) { return A.GetName() < B.GetName(); });
+	return Out;
+}
+static UAnimSequence* VxPickClip(const TArray<UAnimSequence*>& L, const FString& Clip)
+{
+	if (L.Num() == 0) return nullptr;
+	if (Clip.IsEmpty()) return L[0];
+	for (UAnimSequence* S : L) { if (S->GetName().Contains(Clip, ESearchCase::IgnoreCase)) return S; }
+	if (Clip.IsNumeric()) { const int32 I = FCString::Atoi(*Clip); if (L.IsValidIndex(I)) return L[I]; }
+	return nullptr;
+}
+void ${U}::VxAnim(const FString& Action, AActor* T, const FString& Clip, bool bLoop, float Speed, float Fade)
+{
+	USkeletalMeshComponent* Sk = VxSkel(T); if (!Sk) return;
+	if (Action == TEXT("play"))
+	{
+		UAnimSequence* Seq = VxPickClip(VxClipsOf(Sk), Clip); if (!Seq) return;
+		if (Sk->GetSingleNodeInstance() && Sk->GetSingleNodeInstance()->GetCurrentAsset() == Seq && Sk->IsPlaying()) return;
+		Sk->SetAnimationMode(EAnimationMode::AnimationSingleNode); Sk->PlayAnimation(Seq, bLoop); Sk->SetPlayRate(Speed);
+	}
+	else if (Action == TEXT("stop")) Sk->Stop();
+	else if (Action == TEXT("pause")) Sk->SetPlayRate(0.f);
+	else if (Action == TEXT("resume")) Sk->SetPlayRate(1.f);
+}
+static FString VxDetectClip(const TArray<UAnimSequence*>& L, const TCHAR* Role)
+{
+	TArray<FString> Keys;
+	if (FCString::Strcmp(Role, TEXT("idle")) == 0) Keys = { TEXT("idle"), TEXT("stand"), TEXT("rest"), TEXT("breath"), TEXT("wait") };
+	else if (FCString::Strcmp(Role, TEXT("walk")) == 0) Keys = { TEXT("walk"), TEXT("run"), TEXT("move"), TEXT("jog"), TEXT("sprint") };
+	else if (FCString::Strcmp(Role, TEXT("jump")) == 0) Keys = { TEXT("jump"), TEXT("rise"), TEXT("leap"), TEXT("hop") };
+	else Keys = { TEXT("fall"), TEXT("drop"), TEXT("land"), TEXT("air") };
+	for (UAnimSequence* S : L) { for (const FString& K : Keys) { if (S->GetName().Contains(K, ESearchCase::IgnoreCase)) return S->GetName(); } }
+	return FString();
+}
+void ${U}::VxAnimAuto(AActor* T, const FString& Idle, const FString& Walk, const FString& Jump, const FString& Fall, float Thr, float Fade)
+{
+	USkeletalMeshComponent* Sk = VxSkel(T); UVxBody* B = VxB(); if (!Sk || !B) return;
+	const TArray<UAnimSequence*> L = VxClipsOf(Sk);
+	FString Role = TEXT("idle"); FString Nm = Idle;
+	if (B->bGravityOn && !B->bGrounded) { Role = B->Vel.Y > 0.f ? TEXT("jump") : TEXT("fall"); Nm = B->Vel.Y > 0.f ? Jump : Fall; }
+	else if (B->SpeedH > Thr) { Role = TEXT("walk"); Nm = Walk; }
+	if (Nm.IsEmpty()) Nm = VxDetectClip(L, *Role);
+	if (Nm.IsEmpty() && Role == TEXT("fall")) Nm = VxDetectClip(L, TEXT("jump"));
+	if (Nm.IsEmpty()) Nm = VxDetectClip(L, TEXT("idle"));
+	if (!Nm.IsEmpty()) VxAnim(TEXT("play"), T, Nm, true, 1.f, Fade);
 }
 void ${U}::VxSpin(const FString& Mode, const FString& Axis, float Speed)
 {
@@ -568,7 +888,7 @@ bool ${U}::VxKey(const FKey& Key, const FString& Mode)
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	if (!PC) return false;
 	const bool Now = PC->IsInputKeyDown(Key); const int64 Id = (int64)GetTypeHash(Key);
-	const bool Was = PrevKeys.FindRef(Id); PrevKeys.Add(Id, Now);
+	const bool Was = PrevKeys.FindRef(Id); CurKeys.Add(Id, Now);
 	if (Mode == TEXT("held")) return Now;
 	if (Mode == TEXT("up")) return Was && !Now;
 	return Now && !Was;
@@ -576,7 +896,7 @@ bool ${U}::VxKey(const FKey& Key, const FString& Mode)
 
 `;
     const fcpp = fns.map(fnDecl).join(NL + NL);
-    const cppMain = `void ${U}::BeginPlay()\n{\n\tSuper::BeginPlay();\n${startL.map((l) => '\t' + A.semi(l)).join(NL)}\n}\n\nvoid ${U}::TickComponent(float dt, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)\n{\n\tSuper::TickComponent(dt, TickType, ThisTickFunction);\n${tickL.map((l) => '\t' + A.semi(l)).join(NL)}\n${used.vel ? `\tif (!Vel.IsNearlyZero()) VxPos(GetOwner(), TEXT("add"), Vel.X * dt, Vel.Y * dt, Vel.Z * dt);\n` : ''}${used.spin ? `\tif (!Spin.IsNearlyZero() && GetOwner()) GetOwner()->AddActorLocalRotation(bIs2D ? FRotator(-Spin.Y * dt, 0.f, 0.f) : FRotator(Spin.Z * dt, Spin.Y * dt, Spin.X * dt));\n` : ''}}\n`;
+    const cppMain = `void ${U}::BeginPlay()\n{\n\tSuper::BeginPlay();\n${startL.map((l) => '\t' + A.semi(l)).join(NL)}\n}\n\nvoid ${U}::TickComponent(float dt, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)\n{\n\tSuper::TickComponent(dt, TickType, ThisTickFunction);\n${tickL.map((l) => '\t' + A.semi(l)).join(NL)}\n\tPrevKeys = CurKeys;\n${used.spin ? `\tif (!Spin.IsNearlyZero() && GetOwner()) GetOwner()->AddActorLocalRotation(bIs2D ? FRotator(-Spin.Y * dt, 0.f, 0.f) : FRotator(Spin.Z * dt, Spin.Y * dt, Spin.X * dt));\n` : ''}}\n`;
     const hdr = header.length ? header.join(NL) + NL : '';
     return { files: [{ path: 'Vextra/Source/' + cls + '.h', data: hdr + fh.join(NL) }, { path: 'Vextra/Source/' + cls + '.cpp', data: hdr + cppRt + (fcpp ? fcpp + NL + NL : '') + cppMain }] };
   }
